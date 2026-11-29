@@ -53,6 +53,8 @@ def etat_partage(charger=None) -> EtatApplication:
     """
     if _PARTAGE["etat"] is None:
         etat = EtatApplication()
+        # L'application calcule les minima en arrière-plan : l'écran ne fige plus.
+        etat.calcul_en_arriere_plan = True
         if charger is not None:
             try:
                 charger(etat)

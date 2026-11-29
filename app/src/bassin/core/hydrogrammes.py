@@ -324,10 +324,12 @@ def exutoire(systeme: reseau.Systeme, durees: Sequence[float],
     for d in durees:
         h = src.hauteur(d)
         # Ce que rejettent les ouvrages terminaux (en paliers, issus de leur
-        # simulation), plus les bassins versants raccordés directement (exacts).
-        ouvrages = reseau.sorties_des_ouvrages_terminaux(systeme, h, d)
+        # simulation, alimentée par des hydrogrammes fins : la montée suit l'apport
+        # sans marches), plus les bassins versants raccordés directement (exacts).
+        ouvrages = reseau.sorties_des_ouvrages_terminaux(systeme, h, d,
+                                                         concentration.PALIERS_AFFICHAGE)
         directs = [reseau.courbe_versant(bv, h, d) for bv in systeme.versants_a_l_exutoire()]
-        courbes.append(Courbe(d, h, _somme_exacte(directs, ouvrages)))
+        courbes.append(Courbe(d, h, _alleger(_somme_exacte(directs, ouvrages), 0.001)))
         sortie.volumes_m3[d] = reseau.debit_a_l_exutoire_ls(systeme, h, d).volume_m3
     _prolonger(courbes)
     sortie.courbes[DEBIT] = courbes

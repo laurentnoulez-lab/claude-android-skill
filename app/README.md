@@ -74,6 +74,14 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
   comprises, la pointe affichée est la pointe exacte) ; celles d'un bassin d'orage
   passent par des pas de calcul fins et gardent verticaux les fronts réels. Le volume
   accumulé reste celui du moteur, identique à l'écran « Bassin réel ».
+* **Synthèse, simulation du système complet** : plusieurs durées de pluie à la fois
+  (pastilles des durées QDF, « la plus défavorable », durée libre) ; tableau par durée
+  et par ouvrage, une courbe par durée pour le remplissage de chaque ouvrage et pour le
+  débit à l'exutoire.
+* **Réactivité** : les minima (surface d'infiltration, ajutage), trente fois plus
+  coûteux que le volume, sont calculés en arrière-plan ; le volume s'affiche aussitôt
+  (« Retenir minimum + 10 % » compris) et les minima suivent (« calcul en cours »). Les
+  rapports, eux, les calculent toujours entièrement.
 * **Graphiques** : débits entrants (décomposés par bassin versant étendu et par
   ouvrage amont), débits sortants, débordement et volume stocké en fonction du temps —
   à l'écran (Bassin réel), dans les dossiers PDF et Word, et dans le classeur Excel

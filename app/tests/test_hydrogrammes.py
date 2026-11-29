@@ -274,3 +274,57 @@ class TestSeriesDebitsLisses(unittest.TestCase):
         # Le total entrant est la somme exacte des composantes.
         total = max(y for _, y in series["Total entrant"].points)
         self.assertGreaterEqual(total + 1e-9, max(y for _, y in courbe))
+
+
+class TestSyntheseMultiDurees(unittest.TestCase):
+    """Simulation du système complet pour plusieurs durées de pluie à la fois."""
+
+    def _vue(self, systeme):
+        from test_ui import PageFactice
+        from bassin.ui.state import EtatApplication
+        from bassin.ui.vues.synthese import VueSynthese
+
+        etat = EtatApplication()
+        etat.systeme = systeme
+        etat.invalider()
+        vue = VueSynthese(PageFactice(), etat)
+        vue.afficher()
+        return vue
+
+    def test_tableau_et_courbes_par_duree(self):
+        import flet as ft
+
+        s = exemple.systeme_demonstration()
+        vue = self._vue(s)
+        sims = vue._simuler([None, 60.0, 120.0], 25)
+        self.assertTrue(sims[0][0])                       # la plus défavorable d'abord
+        self.assertEqual([x[1].duree_min for x in sims[1:]], [60.0, 120.0])
+        controles = vue._resultats_multiples(sims)
+
+        def trouver(c, genre, acc):
+            if isinstance(c, genre):
+                acc.append(c)
+            for a in ("controls", "content"):
+                v = getattr(c, a, None)
+                for e in (v if isinstance(v, list) else [v] if v is not None else []):
+                    if hasattr(e, "__dict__"):
+                        trouver(e, genre, acc)
+            return acc
+
+        tables = [t for c in controles for t in trouver(c, ft.DataTable, [])]
+        self.assertEqual(len(tables[0].rows), 3 * len(s.ouvrages))
+        graphes = [g for c in controles for g in trouver(c, ft.LineChart, [])]
+        # Un graphique de remplissage par ouvrage, plus celui de l'exutoire.
+        self.assertEqual(len(graphes), len(s.ouvrages) + 1)
+        # Chaque durée a sa courbe à l'exutoire, au volume rejeté près.
+        for (_, sim), serie in zip(sims, graphes[-1].data_series):
+            self.assertGreater(len(serie.data_points), 2)
+
+    def test_sans_bassin_d_orage(self):
+        s = TestSystemeSansOuvrage()
+        s.setUp()
+        vue = self._vue(s.s)
+        sims = vue._simuler([30.0, 60.0], 25)
+        from test_ui import textes
+        lus = [t for c in vue._resultats_multiples(sims) for t in textes(c)]
+        self.assertTrue(any("2 durées de pluie simulées" in t for t in lus), lus)

@@ -38,6 +38,12 @@ class Vue:
         # Toute modification du projet doit finir par se voir, y compris quand
         # la sortie de champ n'a pas eu lieu.
         etat.abonner(self._sur_modification)
+        # Les minima, calculés en arrière-plan, arrivent après coup.
+        etat.abonner_calculs(self._sur_calcul)
+
+    def _sur_calcul(self) -> None:
+        if self.affichee:
+            self.maj_resultats()
 
     def signature(self) -> tuple:
         """Ce qui, en changeant, rend les champs de saisie eux-mêmes caducs.

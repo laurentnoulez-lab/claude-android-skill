@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 import time
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -147,6 +148,19 @@ class EtatApplication:
         #: L'utilisateur a demandé les minima sur un réseau où ils ne sont pas
         #: calculés d'office.
         self.minima_demandes = False
+        #: Calcul des minima en arrière-plan (application) ou sur-le-champ
+        #: (tests, scripts). Les minima demandent deux dichotomies par scénario,
+        #: chacune rebalayant les durées de pluie : trente fois le coût du volume.
+        #: Calculés sur-le-champ, ils figeaient l'écran — plusieurs secondes sur
+        #: téléphone après « Retenir », au point de faire croire que rien ne
+        #: s'était passé. En arrière-plan, le volume s'affiche aussitôt et les
+        #: minima suivent.
+        self.calcul_en_arriere_plan = False
+        self._generation = 0
+        self._resultats_rapides: Optional[Dict[str, hydro.Resultat]] = None
+        self._en_cours: Dict[str, threading.Thread] = {}
+        self._verrou = threading.Lock()
+        self._abonnes_calculs: List[Callable[[], None]] = []
         #: Dossier choisi pour les livrables. Vide : celui de l'application.
         #: Réglage de session, hors du projet enregistré — il décrit le poste,
         #: pas l'étude, et n'aurait aucun sens chez un confrère.
@@ -173,8 +187,92 @@ class EtatApplication:
         if rappel in self._abonnes:
             self._abonnes.remove(rappel)
 
+    def abonner_calculs(self, rappel: Callable[[], None]) -> None:
+        """Rappel quand des résultats calculés en arrière-plan arrivent."""
+        self._abonnes_calculs.append(rappel)
+
+    def desabonner_calculs(self, rappel: Callable[[], None]) -> None:
+        if rappel in self._abonnes_calculs:
+            self._abonnes_calculs.remove(rappel)
+
+    @property
+    def minima_en_cours(self) -> bool:
+        """Des minima sont-ils en train d'être calculés pour l'état courant ?"""
+        return bool(self._en_cours)
+
+    def attendre_calculs(self, delai_s: float = 60.0) -> None:
+        """Attend la fin des calculs en arrière-plan (tests, rapports)."""
+        fin = time.monotonic() + delai_s
+        while self._en_cours and time.monotonic() < fin:
+            for fil in list(self._en_cours.values()):
+                fil.join(max(fin - time.monotonic(), 0.0))
+
+    #: Délai avant de lancer un calcul en arrière-plan [s] : une saisie en
+    #: cours le rendrait aussitôt caduc.
+    DELAI_CALCUL_S = 0.6
+
+    def _lancer(self, nom: str) -> None:
+        """Calcule en arrière-plan, sur une copie figée du projet, les résultats
+        complets (minima compris). Ils ne sont retenus que si le projet n'a pas
+        changé entre-temps."""
+        with self._verrou:
+            if nom in self._en_cours:
+                return
+            generation = self._generation
+            donnees = self.systeme.to_dict()
+
+            def travail() -> None:
+                resultat = None
+                try:
+                    time.sleep(self.DELAI_CALCUL_S)
+                    if generation != self._generation:
+                        return
+                    copie = Systeme.from_dict(donnees)
+                    if nom == "resultats":
+                        projet = copie.courant.etude
+                        resultat = {}
+                        for sc in ORDRE_SCENARIOS:
+                            if generation != self._generation:
+                                return
+                            resultat[sc] = hydro.dimensionner(projet, sc)
+                    else:
+                        resultat = reseau.dimensionner(copie, avec_minima=True)
+                except Exception:
+                    resultat = None
+                finally:
+                    self._livrer(nom, generation, resultat)
+
+            fil = threading.Thread(target=travail, name=f"calcul-{nom}", daemon=True)
+            self._en_cours[nom] = fil
+        fil.start()
+
+    def _livrer(self, nom: str, generation: int, resultat) -> None:
+        with self._verrou:
+            if generation != self._generation:
+                return
+            self._en_cours.pop(nom, None)
+            if resultat is None:
+                return
+            if nom == "resultats":
+                self._resultats = resultat
+            else:
+                # Les fiches désignent les ouvrages vivants, pas ceux de la copie.
+                vivants = {o.id: o for o in self.systeme.ouvrages}
+                for fiche in resultat:
+                    fiche.ouvrage = vivants.get(fiche.ouvrage.id, fiche.ouvrage)
+                self._fiches_minima = resultat
+        for rappel in list(self._abonnes_calculs):
+            try:
+                rappel()
+            except Exception:
+                pass
+
     def invalider(self) -> None:
         """Remet le système en cohérence, invalide les résultats, prévient les vues."""
+        with self._verrou:
+            self._generation += 1
+            self._en_cours = {}
+        self._resultats_rapides = None
         self._resultats = None
         self._simulation = None
         self._table = None
@@ -370,15 +468,25 @@ class EtatApplication:
     # -- resultats ---------------------------------------------------------
     @property
     def resultats(self) -> Dict[str, hydro.Resultat]:
-        if self._resultats is None:
-            self.systeme.synchroniser()
-            self._resultats = {s: hydro.dimensionner(self.projet, s) for s in ORDRE_SCENARIOS}
+        if self._resultats is not None:
+            return self._resultats
+        if self.calcul_en_arriere_plan:
+            # Volumes tout de suite ; minima en arrière-plan.
+            if self._resultats_rapides is None:
+                self.systeme.synchroniser()
+                self._resultats_rapides = {
+                    s: hydro.dimensionner(self.projet, s, avec_minima=False)
+                    for s in ORDRE_SCENARIOS}
+            self._lancer("resultats")
+            return self._resultats if self._resultats is not None else self._resultats_rapides
+        self.systeme.synchroniser()
+        self._resultats = {s: hydro.dimensionner(self.projet, s) for s in ORDRE_SCENARIOS}
         return self._resultats
 
     @property
     def resultats_disponibles(self) -> bool:
         """Vrai si les résultats sont déjà en cache (pas de calcul déclenché)."""
-        return self._resultats is not None
+        return self._resultats is not None or self._resultats_rapides is not None
 
     @property
     def resultat(self) -> hydro.Resultat:
@@ -425,8 +533,14 @@ class EtatApplication:
         c'est le résultat principal.
         """
         if self.minima_disponibles:
-            if self._fiches_minima is None:
-                self._fiches_minima = reseau.dimensionner(self.systeme, avec_minima=True)
+            if self._fiches_minima is not None:
+                return self._fiches_minima
+            if self.calcul_en_arriere_plan:
+                if self._fiches is None:
+                    self._fiches = reseau.dimensionner(self.systeme, avec_minima=False)
+                self._lancer("fiches")
+                return self._fiches_minima if self._fiches_minima is not None else self._fiches
+            self._fiches_minima = reseau.dimensionner(self.systeme, avec_minima=True)
             return self._fiches_minima
         if self._fiches is None:
             self._fiches = reseau.dimensionner(self.systeme, avec_minima=False)

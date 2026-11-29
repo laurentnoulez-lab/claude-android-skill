@@ -71,6 +71,8 @@ def _tuile_minimum(valeur, decimales, res, projet, libelle, unite, couleur, icon
     « pas d'infiltration nécessaire » alors qu'il signifie « l'autre organe
     vidange déjà à lui seul dans le délai ». C'est exact, et trompeur.
     """
+    if not res.minima_calcules:
+        return theme.tuile("…", libelle, unite, couleur, icone, "calcul en cours")
     if valeur is None:
         return theme.tuile("—", libelle, unite, couleur, icone,
                            "sans objet pour ce scénario")

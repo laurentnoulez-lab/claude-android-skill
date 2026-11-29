@@ -9,7 +9,7 @@ l'averse la plus défavorable pour l'ensemble du réseau.
 
 from __future__ import annotations
 
-from typing import List
+from typing import List, Optional, Tuple
 
 import flet as ft
 
@@ -23,7 +23,6 @@ from .base import Vue
 ECHELLES = ((0.8, "Réduit"), (1.0, "Normal"), (1.3, "Agrandi"))
 
 #: Une liste déroulante Flet dont la valeur est la chaîne vide n'affiche rien.
-DUREE_AUTOMATIQUE = "__critique__"
 
 
 class VueSynthese(Vue):
@@ -34,7 +33,10 @@ class VueSynthese(Vue):
     def __init__(self, page, etat):
         super().__init__(page, etat)
         self._echelle = 1.0
-        self._duree = None
+        #: Durées de pluie cochées ; ``None`` : la plus défavorable du système.
+        self._durees: List[Optional[float]] = [None]
+        #: Durées libres ajoutées par l'utilisateur [min].
+        self._libres: List[float] = []
         self._recurrence = None
 
     # ---------------------------------------------------------------- schéma
@@ -167,6 +169,7 @@ class VueSynthese(Vue):
         etat = self.etat
         systeme = etat.systeme
         zone = ft.Column(spacing=12)
+        puces = ft.Row(wrap=True, spacing=6, run_spacing=6)
 
         recurrence = ft.Dropdown(
             label="Période de retour",
@@ -175,38 +178,83 @@ class VueSynthese(Vue):
                      for rp in rainfall.RETURN_PERIODS],
             dense=True, border_radius=10,
         )
-        duree = ft.Dropdown(
-            label="Durée de pluie",
-            value=str(self._duree) if self._duree else DUREE_AUTOMATIQUE,
-            options=[ft.dropdown.Option(DUREE_AUTOMATIQUE,
-                                        "La plus défavorable pour le système")]
-                    + [ft.dropdown.Option(str(float(d)), libelle)
-                       for d, libelle in zip(rainfall.QDF_DURATIONS_MIN,
-                                             rainfall.QDF_DURATION_LABELS)],
-            dense=True, border_radius=10,
-        )
+        champ = ft.TextField(label="Autre durée", suffix_text="min", dense=True, width=150,
+                             border_radius=10, hint_text="ex. 45")
 
-        def lancer(_=None) -> None:
-            self._recurrence = int(recurrence.value)
-            self._duree = (None if duree.value in (DUREE_AUTOMATIQUE, "", None)
-                           else float(duree.value))
+        def rafraichir(controle) -> None:
             try:
-                if self._duree is None:
-                    resultat = coeur.simuler_evenement_critique(systeme, self._recurrence)
-                else:
-                    resultat = coeur.simuler(systeme, self._duree, self._recurrence)
-            except Exception as exc:  # pragma: no cover - filet de sécurité
-                zone.controls = [theme.message(f"Simulation impossible : {exc}", "erreur")]
-            else:
-                zone.controls = self._resultats_simulation(resultat)
-            try:
-                zone.update()
+                controle.update()
             except Exception:
                 pass
 
-        sim = etat.simulation_systeme
-        if sim is not None:
-            zone.controls = self._resultats_simulation(sim)
+        def basculer(d: Optional[float]) -> None:
+            if d in self._durees:
+                self._durees.remove(d)
+            else:
+                self._durees.append(d)
+            dessiner_puces()
+
+        def retirer(d: float) -> None:
+            if d in self._libres:
+                self._libres.remove(d)
+            if d in self._durees:
+                self._durees.remove(d)
+            dessiner_puces()
+
+        def ajouter(_=None) -> None:
+            valeur = theme.lire_nombre(champ.value or "")
+            if valeur is None or not 1.0 <= valeur <= 86400.0:
+                champ.error_text = "entre 1 et 86 400 min"
+                rafraichir(champ)
+                return
+            valeur = float(round(valeur, 1))
+            champ.error_text, champ.value = None, ""
+            if valeur not in self._libres and valeur not in map(float,
+                                                                 rainfall.QDF_DURATIONS_MIN):
+                self._libres.append(valeur)
+            if valeur not in self._durees:
+                self._durees.append(valeur)
+            rafraichir(champ)
+            dessiner_puces()
+
+        champ.on_submit = ajouter
+
+        def dessiner_puces() -> None:
+            items: List[Tuple[Optional[float], str, bool]] = [
+                (None, "La plus défavorable", False)]
+            items += [(float(d), lib, False) for d, lib in zip(rainfall.QDF_DURATIONS_MIN,
+                                                             rainfall.QDF_DURATION_LABELS)]
+            items += [(d, hg.libelle_duree_precise(d), True) for d in sorted(self._libres)]
+            puces.controls = [
+                ft.Chip(label=ft.Text(lib, size=12), selected=d in self._durees,
+                        show_checkmark=True, on_select=lambda e, d=d: basculer(d),
+                        on_delete=(lambda e, d=d: retirer(d)) if libre else None)
+                for d, lib, libre in items]
+            rafraichir(puces)
+
+        def lancer(_=None) -> None:
+            self._recurrence = int(recurrence.value)
+            if not self._durees:
+                zone.controls = [theme.message(
+                    "Cochez au moins une durée de pluie, puis lancez la simulation.", "info")]
+                rafraichir(zone)
+                return
+            try:
+                sims = self._simuler(self._durees, self._recurrence)
+            except Exception as exc:  # pragma: no cover - filet de sécurité
+                zone.controls = [theme.message(f"Simulation impossible : {exc}", "erreur")]
+            else:
+                zone.controls = (self._resultats_simulation(sims[0][1]) if len(sims) == 1
+                                 else self._resultats_multiples(sims))
+            rafraichir(zone)
+
+        dessiner_puces()
+        if self._durees == [None]:
+            sim = etat.simulation_systeme
+            if sim is not None:
+                zone.controls = self._resultats_simulation(sim)
+        else:
+            lancer()
 
         return ft.Column(
             [
@@ -218,13 +266,18 @@ class VueSynthese(Vue):
                         "grand ensemble tamponné en plusieurs heures. La durée « la plus "
                         "défavorable pour le système » est celle qui met le plus de volume "
                         "en jeu, débordement d'abord.", size=12, color=theme.GRIS),
+                ft.Text("Durées de pluie — cochez-en une ou plusieurs pour comparer",
+                        size=12.5, weight=ft.FontWeight.W_600),
+                puces,
+                ft.Row([champ, theme.bouton_secondaire("Ajouter la durée", ft.Icons.ADD,
+                                                       ajouter)],
+                       spacing=10, vertical_alignment=ft.CrossAxisAlignment.START, wrap=True),
                 ft.ResponsiveRow(
                     [
-                        ft.Container(duree, col={"xs": 12, "sm": 6, "md": 5}),
-                        ft.Container(recurrence, col={"xs": 12, "sm": 6, "md": 3}),
+                        ft.Container(recurrence, col={"xs": 12, "sm": 6, "md": 4}),
                         ft.Container(theme.bouton_principal("Simuler le système",
                                                             ft.Icons.PLAY_ARROW, lancer),
-                                     col={"xs": 12, "md": 4}),
+                                     col={"xs": 12, "sm": 6, "md": 4}),
                     ],
                     spacing=12, run_spacing=12,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -233,6 +286,108 @@ class VueSynthese(Vue):
             ],
             spacing=12,
         )
+
+    def _simuler(self, durees, periode_retour) -> list:
+        """(la plus défavorable ?, simulation) pour chaque durée cochée, la plus
+        défavorable d'abord, puis par durée croissante."""
+        systeme = self.etat.systeme
+        sims = []
+        for d in sorted(durees, key=lambda x: (x is not None, x or 0.0)):
+            if d is None:
+                sims.append((True, coeur.simuler_evenement_critique(systeme, periode_retour)))
+            else:
+                sims.append((False, coeur.simuler(systeme, d, periode_retour)))
+        return sims
+
+    @staticmethod
+    def _libelle_sim(critique: bool, sim) -> str:
+        return (hg.libelle_duree_precise(sim.duree_min)
+                + (" · la plus défavorable" if critique else ""))
+
+    def _resultats_multiples(self, sims) -> List[ft.Control]:
+        """Plusieurs durées de pluie : un tableau, et une courbe par durée."""
+        from ..composants.hydrogrammes import PALETTE
+
+        systeme = self.etat.systeme
+        couleurs = [PALETTE[i % len(PALETTE)] for i in range(len(sims))]
+        sans_ouvrage = sims[0][1].sans_ouvrage
+        controles: List[ft.Control] = [ft.Row(
+            [theme.etiquette(f"T = {sims[0][1].periode_retour} ans", theme.ARDOISE,
+                             theme.GRIS_CLAIR, ft.Icons.EVENT_REPEAT),
+             theme.etiquette(f"{len(sims)} durées de pluie simulées", theme.BLEU,
+                             theme.BLEU_CLAIR, ft.Icons.WATER_DROP_OUTLINED)],
+            wrap=True, spacing=8, run_spacing=8)]
+        exutoires = [self._courbe_exutoire(sim) for _, sim in sims]
+        lignes = []
+        if sans_ouvrage:
+            entetes = ["Durée de pluie", "Pluie [mm]", "Ruisselé [m³]",
+                       "Pointe à l'exutoire [l/s]"]
+            for (critique, sim), courbe in zip(sims, exutoires):
+                lignes.append([self._libelle_sim(critique, sim),
+                               theme.nombre(sim.hauteur_mm, 1),
+                               theme.nombre(sim.volume_ruissele_m3, 1),
+                               theme.nombre(max((y for _, y in courbe), default=0.0), 1)])
+        else:
+            entetes = ["Durée de pluie", "Pluie [mm]", "Bassin d'orage", "Pointe [m³]",
+                       "Capacité [m³]", "Remplissage [%]", "Débordement [m³]", "Vidange",
+                       "Statut"]
+            for critique, sim in sims:
+                for ouvrage, res in sim.resultats:
+                    lignes.append([self._libelle_sim(critique, sim),
+                                   theme.nombre(sim.hauteur_mm, 1), ouvrage.nom,
+                                   theme.nombre(res.volume_max_m3, 1),
+                                   theme.nombre(res.volume_capacite_m3, 1),
+                                   res.taux_remplissage_texte,
+                                   theme.nombre(res.volume_debordement_m3, 2),
+                                   res.temps_vidange_h_texte,
+                                   theme.LIBELLES_STATUT.get(res.statut, res.statut)])
+        controles.append(theme.tableau_defilant(ft.DataTable(
+            columns=theme.entete_tableau(entetes),
+            rows=[ft.DataRow(cells=[ft.DataCell(ft.Text(str(v), size=12)) for v in ligne])
+                  for ligne in lignes],
+            column_spacing=18, heading_row_height=38, data_row_max_height=42,
+            divider_thickness=0.4)))
+        if not sans_ouvrage:
+            debordent = [(critique, sim) for critique, sim in sims if sim.ouvrages_en_debordement]
+            if debordent:
+                controles.append(theme.message(theme.fr(
+                    "Débordement pour " + " ; ".join(
+                        f"la pluie de {self._libelle_sim(c, sim)} ("
+                        + ", ".join(f"« {o.nom} »" for o in sim.ouvrages_en_debordement)
+                        + f", {sim.volume_debordement_m3:.1f} m³)" for c, sim in debordent)
+                    + ". L'onglet Réseau propose un dimensionnement en cascade."), "erreur"))
+            elif not any(sim.ouvrages_non_encodes for _, sim in sims):
+                controles.append(theme.message(
+                    "Aucun ouvrage ne déborde pour ces averses.", "succes"))
+            longues = [(c, sim) for c, sim in sims
+                       if sim.temps_vidange_max_h > systeme.temps_vidange_max_h]
+            if longues:
+                controles.append(theme.message(theme.fr(
+                    f"Vidange au-delà de {systeme.temps_vidange_max_h:.0f} h pour : "
+                    + ", ".join(f"la pluie de {self._libelle_sim(c, sim)} "
+                                f"({theme.duree_h(sim.temps_vidange_max_h)})"
+                                for c, sim in longues) + "."), "alerte"))
+            # Un graphique de remplissage par ouvrage, une courbe par durée.
+            for ouvrage in systeme.ordre_amont_aval():
+                series = []
+                for (critique, sim), couleur in zip(sims, couleurs):
+                    res = sim.resultat(ouvrage.id)
+                    if res is not None and res.pas:
+                        series.append(charts.Serie(
+                            theme.fr(f"{self._libelle_sim(critique, sim)} · "
+                                     f"{sim.hauteur_mm:.1f} mm"),
+                            [(p.t_min, p.volume_m3) for p in res.pas], couleur))
+                if series:
+                    controles.append(graphiques.construire(charts.Graphique(
+                        titre=f"Remplissage — {ouvrage.nom}", axe_x="Temps [min]",
+                        axe_y="Volume stocké [m³]", series=series), 260))
+        series = [charts.Serie(theme.fr(f"{self._libelle_sim(c, sim)} · {sim.hauteur_mm:.1f} mm"),
+                               courbe or [(0.0, 0.0)], couleur)
+                  for (c, sim), courbe, couleur in zip(sims, exutoires, couleurs)]
+        controles.append(graphiques.construire(charts.Graphique(
+            titre="Débit rejeté à l'exutoire", axe_x="Temps [min]", axe_y="Débit [l/s]",
+            series=series), 240))
+        return controles
 
     def _resultats_simulation(self, sim) -> List[ft.Control]:
         systeme = self.etat.systeme

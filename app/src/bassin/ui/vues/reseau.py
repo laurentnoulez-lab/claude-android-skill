@@ -26,15 +26,17 @@ EXUTOIRE_LISTE = "__exutoire__"
 
 
 
-def _minimum_court(valeur, decimales: int) -> str:
+def _minimum_court(valeur, decimales: int, calcule: bool = True) -> str:
     """Un minimum dans le tableau : « non requis » plutôt qu'un « 0,0 » trompeur."""
+    if not calcule:
+        return "calcul…"
     if valeur is None:
         return "—"
     return "non requis" if valeur <= 0 else theme.nombre(valeur, decimales)
 
 
 def _tuile_minimum(valeur, decimales, libelle, unite, couleur, icone, autre_organe,
-                   vidange_max_h, disponible) -> ft.Control:
+                   vidange_max_h, disponible, calcule: bool = True) -> ft.Control:
     """Tuile d'un minimum, comme dans l'onglet Dimensionnement.
 
     « 0,0 m² pour vidanger en 48 h » se lisait comme une valeur calculée ;
@@ -42,6 +44,8 @@ def _tuile_minimum(valeur, decimales, libelle, unite, couleur, icone, autre_orga
     """
     if not disponible:
         return theme.tuile("—", libelle, unite, couleur, icone, "à calculer ci-dessus")
+    if not calcule:
+        return theme.tuile("…", libelle, unite, couleur, icone, "calcul en cours")
     if valeur is None:
         return theme.tuile("—", libelle, unite, couleur, icone, "sans objet pour ce scénario")
     if valeur <= 0:
@@ -201,8 +205,12 @@ class VueReseau(Vue):
                          f"{ouvrage.etude.debit_fuite_admissible_ls:.3f} l/s"),
                 size=11.5, color=theme.GRIS, no_wrap=False))
 
-        chiffres: List[ft.Control] = []
-        if fiche is not None:
+        def chiffres_de() -> ft.Control:
+            # Relu à chaque recalcul : les minima arrivent en arrière-plan.
+            fiche = etat.fiche(ouvrage.id)
+            chiffres: List[ft.Control] = []
+            if fiche is None:
+                return ft.Column(chiffres)
             res = fiche.resultat
             chiffres = [
                 ft.ResponsiveRow(
@@ -215,12 +223,14 @@ class VueReseau(Vue):
                         ft.Container(_tuile_minimum(
                             res.surface_infiltration_min_m2, 1, "Surface d'infiltration minimale",
                             "m²", theme.VERT, ft.Icons.GRASS, "l'ajutage",
-                            systeme.temps_vidange_max_h, etat.minima_disponibles),
+                            systeme.temps_vidange_max_h, etat.minima_disponibles,
+                            res.minima_calcules),
                             col={"xs": 12, "sm": 6, "md": 3}),
                         ft.Container(_tuile_minimum(
                             res.debit_ajutage_min_ls, 3, "Débit d'ajutage minimal", "l/s",
                             theme.ORANGE, ft.Icons.TUNE, "l'infiltration",
-                            systeme.temps_vidange_max_h, etat.minima_disponibles),
+                            systeme.temps_vidange_max_h, etat.minima_disponibles,
+                            res.minima_calcules),
                             col={"xs": 12, "sm": 6, "md": 3}),
                         ft.Container(theme.tuile(
                             res.temps_vidange_hm, "Vidange après la pluie", "",
@@ -242,6 +252,7 @@ class VueReseau(Vue):
                 chiffres.append(theme.message(
                     theme.fr(f"Ce bassin surverse : {fiche.volume_encode_m3:.1f} m³ encodés "
                              f"pour {fiche.volume_minimal_m3:.1f} m³ nécessaires."), "erreur"))
+            return ft.Column(chiffres, spacing=8)
 
         couleur, fond = theme.COULEURS_STATUT.get(
             fiche.statut if fiche else "OK", (theme.GRIS, theme.GRIS_CLAIR))
@@ -310,7 +321,7 @@ class VueReseau(Vue):
                 ft.TextField(label="Remarque", value=ouvrage.note, dense=True, border_radius=10,
                              on_change=maj_note),
                 ft.Divider(height=14),
-            ] + chiffres
+            ] + [self.bloc_derive(chiffres_de)]
             if fiche is not None and fiche.minimum_defini:
                 contenu.append(ft.Row(
                     [
@@ -364,8 +375,12 @@ class VueReseau(Vue):
                 ft.DataCell(ft.Text(res.temps_vidange_hm, size=12,
                                     color=theme.ROUGE
                                     if res.temps_vidange_h > systeme.temps_vidange_max_h else None)),
-                ft.DataCell(ft.Text(_minimum_court(res.surface_infiltration_min_m2, 1), size=12)),
-                ft.DataCell(ft.Text(_minimum_court(res.debit_ajutage_min_ls, 3), size=12)),
+                ft.DataCell(ft.Text(_minimum_court(res.surface_infiltration_min_m2, 1,
+                                                   res.minima_calcules or not
+                                                   self.etat.minima_disponibles), size=12)),
+                ft.DataCell(ft.Text(_minimum_court(res.debit_ajutage_min_ls, 3,
+                                                   res.minima_calcules or not
+                                                   self.etat.minima_disponibles), size=12)),
                 ft.DataCell(ft.Container(
                     ft.Text(theme.LIBELLES_STATUT.get(fiche.statut, fiche.statut), size=11,
                             color=couleur, weight=ft.FontWeight.W_700),
@@ -413,6 +428,12 @@ class VueReseau(Vue):
     # --------------------------------------------------------------- rendu
     def resultats(self) -> List[ft.Control]:
         systeme = self.etat.systeme
+        if not systeme.ouvrages:
+            # Ni volumes ni tableau d'ouvrages : il n'y en a pas.
+            return [theme.message(
+                f"Aucun bassin d'orage : les {len(systeme.bassins_versants)} bassin(s) "
+                "versant(s) se rejettent directement à l'exutoire. Cliquez sur l'exutoire ou "
+                "sur un bassin versant du schéma pour voir ses débits.", "info")]
         fiches = self.etat.fiches
         total_min = sum(f.volume_minimal_m3 for f in fiches)
         defini = all(f.minimum_defini for f in fiches)

@@ -823,17 +823,20 @@ def apport_amont(noeud: Noeud, hauteur_mm: float, duree_min: float) -> Apport:
 
 
 @lru_cache(maxsize=8192)
-def entrant(noeud: Noeud, hauteur_mm: float, duree_min: float) -> Apport:
+def entrant(noeud: Noeud, hauteur_mm: float, duree_min: float,
+            paliers: Optional[int] = None) -> Apport:
     """Tout ce qui arrive à un ouvrage hors ruissellement en bloc.
 
     Restitution des ouvrages amont **et** hydrogrammes des bassins versants
-    étendus. Sans ces derniers, c'est exactement l'apport amont.
+    étendus. Sans ces derniers, c'est exactement l'apport amont. ``paliers``
+    affine ces hydrogrammes pour un tracé (volumes inchangés).
     """
     if not noeud.differes:
         return apport_amont(noeud, hauteur_mm, duree_min)
     return simulation.somme_apports(
         [apport_amont(noeud, hauteur_mm, duree_min)]
-        + [concentration.hydrogramme(s, hauteur_mm, duree_min) for s in noeud.differes])
+        + [concentration.hydrogramme(s, hauteur_mm, duree_min, paliers)
+           for s in noeud.differes])
 
 
 @lru_cache(maxsize=8192)
@@ -1353,8 +1356,12 @@ def debit_a_l_exutoire_ls(systeme: Systeme, hauteur_mm: float, duree_min: float,
 
 
 def sorties_des_ouvrages_terminaux(systeme: Systeme, hauteur_mm: float,
-                                   duree_min: float) -> List[Apport]:
-    """Ce que chaque ouvrage terminal rejette au milieu naturel [l/s]."""
+                                   duree_min: float,
+                                   paliers: Optional[int] = None) -> List[Apport]:
+    """Ce que chaque ouvrage terminal rejette au milieu naturel [l/s].
+
+    ``paliers`` : finesse des hydrogrammes des bassins versants étendus qui
+    l'alimentent — pour un tracé lisse ; le volume rejeté n'en dépend pas."""
     systeme.synchroniser()
     noeuds = systeme.noeuds()
     sorties: List[Apport] = []
@@ -1367,7 +1374,7 @@ def sorties_des_ouvrages_terminaux(systeme: Systeme, hauteur_mm: float,
         v_in_m3 = hauteur_mm * noeud.aire_ponderee_m2 / 1000.0
         sorties.append(simulation.hydrogramme_sortant(
             v_in_m3 * 1000.0 / (duree_min * 60.0) if duree_min > 0 else 0.0,
-            duree_min, entrant(noeud, hauteur_mm, duree_min),
+            duree_min, entrant(noeud, hauteur_mm, duree_min, paliers),
             noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
             noeud.volume_total_m3, surverse_vers_aval=True))
     return [s for s in sorties if s.segments]

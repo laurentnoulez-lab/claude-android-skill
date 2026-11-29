@@ -217,6 +217,9 @@ class Resultat:
 
     scenario: str
     libelle: str
+    #: Les minima (surface d'infiltration, ajutage) sont-ils calculés ? Ils
+    #: coûtent deux dichotomies : l'interface les obtient en arrière-plan.
+    minima_calcules: bool = False
     volume_m3: float = 0.0
     duree_critique_min: float = 0.0
     hauteur_pluie_mm: float = 0.0
@@ -375,6 +378,7 @@ def dimensionner(projet: Projet, scenario: str, surface_infiltration: Optional[f
     _controles(projet, res, scenario)
     if avec_minima:
         _minima(projet, res, scenario)
+        res.minima_calcules = True
     return res
 
 
