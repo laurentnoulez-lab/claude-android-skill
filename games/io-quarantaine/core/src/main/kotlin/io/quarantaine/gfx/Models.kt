@@ -9,6 +9,7 @@ import io.quarantaine.game.Weapons
 import io.quarantaine.world.Door
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -35,15 +36,9 @@ object Models {
                 // Le drone tombe au sol puis reste en épave
                 m.translate(0f, 0f, -min(e.z - floorOf(e), e.deathTime * e.deathTime * 6f))
                 m.rotX(f * 0.9f)
-            } else if (e.type.id == Enemies.CRAWLER) {
-                m.rotX(f * 3.14f)
-                m.translate(0f, 0f, -0.3f * f)
             } else if (e.type.id == Enemies.BOSS) {
                 m.translate(0f, 0f, -f * 0.9f)
                 m.rotY(-f * 0.5f)
-            } else {
-                m.rotY(-f * 1.45f)
-                m.translate(0f, 0f, f * e.type.radius * 0.4f)
             }
         }
         // Recul à l'impact et respiration
@@ -55,10 +50,7 @@ object Models {
         val walk = sin(e.walkPhase)
         val attacking = e.state == Enemy.WINDUP
         when (e.type.id) {
-            Enemies.MINER -> miner(b, walk, attacking, e.alive)
-            Enemies.CRAWLER -> crawler(b, e.walkPhase, attacking, time)
-            Enemies.SPITTER -> spitter(b, walk, attacking, time)
-            Enemies.BRUTE -> brute(b, walk, attacking || e.state == Enemy.CHARGE, time)
+            Enemies.MINER, Enemies.CRAWLER, Enemies.SPITTER, Enemies.BRUTE -> zombie(b, e, time)
             Enemies.DRONE -> drone(b, time + e.x, e.alive, attacking)
             Enemies.BOSS -> boss(b, walk, attacking, time, e)
             Enemies.BARREL -> barrel(b, e.alive)
@@ -67,139 +59,241 @@ object Models {
 
     private fun floorOf(e: Enemy) = e.z - 0.9f
 
-    private fun miner(b: DynBatch, walk: Float, attack: Boolean, alive: Boolean) {
-        val m = b.xf
-        val sr = 0.85f; val sg = 0.42f; val sb = 0.1f
-        // Jambes articulées (cuisse, genou, botte)
-        for (side in SIDES) {
-            m.push(); m.translate(0f, side * 0.065f, 0.3f); m.rotY(walk * 0.5f * side)
-            b.ellipsoid(0f, 0f, -0.08f, 0.055f, 0.05f, 0.09f, sr * 0.85f, sg * 0.85f, sb, Tex.METAL)
-            m.translate(0f, 0f, -0.16f); m.rotY(max(0f, -walk * side) * 0.7f)
-            b.ellipsoid(0f, 0f, -0.06f, 0.045f, 0.045f, 0.08f, sr * 0.8f, sg * 0.8f, sb, Tex.METAL)
-            b.box(0.02f, 0f, -0.125f, 0.12f, 0.08f, 0.05f, 0.16f, 0.15f, 0.14f, Tex.METAL)
-            m.pop()
-        }
-        b.ellipsoid(0f, 0f, 0.31f, 0.08f, 0.11f, 0.06f, 0.2f, 0.19f, 0.18f, Tex.METAL)
-        // Torse, bande réfléchissante, sac
-        b.ellipsoid(0f, 0f, 0.42f, 0.1f, 0.14f, 0.12f, sr, sg, sb, Tex.METAL)
-        b.box(0.085f, 0f, 0.43f, 0.03f, 0.2f, 0.025f, 0.85f, 0.85f, 0.78f)
-        b.box(-0.11f, 0f, 0.43f, 0.08f, 0.18f, 0.18f, 0.22f, 0.23f, 0.22f, Tex.METAL)
-        b.cyl(-0.15f, 0.05f, 0.35f, 0.52f, 0.03f, 8, 0.5f, 0.52f, 0.55f, Tex.METAL)
-        b.cyl(-0.15f, -0.05f, 0.35f, 0.52f, 0.03f, 8, 0.5f, 0.52f, 0.55f, Tex.METAL)
-        b.box(0.09f, 0.06f, 0.47f, 0.02f, 0.04f, 0.025f, 0.3f, 1f, 0.4f, emissive = true)
-        // Excroissances infectées (chair luisante)
-        b.ellipsoid(0.02f, 0.12f, 0.5f, 0.07f, 0.06f, 0.06f, 0.62f, 0.12f, 0.18f, Tex.FLESH)
-        b.ellipsoid(-0.05f, -0.11f, 0.36f, 0.05f, 0.04f, 0.05f, 0.55f, 0.1f, 0.16f, Tex.FLESH)
-        b.ellipsoid(0.03f, 0.04f, 0.555f, 0.04f, 0.05f, 0.03f, 0.6f, 0.12f, 0.18f, Tex.FLESH)
-        // Casque, visière fendue, yeux rougeoyants
-        b.ellipsoid(0f, 0f, 0.59f, 0.075f, 0.075f, 0.075f, 0.9f, 0.75f, 0.15f, Tex.METAL)
-        b.box(0.058f, 0f, 0.58f, 0.03f, 0.11f, 0.05f, 0.04f, 0.045f, 0.05f, Tex.METAL)
-        b.box(0.075f, 0.025f, 0.585f, 0.005f, 0.02f, 0.012f, 1f, 0.15f, 0.1f, emissive = true)
-        b.box(0.075f, -0.025f, 0.585f, 0.005f, 0.02f, 0.012f, 1f, 0.15f, 0.1f, emissive = true)
-        b.box(0.074f, 0.0f, 0.6f, 0.004f, 0.06f, 0.004f, 0.9f, 0.2f, 0.1f, emissive = true)
-        // Bras et fusil
-        m.push(); m.translate(0.02f, 0f, 0.48f); m.rotY(if (attack) -0.15f else 0.25f)
-        for (side in SIDES) {
-            b.ellipsoid(0f, side * 0.14f, 0f, 0.05f, 0.045f, 0.045f, sr * 0.9f, sg * 0.9f, sb, Tex.METAL)
-            b.ellipsoid(0.09f, side * 0.11f, -0.02f, 0.09f, 0.035f, 0.035f, sr * 0.9f, sg * 0.9f, sb, Tex.METAL)
-        }
-        b.box(0.2f, -0.03f, 0f, 0.3f, 0.045f, 0.06f, 0.3f, 0.31f, 0.33f, Tex.METAL)
-        b.cylX(0.34f, 0.46f, -0.03f, 0.012f, 0.012f, 8, 0.2f, 0.2f, 0.22f)
-        b.box(0.17f, -0.03f, -0.05f, 0.04f, 0.035f, 0.08f, 0.2f, 0.2f, 0.22f, Tex.METAL)
-        m.pop()
-        if (!alive) b.ellipsoid(0f, 0f, 0.62f, 0.05f, 0.05f, 0.03f, 0.6f, 0.1f, 0.15f, Tex.FLESH)
-    }
+    // ------------------------------------------------------------------ zombies humanoïdes
 
-    private fun crawler(b: DynBatch, phase: Float, attack: Boolean, time: Float) {
-        val m = b.xf
-        val r = 0.5f; val g = 0.16f; val bl = 0.3f
-        b.ellipsoid(-0.13f, 0f, 0.19f, 0.16f, 0.13f, 0.1f, r, g, bl, Tex.SKIN)
-        b.ellipsoid(0.04f, 0f, 0.18f, 0.1f, 0.1f, 0.08f, r * 0.9f, g, bl * 0.9f, Tex.SKIN)
-        for (i in 0 until 4) b.octa(-0.2f + i * 0.08f, 0f, 0.28f - abs(i - 1.5f) * 0.015f, 0.025f, 0.025f, 0.06f, 0.85f, 0.75f, 0.6f)
-        val bite = if (attack) sin(time * 30f) * 0.25f else 0f
-        m.push(); m.translate(0.18f, 0f, 0.17f)
-        b.ellipsoid(0f, 0f, 0f, 0.07f, 0.08f, 0.06f, r * 0.85f, g * 0.85f, bl, Tex.SKIN)
-        for (side in SIDES) {
-            m.push(); m.translate(0.05f, side * 0.04f, -0.02f); m.rotZ(side * (0.35f + bite))
-            b.ellipsoid(0.05f, 0f, 0f, 0.06f, 0.012f, 0.012f, 0.9f, 0.85f, 0.7f, Tex.SKIN)
-            m.pop()
-            b.ellipsoid(0.055f, side * 0.035f, 0.025f, 0.012f, 0.014f, 0.012f, 1f, 0.85f, 0.1f, emissive = true)
-            b.ellipsoid(0.05f, side * 0.06f, 0.012f, 0.008f, 0.009f, 0.008f, 1f, 0.85f, 0.1f, emissive = true)
-        }
-        m.pop()
-        // Six pattes en deux segments
-        for (i in 0 until 3) for (side in SIDES) {
-            val sw = sin(phase * 2f + i * 2.1f + if (side > 0) 3.14f else 0f) * 0.35f
-            m.push(); m.translate(0.08f - i * 0.11f, side * 0.1f, 0.19f); m.rotZ(side * 1.2f + sw); m.rotX(side * 0.55f)
-            b.ellipsoid(0.12f, 0f, 0f, 0.13f, 0.018f, 0.018f, r * 0.7f, g * 0.7f, bl * 0.7f, Tex.SKIN)
-            m.translate(0.24f, 0f, 0f); m.rotY(1.1f)
-            b.ellipsoid(0.09f, 0f, 0f, 0.1f, 0.012f, 0.012f, 0.22f, 0.08f, 0.12f, Tex.SKIN)
-            m.pop()
+    /** Pose articulée (angles en radians, distances en mètres avant mise à l'échelle). */
+    private class ZPose {
+        var lean = 0.15f; var sway = 0f; var headTilt = 0f; var headRoll = 0f; var jaw = 0.2f
+        var hipL = 0f; var hipR = 0f; var kneeL = 0.1f; var kneeR = 0.1f
+        var shL = -1.2f; var shR = -1.2f; var sideL = 0.15f; var sideR = 0.15f
+        var elbowL = 0.3f; var elbowR = 0.3f
+        var pelvisZ = 0.95f
+        fun reset() {
+            lean = 0.15f; sway = 0f; headTilt = 0f; headRoll = 0f; jaw = 0.2f
+            hipL = 0f; hipR = 0f; kneeL = 0.1f; kneeR = 0.1f
+            shL = -1.2f; shR = -1.2f; sideL = 0.15f; sideR = 0.15f; elbowL = -0.2f; elbowR = -0.15f; pelvisZ = 0.95f
         }
     }
 
-    private fun spitter(b: DynBatch, walk: Float, attack: Boolean, time: Float) {
+    private val pose = ZPose()
+    private val BONE = floatArrayOf(0.86f, 0.82f, 0.72f)
+    private val GORE = floatArrayOf(0.42f, 0.03f, 0.03f)
+    private val DARK = floatArrayOf(0.05f, 0.02f, 0.02f)
+    private val ORANGE_SUIT = floatArrayOf(1.05f, 0.5f, 0.14f)
+    private val GREY_PANTS = floatArrayOf(0.42f, 0.44f, 0.48f)
+    private val HAT = floatArrayOf(0.95f, 0.78f, 0.12f)
+
+    private fun part(b: DynBatch, x: Float, y: Float, z: Float, rx: Float, ry: Float, rz: Float, c: FloatArray, k: Float, tex: Int) =
+        b.ellipsoid(x, y, z, rx, ry, rz, c[0] * k, c[1] * k, c[2] * k, tex)
+
+    /**
+     * Zombie humanoïde construit en mètres (1,80 m), mis à l'échelle de l'ennemi.
+     * Variantes : mineur armé, rampant cul-de-jatte, gonflé (ventre acide), colosse mutant.
+     */
+    private fun zombie(b: DynBatch, e: Enemy, time: Float) {
         val m = b.xf
-        val r = 0.4f; val g = 0.52f; val bl = 0.3f
-        for (side in SIDES) {
-            m.push(); m.translate(0f, side * 0.1f, 0.24f); m.rotY(walk * 0.4f * side)
-            b.ellipsoid(0f, 0f, -0.07f, 0.06f, 0.055f, 0.09f, r * 0.8f, g * 0.8f, bl * 0.8f, Tex.SKIN)
-            b.ellipsoid(0.03f, 0f, -0.2f, 0.07f, 0.05f, 0.04f, r * 0.6f, g * 0.6f, bl * 0.6f, Tex.SKIN)
-            m.pop()
+        val id = e.type.id
+        val detail = if (b.lod >= 10) 2 else if (b.lod >= 8) 1 else 0
+        val seed = e.x * 1.3f + e.y * 0.7f
+        val ph = e.walkPhase
+        val p = pose
+        p.reset()
+        val skin = when (id) {
+            Enemies.BRUTE -> floatArrayOf(0.85f, 0.62f, 0.56f)
+            Enemies.SPITTER -> floatArrayOf(0.8f, 0.92f, 0.66f)
+            else -> floatArrayOf(0.95f, 0.95f, 0.88f)
         }
-        b.ellipsoid(0f, 0f, 0.4f, 0.19f, 0.2f, 0.19f, r, g, bl, Tex.SKIN)
-        b.ellipsoid(0.08f, 0f, 0.36f, 0.12f, 0.14f, 0.1f, r * 1.1f, g * 1.05f, bl, Tex.SKIN)
-        // Poche d'acide dorsale lumineuse
-        val pulse = 0.55f + 0.2f * sin(time * 4f) + if (attack) 0.35f else 0f
-        b.ellipsoid(-0.15f, 0f, 0.48f, 0.13f, 0.15f, 0.16f, 0.3f * pulse, 0.85f * pulse, 0.15f * pulse, Tex.SKIN, emissive = true)
-        for (k in 0 until 5) b.ellipsoid(-0.12f + k * 0.03f, (k - 2) * 0.06f, 0.6f, 0.02f, 0.02f, 0.02f, 0.5f, 0.8f, 0.3f, Tex.FLESH)
-        m.push(); m.translate(0.12f, 0f, 0.56f); m.rotY(if (attack) -0.4f else 0f)
-        b.ellipsoid(0f, 0f, 0f, 0.085f, 0.08f, 0.07f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
-        b.ellipsoid(0.07f, 0f, -0.02f, 0.02f, 0.05f, if (attack) 0.04f else 0.015f, 0.35f, 0.95f, 0.25f, emissive = true)
-        b.ellipsoid(0.065f, 0.035f, 0.03f, 0.01f, 0.014f, 0.01f, 1f, 0.35f, 0.1f, emissive = true)
-        b.ellipsoid(0.065f, -0.035f, 0.03f, 0.01f, 0.014f, 0.01f, 1f, 0.35f, 0.1f, emissive = true)
+        // Démarche titubante et boiteuse, bras tendus, tête ballante
+        p.sway = sin(ph) * 0.07f
+        p.headTilt = 0.22f + sin(time * 0.9f + seed) * 0.12f
+        p.headRoll = sin(time * 0.6f + seed) * 0.16f
+        p.jaw = 0.12f + 0.1f * max(0f, sin(time * 3.1f + seed))
+        p.hipL = -sin(ph) * 0.45f; p.hipR = sin(ph) * 0.3f
+        p.kneeL = 0.15f + max(0f, sin(ph + 1.2f)) * 0.7f; p.kneeR = 0.15f + max(0f, -sin(ph + 1.2f)) * 0.45f
+        p.shL = -1.25f + sin(ph) * 0.14f; p.shR = -1.1f - sin(ph) * 0.14f
+        when (e.state) {
+            Enemy.WINDUP -> {
+                val k = (e.stateTime / e.type.windup).coerceIn(0f, 1f)
+                p.shL = -2.4f + k * 1.6f; p.shR = -2.3f + k * 1.6f; p.lean = 0.35f; p.jaw = 0.55f; p.elbowL = 0.5f; p.elbowR = 0.5f
+            }
+            Enemy.PAIN -> { p.headTilt = -0.45f; p.lean = -0.1f; p.jaw = 0.5f }
+            Enemy.CHARGE -> { p.lean = 0.55f; p.shL = -0.4f; p.shR = -0.4f; p.jaw = 0.6f }
+        }
+        if (id == Enemies.MINER && e.alive && e.state != Enemy.WINDUP) { p.shR = -0.9f; p.shL = -0.75f; p.elbowR = -0.7f; p.elbowL = -0.9f; p.sideL = -0.3f; p.sideR = 0.1f }
+        // Mort : les genoux cèdent puis le corps bascule
+        var fall = 0f
+        if (!e.alive) {
+            val f = min(1f, e.deathTime * 2.2f)
+            p.kneeL = 0.2f + 1.3f * min(1f, f * 2f); p.kneeR = p.kneeL * 0.8f
+            p.pelvisZ = 0.95f - 0.35f * min(1f, f * 2f)
+            p.shL = -0.3f; p.shR = 0.2f; p.headTilt = 0.6f; p.jaw = 0.6f
+            fall = smooth(((f - 0.35f) / 0.65f).coerceIn(0f, 1f))
+        }
+        val sc = e.type.height / 1.8f
+        m.push()
+        when (id) {
+            Enemies.BRUTE -> { m.scale(sc * 1.25f, sc * 1.4f, sc); p.lean += 0.3f }
+            Enemies.SPITTER -> m.scale(sc * 1.05f, sc * 1.1f, sc)
+            Enemies.CRAWLER -> m.scale(0.36f, 0.36f, 0.36f)
+            else -> m.scale(sc, sc, sc)
+        }
+        if (fall > 0f) { m.rotY(fall * 1.5f); m.translate(0f, 0f, -fall * 0.2f) }
+        if (id == Enemies.CRAWLER) crawlerBody(b, e, p, skin, detail, time)
+        else humanoid(b, e, p, skin, detail, time)
         m.pop()
-        for (side in SIDES) {
-            m.push(); m.translate(0.06f, side * 0.16f, 0.46f); m.rotY(0.6f - walk * 0.3f)
-            b.ellipsoid(0.08f, 0f, 0f, 0.09f, 0.025f, 0.025f, r * 0.7f, g * 0.7f, bl * 0.7f, Tex.SKIN)
-            m.pop()
-        }
     }
 
-    private fun brute(b: DynBatch, walk: Float, attack: Boolean, time: Float) {
+    private fun smooth(t: Float) = t * t * (3f - 2f * t)
+
+    private fun humanoid(b: DynBatch, e: Enemy, p: ZPose, skin: FloatArray, detail: Int, time: Float) {
         val m = b.xf
-        val r = 0.48f; val g = 0.2f; val bl = 0.15f
+        val id = e.type.id
+        val miner = id == Enemies.MINER
+        val brute = id == Enemies.BRUTE
+        val bloat = id == Enemies.SPITTER
+        val shirt: FloatArray? = if (miner) ORANGE_SUIT else null
+        val pants: FloatArray? = when { miner -> ORANGE_SUIT; brute -> GREY_PANTS; bloat -> GREY_PANTS; else -> null }
+        // Jambes
         for (side in SIDES) {
-            m.push(); m.translate(0f, side * 0.15f, 0.44f); m.rotY(walk * 0.45f * side)
-            b.ellipsoid(0f, 0f, -0.1f, 0.1f, 0.09f, 0.13f, r * 0.75f, g * 0.75f, bl * 0.75f, Tex.SKIN)
-            m.translate(0f, 0f, -0.2f); m.rotY(max(0f, -walk * side) * 0.6f)
-            b.ellipsoid(0f, 0f, -0.08f, 0.075f, 0.07f, 0.12f, r * 0.7f, g * 0.7f, bl * 0.7f, Tex.SKIN)
-            b.box(0.05f, 0f, -0.19f, 0.22f, 0.15f, 0.06f, 0.28f, 0.22f, 0.18f, Tex.SKIN)
+            m.push(); m.translate(0f, side * 0.1f, p.pelvisZ); m.rotY(if (side > 0) p.hipL else p.hipR); m.rotX(side * 0.05f)
+            if (pants != null) part(b, 0f, 0f, -0.21f, 0.11f, 0.105f, 0.24f, pants, 0.8f, Tex.CLOTH)
+            else part(b, 0f, 0f, -0.21f, 0.105f, 0.1f, 0.24f, skin, 0.9f, Tex.ZSKIN)
+            m.translate(0f, 0f, -0.42f); m.rotY(if (side > 0) p.kneeL else p.kneeR)
+            if (pants != null && !(brute && side < 0)) part(b, 0f, 0f, -0.2f, 0.085f, 0.08f, 0.23f, pants, 0.75f, Tex.CLOTH)
+            else part(b, 0f, 0f, -0.2f, 0.075f, 0.07f, 0.23f, skin, 0.85f, Tex.ZSKIN)
+            m.translate(0f, 0f, -0.42f)
+            if (miner) b.box(0.05f, 0f, -0.04f, 0.26f, 0.1f, 0.1f, 0.12f, 0.11f, 0.1f, Tex.METAL)
+            else part(b, 0.06f, 0f, -0.035f, 0.12f, 0.048f, 0.04f, skin, 0.8f, Tex.ZSKIN)
             m.pop()
         }
-        b.ellipsoid(0f, 0f, 0.5f, 0.15f, 0.2f, 0.1f, r * 0.8f, g * 0.8f, bl * 0.8f, Tex.SKIN)
-        b.ellipsoid(0.02f, 0f, 0.7f, 0.23f, 0.29f, 0.22f, r, g, bl, Tex.SKIN)
-        for (side in SIDES) {
-            b.ellipsoid(0.12f, side * 0.12f, 0.74f, 0.1f, 0.12f, 0.1f, r * 1.05f, g * 1.05f, bl, Tex.SKIN)
-            b.ellipsoid(0f, side * 0.3f, 0.86f, 0.13f, 0.12f, 0.1f, r * 0.95f, g * 0.95f, bl, Tex.SKIN)
-            b.box(0f, side * 0.29f, 0.95f, 0.26f, 0.15f, 0.06f, 0.85f, 0.78f, 0.62f)
+        // Tronc articulé depuis le bassin
+        m.push(); m.translate(0f, 0f, p.pelvisZ); m.rotX(p.sway); m.rotY(p.lean)
+        part(b, 0f, 0f, 0f, 0.12f, 0.17f, 0.11f, pants ?: skin, 0.8f, if (pants != null) Tex.CLOTH else Tex.ZSKIN)
+        if (bloat) {
+            // Ventre distendu, veines acides luminescentes
+            part(b, 0.07f, 0f, 0.2f, 0.27f, 0.27f, 0.25f, skin, 1f, Tex.ZSKIN)
+            val pulse = 0.45f + 0.25f * sin(time * 4f + e.x) + if (e.state == Enemy.WINDUP) 0.4f else 0f
+            for (k in 0 until if (detail > 0) 7 else 3) {
+                val a = k * 0.9f
+                b.ellipsoid(0.07f + cos(a) * 0.24f, sin(a) * 0.22f, 0.12f + (k % 3) * 0.07f, 0.035f, 0.035f, 0.03f, 0.35f * pulse, 0.95f * pulse, 0.2f * pulse, emissive = true)
+            }
+        } else {
+            part(b, 0.01f, 0f, 0.16f, 0.11f, 0.15f, 0.12f, shirt ?: skin, 0.9f, if (shirt != null) Tex.CLOTH else Tex.ZSKIN)
         }
-        b.box(-0.18f, 0f, 0.82f, 0.12f, 0.4f, 0.22f, 0.82f, 0.75f, 0.6f)
-        for (i in 0 until 3) b.octa(-0.2f, -0.12f + i * 0.12f, 0.98f, 0.04f, 0.04f, 0.1f, 0.9f, 0.85f, 0.7f)
-        // Tête enfoncée
-        b.ellipsoid(0.22f, 0f, 0.85f, 0.09f, 0.1f, 0.08f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
-        b.ellipsoid(0.3f, 0.045f, 0.875f, 0.012f, 0.018f, 0.012f, 1f, 0.55f, 0.1f, emissive = true)
-        b.ellipsoid(0.3f, -0.045f, 0.875f, 0.012f, 0.018f, 0.012f, 1f, 0.55f, 0.1f, emissive = true)
-        b.box(0.28f, 0f, 0.8f, 0.05f, 0.13f, 0.03f, 0.9f, 0.85f, 0.75f)
-        // Bras massifs et griffes
-        val swing = if (attack) sin(time * 18f) * 0.9f else walk * 0.35f
+        part(b, 0f, 0f, 0.36f, 0.14f, 0.2f, 0.16f, shirt ?: skin, 1f, if (shirt != null) Tex.CLOTH else Tex.ZSKIN)
+        if (detail >= 1 && (brute || e.variant == 1 || e.variant == 3)) {
+            // Plaie ouverte et côtes apparentes
+            part(b, 0.1f, 0.09f, 0.33f, 0.035f, 0.07f, 0.09f, GORE, 1f, Tex.FLESH)
+            if (detail == 2) for (k in 0 until 4) part(b, 0.125f, 0.09f, 0.27f + k * 0.04f, 0.012f, 0.06f, 0.01f, BONE, 1f, Tex.WHITE)
+        }
+        if (brute) {
+            for (k in 0 until 4) b.octa(-0.12f, -0.12f + k * 0.08f, 0.42f + (k % 2) * 0.04f, 0.025f, 0.025f, 0.1f, BONE[0], BONE[1], BONE[2])
+            part(b, -0.03f, 0f, 0.47f, 0.13f, 0.25f, 0.09f, skin, 0.95f, Tex.ZSKIN)
+        }
+        for (side in SIDES) part(b, 0f, side * 0.19f, 0.45f, 0.085f, 0.085f, 0.07f, shirt ?: skin, 0.95f, if (shirt != null) Tex.CLOTH else Tex.ZSKIN)
+        // Cou et tête
+        m.push(); m.translate(0f, 0f, 0.52f); m.rotY(p.headTilt * 0.5f)
+        if (e.headless) {
+            part(b, 0f, 0f, 0.02f, 0.05f, 0.05f, 0.035f, GORE, 1f, Tex.FLESH)
+            part(b, 0f, 0f, 0.05f, 0.015f, 0.015f, 0.03f, BONE, 1f, Tex.WHITE)
+        } else {
+            part(b, 0f, 0f, 0.03f, 0.045f, 0.045f, 0.06f, skin, 0.9f, Tex.ZSKIN)
+            m.translate(0f, 0f, 0.15f); m.rotY(p.headTilt); m.rotX(p.headRoll)
+            val hs = if (brute) 0.85f else 1f
+            part(b, 0f, 0f, 0f, 0.095f * hs, 0.08f * hs, 0.11f * hs, skin, 1f, Tex.ZSKIN)
+            if (detail >= 1) {
+                part(b, 0.03f, 0.04f, 0.06f, 0.05f, 0.04f, 0.045f, BONE, 0.95f, Tex.WHITE)
+                part(b, 0.072f, 0f, 0.025f, 0.03f, 0.07f, 0.02f, skin, 0.8f, Tex.ZSKIN)
+                part(b, 0.095f, 0f, -0.015f, 0.02f, 0.014f, 0.026f, skin, 0.9f, Tex.ZSKIN)
+            }
+            for (side in SIDES) {
+                part(b, 0.078f, side * 0.032f, 0.008f, 0.016f, 0.02f, 0.014f, DARK, 1f, Tex.WHITE)
+                b.ellipsoid(0.087f, side * 0.032f, 0.008f, 0.007f, 0.009f, 0.007f, 1f, 0.72f, 0.3f, emissive = true)
+            }
+            if (miner && e.variant != 2) part(b, 0f, 0f, 0.075f, 0.11f, 0.1f, 0.06f, HAT, 1f, Tex.METAL)
+            // Mâchoire pendante et dents
+            m.push(); m.translate(0.02f, 0f, -0.06f); m.rotY(p.jaw)
+            part(b, 0.045f, 0f, -0.02f, 0.05f, 0.055f, 0.028f, skin, 0.85f, Tex.ZSKIN)
+            part(b, 0.06f, 0f, 0.0f, 0.03f, 0.04f, 0.01f, GORE, 0.6f, Tex.FLESH)
+            if (detail == 2) for (k in -2..2) b.box(0.085f, k * 0.011f, 0.004f, 0.006f, 0.007f, 0.012f, BONE[0], BONE[1], BONE[2])
+            m.pop()
+            if (detail == 2) for (k in -2..2) b.box(0.086f, k * 0.011f, -0.05f, 0.006f, 0.007f, 0.012f, BONE[0], BONE[1], BONE[2])
+        }
+        m.pop()
+        // Bras (le droit du colosse est une énorme lame osseuse)
         for (side in SIDES) {
-            m.push(); m.translate(0.02f, side * 0.36f, 0.84f); m.rotY(0.4f + swing * side)
-            b.ellipsoid(0f, 0f, -0.1f, 0.08f, 0.08f, 0.13f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
-            b.ellipsoid(0.02f, 0f, -0.3f, 0.1f, 0.09f, 0.13f, r * 0.85f, g * 0.85f, bl, Tex.SKIN)
-            for (k in -1..1) b.octa(0.07f, k * 0.04f, -0.45f, 0.02f, 0.02f, 0.08f, 0.95f, 0.92f, 0.85f)
+            if (e.armLost == side) {
+                part(b, 0f, side * 0.2f, 0.42f, 0.05f, 0.05f, 0.05f, GORE, 1f, Tex.FLESH)
+                part(b, 0f, side * 0.22f, 0.4f, 0.015f, 0.015f, 0.04f, BONE, 1f, Tex.WHITE)
+                continue
+            }
+            val mutant = brute && side < 0
+            m.push(); m.translate(0f, side * 0.21f, 0.42f)
+            m.rotY(if (side > 0) p.shL else p.shR); m.rotX(side * (if (side > 0) p.sideL else p.sideR))
+            val sleeve = if (shirt != null) shirt else skin
+            val k = if (mutant) 1.7f else 1f
+            part(b, 0f, 0f, -0.15f, 0.064f * k, 0.06f * k, 0.16f * k, sleeve, 0.95f, if (shirt != null) Tex.CLOTH else Tex.ZSKIN)
+            m.translate(0f, 0f, -0.29f * k); m.rotY(-(if (side > 0) p.elbowL else p.elbowR))
+            part(b, 0f, 0f, -0.13f * k, 0.052f * k, 0.048f * k, 0.14f * k, skin, 0.9f, Tex.ZSKIN)
+            m.translate(0f, 0f, -0.26f * k)
+            if (mutant) {
+                b.octa(0f, 0f, -0.22f, 0.04f, 0.03f, 0.25f, BONE[0], BONE[1], BONE[2])
+                b.octa(0.04f, 0f, -0.12f, 0.025f, 0.02f, 0.14f, BONE[0], BONE[1], BONE[2])
+            } else {
+                part(b, 0f, 0f, -0.05f, 0.022f, 0.045f, 0.055f, skin, 0.9f, Tex.ZSKIN)
+                if (detail == 2) for (f in 0 until 4) {
+                    m.push(); m.translate(0f, (f - 1.5f) * 0.022f, -0.1f); m.rotY(-0.5f)
+                    part(b, 0f, 0f, -0.035f, 0.01f, 0.009f, 0.04f, skin, 0.85f, Tex.ZSKIN)
+                    m.pop()
+                }
+            }
             m.pop()
         }
+        // Fusil du mineur
+        if (miner && e.alive && e.armLost == 0) {
+            m.push(); m.translate(0.3f, -0.06f, 0.2f); m.rotY(-p.lean - 0.05f)
+            b.box(0.15f, 0f, 0f, 0.55f, 0.05f, 0.09f, 0.3f, 0.31f, 0.33f, Tex.METAL)
+            b.cylX(0.42f, 0.72f, 0f, 0.02f, 0.018f, 8, 0.2f, 0.2f, 0.22f)
+            b.box(0.05f, 0f, -0.08f, 0.06f, 0.04f, 0.14f, 0.18f, 0.18f, 0.2f, Tex.METAL)
+            m.pop()
+        }
+        m.pop()
+    }
+
+    /** Rampant : torse sans jambes qui se traîne sur les bras, entrailles traînantes. */
+    private fun crawlerBody(b: DynBatch, e: Enemy, p: ZPose, skin: FloatArray, detail: Int, time: Float) {
+        val m = b.xf
+        val ph = e.walkPhase * 1.3f
+        m.push(); m.translate(-0.2f, 0f, 0.26f); m.rotY(1.35f)
+        part(b, 0f, 0f, 0f, 0.1f, 0.16f, 0.1f, GORE, 0.9f, Tex.FLESH)
+        if (detail >= 1) for (k in 0 until 3) {
+            part(b, -0.05f - k * 0.02f, (k - 1) * 0.06f, -0.12f - k * 0.07f, 0.04f, 0.035f, 0.07f, GORE, 0.8f - k * 0.1f, Tex.FLESH)
+        }
+        part(b, 0f, 0f, -0.08f, 0.02f, 0.02f, 0.1f, BONE, 1f, Tex.WHITE)
+        part(b, 0.01f, 0f, 0.16f, 0.11f, 0.15f, 0.12f, skin, 0.9f, Tex.ZSKIN)
+        part(b, 0f, 0f, 0.36f, 0.125f, 0.19f, 0.15f, skin, 1f, Tex.ZSKIN)
+        if (detail == 2) for (k in 0 until 4) part(b, 0.125f, -0.09f, 0.27f + k * 0.04f, 0.012f, 0.06f, 0.01f, BONE, 1f, Tex.WHITE)
+        // Tête relevée vers l'avant
+        m.push(); m.translate(0f, 0f, 0.55f); m.rotY(-1.1f + sin(time * 1.3f + e.x) * 0.1f)
+        if (!e.headless) {
+            part(b, 0f, 0f, 0.1f, 0.095f, 0.08f, 0.11f, skin, 1f, Tex.ZSKIN)
+            for (side in SIDES) b.ellipsoid(0.087f, side * 0.032f, 0.108f, 0.007f, 0.009f, 0.007f, 1f, 0.72f, 0.3f, emissive = true)
+            part(b, 0.06f, 0f, 0.03f, 0.05f, 0.055f, 0.03f, skin, 0.85f, Tex.ZSKIN)
+        } else part(b, 0f, 0f, 0.03f, 0.05f, 0.05f, 0.035f, GORE, 1f, Tex.FLESH)
+        m.pop()
+        // Bras qui tirent le corps en alternance
+        for (side in SIDES) {
+            if (e.armLost == side) continue
+            val a = sin(ph + if (side > 0) 0f else 3.14f)
+            m.push(); m.translate(0f, side * 0.21f, 0.42f); m.rotY(-2.6f + a * 0.6f); m.rotX(side * 0.35f)
+            part(b, 0f, 0f, -0.15f, 0.05f, 0.048f, 0.16f, skin, 0.95f, Tex.ZSKIN)
+            m.translate(0f, 0f, -0.29f); m.rotY(0.9f + a * 0.5f)
+            part(b, 0f, 0f, -0.13f, 0.04f, 0.038f, 0.14f, skin, 0.9f, Tex.ZSKIN)
+            m.translate(0f, 0f, -0.26f)
+            part(b, 0f, 0f, -0.05f, 0.022f, 0.045f, 0.055f, skin, 0.9f, Tex.ZSKIN)
+            m.pop()
+        }
+        m.pop()
     }
 
     private fun drone(b: DynBatch, time: Float, alive: Boolean, attack: Boolean) {

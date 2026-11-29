@@ -16,7 +16,7 @@ FPS 3D pour smartphone Android, dans l'esprit des jeux de tir des années 90 (ry
 
 ## Installer sur le téléphone
 
-1. Téléchargez [`release/IO-Quarantaine-v1.2.apk`](release/IO-Quarantaine-v1.2.apk) (≈ 3,1 Mo) sur le téléphone. Elle s'installe par-dessus les versions précédentes en conservant la sauvegarde.
+1. Téléchargez [`release/IO-Quarantaine-v1.3.apk`](release/IO-Quarantaine-v1.3.apk) (≈ 3,1 Mo) sur le téléphone. Elle s'installe par-dessus les versions précédentes en conservant la sauvegarde.
 2. Ouvrez le fichier. Android demande d'autoriser l'installation depuis cette source (navigateur ou gestionnaire de fichiers) : acceptez pour cette application uniquement.
 3. Lancez **IO : Quarantaine** (mode paysage).
 
@@ -43,12 +43,20 @@ Play Protect peut afficher un avertissement car l'application ne provient pas du
 
 - **3 secteurs + l'antre du boss** : Hangar de quarantaine, Raffinerie de soufre (coulées de soufre en fusion, ciel ouvert avec Jupiter), Laboratoires xéno, Cœur du réacteur.
 - **6 armes** : Gantelet à impulsion, Pistolet P-9, Fusil à pompe, Mitrailleuse rotative, Lance-roquettes, Annihilateur.
-- **5 ennemis + boss** : Mineur infecté (tir), Rampant (rapide), Cracheur (acide), Brute (charge), Drone sentinelle (volant), L'Hôte (roquettes, acide, invocations).
+- **5 ennemis + boss** : Mineur zombie (tir), Rampant (zombie cul-de-jatte, rapide), Gonflé (vomit de l'acide), Colosse (zombie mutant, charge), Drone sentinelle (volant), L'Hôte (roquettes, acide, invocations).
 - Barils explosifs (réactions en chaîne), cartes rouge/bleue/jaune, 5 passages secrets, carte automatique.
 - **3 difficultés** : Recrue, Soldat, Cauchemar.
 - **Options** : sensibilité de visée, axe vertical inversé, visée assistée verticale, vibrations, volumes musique/effets.
 - **Sauvegarde** automatique au début de chaque secteur (armes, munitions, santé), records de temps par secteur et difficulté.
 - **Audio** : 37 effets synthétisés, 6 musiques générées en temps réel (menu, 3 secteurs, boss, victoire), son stéréo positionnel.
+
+## Nouveautés de la version 1.3
+
+- **Zombies humanoïdes** pour tous les monstres organiques : squelette articulé aux proportions humaines (bassin, colonne, cou, tête, mâchoire, bras, mains à doigts, jambes avec genoux), peau livide veinée avec plaies et coulures de sang, vêtements de mineur déchirés et tachés, casques, côtes apparentes.
+- **Animation** : démarche titubante et boiteuse, bras tendus, tête ballante, mâchoire qui claque, coups portés, recul, effondrement des genoux à la mort.
+- **Mutilations** : un tir puissant peut arracher un bras (le zombie continue d'avancer), un coup fatal violent peut le décapiter.
+
+![Zombies](docs/zombies.jpg)
 
 ## Nouveautés de la version 1.2
 

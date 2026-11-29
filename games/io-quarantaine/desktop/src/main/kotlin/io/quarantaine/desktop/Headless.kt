@@ -149,6 +149,16 @@ fun main(args: Array<String>) {
         game.debugInput().fire = false
         repeat(2) { game.onDrawFrame(0.0001f) }
         shot("60_ennemis")
+        // Gros plan : mineur zombie et colosse
+        w.enemies.forEach { it.walkPhase += 0.8f }
+        place(25.0f, 19.0f, 90f, 0.18f)
+        val pl = w.player
+        for ((idx, e) in w.enemies.withIndex()) { e.x = 30f + idx * 3f; e.y = 21f }
+        val zm = w.enemies[0]; zm.x = pl.x - 0.1f; zm.y = pl.y + 1.15f; zm.yaw = -1.5708f
+        val zb = w.enemies[3]; zb.x = pl.x + 0.9f; zb.y = pl.y + 2.4f; zb.yaw = -1.9f
+        val zc = w.enemies[1]; zc.x = pl.x - 0.75f; zc.y = pl.y + 1.4f; zc.yaw = -1.3f
+        repeat(2) { game.onDrawFrame(0.0001f) }
+        shot("62_gros_plan")
         game.debugStart(3, 1, false); frames(2)
         val b = game.world!!.boss!!
         place(b.x, b.y - 4.2f, 90f, 0.32f)

@@ -39,13 +39,15 @@ object Tex {
     const val DECAL_HOLE = 27
     const val DECAL_SCORCH = 28
     const val SHADOW = 29
-    const val COUNT = 30
+    const val ZSKIN = 30
+    const val CLOTH = 31
+    const val COUNT = 32
 
     /** Nom des textures photo préparées (tools/bake_textures.py) ; null = procédurale. */
     val NAMES = arrayOf(
         "tech", "rock", "computer", "pipes", "hazard", "flesh", "crate", "crate_top", "exit", "door", "door_red",
         "door_blue", "door_yellow", "floor_tile", "floor_grate", "floor_plate", "step", "ceil", "ceil_light", "lava",
-        "ground", "floor_flesh", "white", "skin", "metal", null, null, null, null, null,
+        "ground", "floor_flesh", "white", "skin", "metal", null, null, null, null, null, "zskin", "cloth",
     )
 
     const val SIZE = 64
@@ -81,6 +83,8 @@ object Tex {
         DECAL_HOLE -> decalHole()
         DECAL_SCORCH -> decalScorch()
         SHADOW -> shadow()
+        ZSKIN -> skin()
+        CLOTH -> metal()
         else -> Img(SIZE, SIZE).apply { fill(1f, 0f, 1f) }
     }
 

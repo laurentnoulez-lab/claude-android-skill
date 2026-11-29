@@ -79,6 +79,12 @@ class Enemy(val type: EnemyType, var x: Float, var y: Float, var z: Float) {
     var bossSummon = 8f
     var chargeTime = 0f
     var counted = true
+    /** Mutilations : décapité, bras arraché (-1 droit, 1 gauche, 0 aucun). */
+    var headless = false
+    var armLost = 0
+    var lastDamage = 0
+    /** Variante visuelle (casque, vêtements...). */
+    val variant = ((x * 7.3f + y * 3.1f).toInt() and 3)
     val alive get() = state != DEAD
 
     companion object {

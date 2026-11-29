@@ -80,6 +80,8 @@ class Materials(private val gl: Gl, private val host: Host?) {
         setSpec(Tex.LAVA, 12f, 0.5f); setSpec(Tex.GROUND, 8f, 0.3f); setSpec(Tex.FLOOR_FLESH, 24f, 1f)
         setSpec(Tex.WHITE, 24f, 0.5f); setSpec(Tex.SKIN, 32f, 1.3f); setSpec(Tex.METAL, 64f, 1.4f)
         rim[Tex.SKIN] = 0.9f; rim[Tex.FLESH] = 0.6f; rim[Tex.METAL] = 0.25f
+        setSpec(Tex.ZSKIN, 26f, 1.1f); setSpec(Tex.CLOTH, 8f, 0.35f)
+        rim[Tex.ZSKIN] = 0.75f; rim[Tex.CLOTH] = 0.2f
     }
 
     private fun setSpec(t: Int, p: Float, s: Float) { specPow[t] = p; specStr[t] = s }

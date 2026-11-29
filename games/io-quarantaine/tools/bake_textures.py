@@ -452,7 +452,36 @@ def metal():
     save("metal", col, pn, np.clip(gloss * 1.2 + 0.2, 0, 1))
 
 
+def zombie_skin():
+    """Peau de zombie : livide, marbrée, veines sombres, ecchymoses, plaies sanglantes luisantes."""
+    n = fbm(6, 201); m = fbm(12, 205); v = fbm(10, 209)
+    col = np.dstack([0.58 + 0.12 * n, 0.6 + 0.1 * n, 0.52 + 0.08 * n])
+    bruise = np.clip((fbm(4, 213) - 0.6) * 4, 0, 1)
+    col = col * (1 - bruise[..., None] * 0.5) + np.array([0.35, 0.22, 0.32]) * bruise[..., None] * 0.5
+    vein = np.abs(v - 0.5) < 0.012
+    col[vein] = col[vein] * 0.55 + np.array([0.12, 0.2, 0.18]) * 0.45
+    wound = np.clip((fbm(5, 217) - 0.68) * 6, 0, 1)
+    col = col * (1 - wound[..., None]) + np.array([0.32, 0.03, 0.03]) * wound[..., None]
+    # Coulures de sang verticales
+    drip = (vnoise(64, 221) > 0.86) & (fbm(8, 223) > 0.55)
+    col[drip] = col[drip] * 0.4 + np.array([0.3, 0.02, 0.02]) * 0.6
+    h = n * 2 + m * 1.2 + vein * 0.6 - wound * 1.5
+    gloss = 0.3 + 0.6 * wound + 0.2 * drip
+    save("zskin", col, normal_from_height(h, 5.0), gloss)
+
+
+def cloth():
+    """Tissu usé et taché (base photo), teinté par pièce de vêtement en jeu."""
+    col = grade(photo("denim_fabric", repeat=2), (1, 1, 1), 1.25, 0.0)
+    stain = np.clip((fbm(4, 231) - 0.55) * 4, 0, 1)
+    dirt = np.clip((fbm(8, 233) - 0.5) * 3, 0, 1)
+    col = col * (1 - dirt[..., None] * 0.35)
+    col = col * (1 - stain[..., None] * 0.75) + np.array([0.28, 0.02, 0.02]) * stain[..., None] * 0.75
+    save("cloth", col, photo_normal("denim_fabric", 2), photo_gloss("denim_fabric", 2) * 0.3 + stain * 0.4)
+
+
 if __name__ == "__main__":
+    zombie_skin(); cloth()
     tech(); rock(); computer(); pipes(); hazard(); flesh(); crate(True); crate(False); exit_tex()
     door("door", None); door("door_red", (1.0, 0.15, 0.1)); door("door_blue", (0.2, 0.45, 1.0)); door("door_yellow", (1.0, 0.85, 0.15))
     floor_tile(); grate(); plate(); step(); ceil(False); ceil(True); lava(); ground(); floor_flesh(); white(); skin(); metal()

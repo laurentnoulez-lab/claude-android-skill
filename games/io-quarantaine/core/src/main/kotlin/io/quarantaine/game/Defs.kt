@@ -82,10 +82,10 @@ object Enemies {
     const val R_BOSS = 4
 
     val types = arrayOf(
-        EnemyType(MINER, "Mineur infecté", 0.26f, 0.62f, 25, 1.7f, 4, 10, 0.8f, R_HITSCAN, 4, 11, 14f, 1.4f, 2.6f, 0.45f, 0.7f),
+        EnemyType(MINER, "Mineur zombie", 0.26f, 0.62f, 25, 1.7f, 4, 10, 0.8f, R_HITSCAN, 4, 11, 14f, 1.4f, 2.6f, 0.45f, 0.7f),
         EnemyType(CRAWLER, "Rampant", 0.3f, 0.32f, 18, 3.3f, 5, 12, 0.75f, R_NONE, 0, 0, 0f, 0.8f, 1.1f, 0.25f, 0.5f),
-        EnemyType(SPITTER, "Cracheur", 0.32f, 0.66f, 60, 1.4f, 6, 12, 0.85f, R_ACID, 10, 18, 16f, 1.9f, 3.0f, 0.55f, 0.4f),
-        EnemyType(BRUTE, "Brute", 0.45f, 1.0f, 180, 1.9f, 18, 32, 1.05f, R_NONE, 0, 0, 0f, 1.0f, 1.4f, 0.45f, 0.15f),
+        EnemyType(SPITTER, "Gonflé", 0.32f, 0.66f, 60, 1.4f, 6, 12, 0.85f, R_ACID, 10, 18, 16f, 1.9f, 3.0f, 0.55f, 0.4f),
+        EnemyType(BRUTE, "Colosse", 0.45f, 1.0f, 180, 1.9f, 18, 32, 1.05f, R_NONE, 0, 0, 0f, 1.0f, 1.4f, 0.45f, 0.15f),
         EnemyType(DRONE, "Drone sentinelle", 0.3f, 0.4f, 45, 2.4f, 4, 8, 0.7f, R_PLASMA, 6, 12, 16f, 1.4f, 2.2f, 0.35f, 0.6f, flying = true),
         EnemyType(BOSS, "L'Hôte", 0.95f, 2.3f, 2400, 1.35f, 30, 50, 1.9f, R_BOSS, 0, 0, 40f, 1.6f, 2.4f, 0.7f, 0.03f),
         EnemyType(BARREL, "Baril", 0.27f, 0.55f, 12, 0f, 0, 0, 0f, R_NONE, 0, 0, 0f, 99f, 99f, 0f, 0f, countsAsKill = false),

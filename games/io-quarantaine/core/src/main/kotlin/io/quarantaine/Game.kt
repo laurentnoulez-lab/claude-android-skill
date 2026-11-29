@@ -477,7 +477,7 @@ class Game(private val host: Host, sampleRate: Int) : WorldEvents {
         if (button(u, "QUITTER", wf / 2, y, bw, bh)) { host.quit(); return }
         val small = u.px(1f / 260f)
         if (progress.completed) u.text("Campagne terminée — L'Hôte a été vaincu", wf / 2, hf - small * 14f, small, 0.5f, 1f, 0.5f, 0.9f, 0)
-        u.text("v1.2", wf - small * 4f, hf - small * 12f, small, 0.6f, 0.6f, 0.6f, 0.7f, 1)
+        u.text("v1.3", wf - small * 4f, hf - small * 12f, small, 0.6f, 0.6f, 0.6f, 0.7f, 1)
     }
 
     private fun drawDifficulty(u: Ui) {

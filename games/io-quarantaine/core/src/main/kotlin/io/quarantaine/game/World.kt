@@ -808,7 +808,17 @@ class World(
     fun hurtEnemy(e: Enemy, dmg: Int, fromX: Float, fromY: Float, fromPlayer: Boolean, knock: Float) {
         if (!e.alive) return
         e.hp -= dmg
+        e.lastDamage = dmg
         e.hitFlash = 0.12f
+        // Bras arraché par un tir puissant (le zombie continue d'avancer)
+        if (isZombie(e) && e.hp > 0 && dmg >= 18 && e.armLost == 0 && rng.chance(0.3f)) {
+            e.armLost = if (rng.chance(0.5f)) 1 else -1
+            val ax = e.x - sin(e.yaw) * e.armLost * e.type.radius; val ay = e.y + cos(e.yaw) * e.armLost * e.type.radius
+            val az = e.z + e.type.height * 0.7f
+            debris.spawn(ax, ay, az, rng.signed() * 1.5f, rng.signed() * 1.5f, rng.range(1.5f, 3f), 3f, 0.06f, 0.5f, 0.06f, 0.05f, 9f)
+            for (k in 0 until 6) debris.spawn(ax, ay, az, rng.signed() * 2f, rng.signed() * 2f, rng.range(0.5f, 2.5f), 1f, 0.025f, 0.55f, 0.04f, 0.04f, 9f)
+            ev.sound(Sfx.SPLAT, e.x, e.y, 0.8f)
+        }
         if (e.type.id != Enemies.BARREL && e.type.id != Enemies.BOSS && knock > 0f) {
             val dx = e.x - fromX; val dy = e.y - fromY
             val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.01f)
@@ -842,6 +852,13 @@ class World(
                 for (i in 0 until 9) booms.add(PendingBoom(e.x + rng.signed() * 1.2f, e.y + rng.signed() * 1.2f, e.z + rng.range(0.3f, 2f), 1.5f, 0, true, false, 0.2f + i * 0.3f, true))
             }
             else -> {
+                // Décapitation lors d'un coup fatal violent
+                if (isZombie(e) && e.lastDamage >= 22 && rng.chance(0.55f)) {
+                    e.headless = true
+                    val hz = e.z + e.type.height * 0.92f
+                    debris.spawn(e.x, e.y, hz, rng.signed() * 2f, rng.signed() * 2f, rng.range(2f, 4f), 3f, 0.07f, 0.5f, 0.06f, 0.05f, 9f)
+                    for (k in 0 until 12) debris.spawn(e.x, e.y, hz, rng.signed() * 1.2f, rng.signed() * 1.2f, rng.range(2f, 4.5f), 1.2f, 0.022f, 0.6f, 0.03f, 0.03f, 9f)
+                }
                 ev.sound(if (tid == Enemies.BRUTE) Sfx.BIG_DEATH else Sfx.DEATH, e.x, e.y)
                 gibs(e, if (tid == Enemies.BRUTE) 16 else 9)
                 if (tid != Enemies.DRONE) {
@@ -854,6 +871,8 @@ class World(
             }
         }
     }
+
+    private fun isZombie(e: Enemy) = e.type.id == Enemies.MINER || e.type.id == Enemies.CRAWLER || e.type.id == Enemies.SPITTER || e.type.id == Enemies.BRUTE
 
     private fun bloodColor(e: Enemy): FloatArray = when (e.type.id) {
         Enemies.DRONE, Enemies.BARREL -> BLOOD_SPARK
