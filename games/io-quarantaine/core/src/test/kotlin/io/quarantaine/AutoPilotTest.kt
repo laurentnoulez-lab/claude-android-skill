@@ -43,7 +43,7 @@ class AutoPilotTest {
                 if (n.solid) continue
                 val d = n.door
                 if (d != null && d.key >= 0 && !w.player.keys[d.key]) continue
-                if (d == null && n.floor - c.floor > Physics.STEP) continue
+                if (d == null && n.floor - c.floor > Physics.STEP && n.lift == null && c.lift == null) continue
                 if (n.crate) continue
                 prev[ni] = i; q.add(ni)
             }
@@ -61,6 +61,7 @@ class AutoPilotTest {
         while (t < 600f && !w.completed) {
             val p = w.player
             p.health = 100
+            for (e in w.enemies) if (e.alive && e.type.id != Enemies.BOSS) w.hurtEnemy(e, 100000, e.x, e.y, true, 0f)
             replan -= 1f / 30f
             if (route == null || replan <= 0f) {
                 replan = 0.5f

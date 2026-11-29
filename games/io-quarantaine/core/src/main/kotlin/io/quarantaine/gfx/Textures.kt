@@ -38,13 +38,14 @@ object Tex {
     const val SMOKE = 26
     const val DECAL_HOLE = 27
     const val DECAL_SCORCH = 28
-    const val COUNT = 29
+    const val SHADOW = 29
+    const val COUNT = 30
 
     /** Nom des textures photo préparées (tools/bake_textures.py) ; null = procédurale. */
     val NAMES = arrayOf(
         "tech", "rock", "computer", "pipes", "hazard", "flesh", "crate", "crate_top", "exit", "door", "door_red",
         "door_blue", "door_yellow", "floor_tile", "floor_grate", "floor_plate", "step", "ceil", "ceil_light", "lava",
-        "ground", "floor_flesh", "white", "skin", "metal", null, null, null, null,
+        "ground", "floor_flesh", "white", "skin", "metal", null, null, null, null, null,
     )
 
     const val SIZE = 64
@@ -79,6 +80,7 @@ object Tex {
         SMOKE -> smoke()
         DECAL_HOLE -> decalHole()
         DECAL_SCORCH -> decalScorch()
+        SHADOW -> shadow()
         else -> Img(SIZE, SIZE).apply { fill(1f, 0f, 1f) }
     }
 
@@ -412,6 +414,18 @@ object Tex {
             val n = Noise.fbm(x / 8f, y / 8f, 157, 4, 0f)
             val a = ((1f - d) * 1.6f - 0.15f + (n - 0.5f) * 0.8f).coerceIn(0f, 0.92f)
             im.set(x, y, 0.03f, 0.025f, 0.02f, a)
+        }
+        return im
+    }
+
+    /** Ombre portée douce (disque dégradé). */
+    private fun shadow(): Img {
+        val im = Img(SIZE, SIZE)
+        for (y in 0 until 64) for (x in 0 until 64) {
+            val dx = (x + 0.5f - 32f) / 32f; val dy = (y + 0.5f - 32f) / 32f
+            val d = sqrt(dx * dx + dy * dy)
+            val a = (1f - d).coerceIn(0f, 1f)
+            im.set(x, y, 0f, 0f, 0f, a * a * (3f - 2f * a))
         }
         return im
     }

@@ -56,6 +56,8 @@ uniform float u_specPow;
 uniform float u_specStr;
 uniform float u_emiGain;
 uniform float u_exposure;
+uniform vec3 u_bake;
+uniform float u_rim;
 varying vec2 v_uv;
 varying vec3 v_col;
 varying vec3 v_wpos;
@@ -76,10 +78,13 @@ void main() {
     vec3 l = s > 0.001 ? v_ldir / s : ng;
     float geo = max(dot(ng, l), 0.0) + 0.3;
     float det = max(dot(n, l), 0.0) + 0.3;
-    vec3 light = v_col * mix(1.0, det / geo, min(s * 1.3, 1.0));
+    vec3 baked = v_col * u_bake;
+    vec3 light = baked * mix(1.0, det / geo, min(s * 1.3, 1.0));
     float gloss = ns.b;
     float shin = u_specPow * (0.35 + gloss);
-    vec3 spec = v_col * (min(s * 1.5, 1.0) * pow(max(dot(n, normalize(l + v)), 0.0), shin));
+    vec3 spec = baked * (min(s * 1.5, 1.0) * pow(max(dot(n, normalize(l + v)), 0.0), shin));
+    float fres = 1.0 - max(dot(n, v), 0.0);
+    light += baked * (fres * fres * fres * u_rim);
     for (int i = 0; i < 4; i++) {
         vec3 d = u_lp[i].xyz - v_wpos;
         float r = u_lp[i].w;

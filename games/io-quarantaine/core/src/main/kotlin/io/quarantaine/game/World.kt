@@ -41,8 +41,9 @@ class Input {
     var fire = false
     var select = -1
     var next = false
+    var jump = false
 
-    fun clearImpulses() { lookYaw = 0f; lookPitch = 0f; select = -1; next = false }
+    fun clearImpulses() { lookYaw = 0f; lookPitch = 0f; select = -1; next = false; jump = false }
 }
 
 private class PendingBoom(val x: Float, val y: Float, val z: Float, val radius: Float, val damage: Int, val fromPlayer: Boolean, val hurtsPlayer: Boolean, var timer: Float, val big: Boolean)
@@ -67,6 +68,14 @@ class World(
     val lights = ArrayList<DynLight>()
     val smoke = Particles(240)
     val decals = ArrayList<Decal>()
+    val tracers = ArrayList<Tracer>()
+    val vents = ArrayList<Vent>()
+    /** Coupure de courant en cours (secteur 3). */
+    var blackout = false
+    var blackoutTime = 0f
+    private var ambushDone = false
+    private val pendingSpawns = ArrayList<FloatArray>()
+    private var alarmTimer = 0f
     private val booms = ArrayList<PendingBoom>()
     val rng = Rng(seed)
 
@@ -96,6 +105,7 @@ class World(
         const val EYE = 0.52f
         const val SPEED = 4.2f
         const val GRAVITY = 18f
+        const val JUMP_SPEED = 5.6f
         private const val INF = Int.MAX_VALUE / 4
     }
 
@@ -129,6 +139,17 @@ class World(
                 Pickups.isPickup(t.ch) -> pickups.add(Pickup(t.ch, t.x, t.y, t.z))
             }
         }
+        var ventIndex = 0
+        for (cy in 0 until level.h) for (cx in 0 until level.w) {
+            val c = level.cell(cx, cy)!!
+            if (c.ch != '=') continue
+            for ((dx, dy) in Level.NEIGH4) {
+                val n = level.cell(cx + dx, cy + dy) ?: continue
+                if (n.solid || n.door != null) continue
+                if (ventIndex++ % 3 != 0) continue
+                vents.add(Vent(cx + 0.5f + dx * 0.52f, cy + 0.5f + dy * 0.52f, n.floor + 0.35f + (cx * 7 + cy * 3) % 5 * 0.15f, dx.toFloat(), dy.toFloat()).also { it.timer = rng.range(1f, 6f) })
+            }
+        }
     }
 
     // ------------------------------------------------------------------ mise à jour
@@ -142,6 +163,8 @@ class World(
         painSoundTimer -= dt; lockedMsgTimer -= dt
         updatePlayer(dt, input)
         updateDoors(dt)
+        updateLifts(dt)
+        updateEvents(dt)
         flowTimer -= dt
         if (flowTimer <= 0f) { flowTimer = 0.3f; computeFlow() }
         noiseTimer -= dt
@@ -184,7 +207,7 @@ class World(
         var wy = fy * input.moveY - fx * input.moveX
         val wl = sqrt(wx * wx + wy * wy)
         if (wl > 1f) { wx /= wl; wy /= wl }
-        val k = min(1f, dt * 11f)
+        val k = min(1f, dt * if (p.onGround) 11f else 3f)
         p.vx += (wx * SPEED - p.vx) * k
         p.vy += (wy * SPEED - p.vy) * k
         val mask = phys.move(p.x, p.y, p.vx * dt, p.vy * dt, PLAYER_R, p.z, PLAYER_H, false, tmp2)
@@ -217,19 +240,29 @@ class World(
         val moved = sqrt((nx - p.x) * (nx - p.x) + (ny - p.y) * (ny - p.y))
         p.x = nx; p.y = ny
 
-        // Vertical
+        // Vertical : saut, chute, atterrissage
         val ground = phys.groundUnder(p.x, p.y, PLAYER_R, p.z)
-        if (ground >= p.z - 0.001f) {
-            p.z = ground; p.vz = 0f
-        } else {
+        if (input.jump && p.onGround) {
+            p.vz = JUMP_SPEED; p.onGround = false
+            ev.sound(Sfx.WHOOSH, p.x, p.y, 0.35f)
+        }
+        if (p.vz > 0f || p.z > ground + 0.001f) {
             p.vz -= GRAVITY * dt
             p.z += p.vz * dt
-            if (p.z <= ground) {
-                if (p.vz < -6f) { ev.sound(Sfx.PUNCH, p.x, p.y, 0.4f); ev.vibrate(30, 0.3f) }
-                p.z = ground; p.vz = 0f
+            p.onGround = false
+            val cell = level.cellAt(p.x, p.y)
+            if (cell != null && p.z + PLAYER_H > level.effCeil(cell)) { p.z = level.effCeil(cell) - PLAYER_H; if (p.vz > 0f) p.vz = 0f }
+            if (p.z <= ground && p.vz <= 0f) {
+                if (p.vz < -4f) { ev.sound(Sfx.PUNCH, p.x, p.y, min(0.7f, -p.vz * 0.06f)); ev.vibrate(25, 0.3f); p.landDip = min(0.12f, -p.vz * 0.012f) }
+                p.z = ground; p.vz = 0f; p.onGround = true
             }
+        } else {
+            p.z = ground; p.vz = 0f; p.onGround = true
         }
-        val targetEye = p.z + EYE
+        p.landDip = max(0f, p.landDip - dt * 0.6f)
+        p.swayX += (-input.lookYaw * 6f - p.swayX) * min(1f, dt * 10f)
+        p.swayY += (-input.lookPitch * 6f - p.swayY) * min(1f, dt * 10f)
+        val targetEye = p.z + EYE - p.landDip
         p.eyeZ += (targetEye - p.eyeZ) * min(1f, dt * if (targetEye > p.eyeZ) 14f else 20f)
 
         // Balancement
@@ -289,6 +322,118 @@ class World(
                 completeTimer = 0.6f
             }
         }
+    }
+
+    private fun updateLifts(dt: Float) {
+        val p = player
+        val pcx = kotlin.math.floor(p.x).toInt(); val pcy = kotlin.math.floor(p.y).toInt()
+        for (l in level.lifts) {
+            val cell = level.cell(l.cx, l.cy)!!
+            val on = pcx == l.cx && pcy == l.cy && abs(p.z - l.h) < 0.08f && !p.dead
+            val adjacent = !on && abs(pcx - l.cx) + abs(pcy - l.cy) == 1
+            if (l.moving) {
+                val old = l.h
+                val step = 1.1f * dt
+                l.h = if (l.target > l.h) min(l.target, l.h + step) else max(l.target, l.h - step)
+                cell.floor = l.h
+                // Le joueur et les ennemis présents sont emportés
+                if (on) { p.z = l.h; p.vz = 0f }
+                for (e in enemies) if (e.alive && !e.type.flying && kotlin.math.floor(e.x).toInt() == l.cx && kotlin.math.floor(e.y).toInt() == l.cy && abs(e.z - old) < 0.1f) e.z = l.h
+                if (l.h == l.target) {
+                    l.moving = false
+                    ev.sound(Sfx.DOOR_CLOSE, l.cx + 0.5f, l.cy + 0.5f, 0.7f)
+                    l.ridden = on
+                }
+                continue
+            }
+            if (on) {
+                if (l.ridden) continue
+                l.onTime += dt
+                if (l.onTime > 0.4f && l.high > l.low) {
+                    l.target = if (l.h <= l.low + 0.01f) l.high else l.low
+                    l.moving = true; l.onTime = 0f
+                    ev.sound(Sfx.DOOR_OPEN, l.cx + 0.5f, l.cy + 0.5f, 0.8f)
+                }
+            } else {
+                l.onTime = 0f; l.ridden = false
+                // Appel de l'ascenseur depuis une case voisine
+                if (adjacent && !p.dead) {
+                    val want = if (abs(p.z - l.low) < abs(p.z - l.high)) l.low else l.high
+                    if (abs(l.h - want) > 0.01f) {
+                        l.target = want; l.moving = true
+                        ev.sound(Sfx.DOOR_OPEN, l.cx + 0.5f, l.cy + 0.5f, 0.8f)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Événements liés aux cartes d'accès : embuscade et coupure de courant. */
+    private fun keyEvents(key: Int) {
+        if (def.ambushKey == key && !ambushDone) triggerAmbush()
+        if (def.blackoutKey == key && !blackout) {
+            blackout = true
+            blackoutTime = 0f
+            ev.message("COUPURE DE COURANT — lampe torche activée")
+            ev.soundUi(Sfx.ALARM, 0.9f)
+            ev.shake(0.4f)
+            alarmTimer = 6f
+        }
+    }
+
+    fun triggerAmbush() {
+        if (ambushDone || def.ambush.isEmpty()) return
+        ambushDone = true
+        val points = level.things.filter { it.ch == 'w' }
+        points.forEachIndexed { i, t -> pendingSpawns.add(floatArrayOf(t.x, t.y, t.z, 0.6f + i * 0.35f, Enemies.forChar(def.ambush[i % def.ambush.length]).toFloat())) }
+        ev.message("INFESTATION ! Des créatures surgissent des failles !")
+        ev.soundUi(Sfx.RIFT, 1f)
+        ev.shake(0.5f)
+        ev.vibrate(200, 0.7f)
+    }
+
+    private fun updateEvents(dt: Float) {
+        // Apparitions différées de l'embuscade
+        var i = 0
+        while (i < pendingSpawns.size) {
+            val s = pendingSpawns[i]
+            s[3] -= dt
+            if (s[3] <= 0f) {
+                pendingSpawns.removeAt(i)
+                val type = Enemies.types[s[4].toInt().coerceIn(0, Enemies.types.size - 1)]
+                val e = Enemy(type, s[0], s[1], s[2] + if (type.flying) 0.9f else 0f)
+                e.state = Enemy.CHASE; e.cooldown = 1.2f
+                e.yaw = atan2(player.y - e.y, player.x - e.x)
+                enemies.add(e); killsTotal++
+                ev.sound(Sfx.RIFT, e.x, e.y, 0.8f)
+                lights.add(DynLight(e.x, e.y, s[2] + 0.6f, 4f, 1.2f, 0.4f, 1.6f, 0.6f))
+                for (k in 0 until 26) {
+                    val a = rng.range(0f, 6.283f); val r = rng.range(0.2f, 1.6f)
+                    glows.spawn(e.x + cos(a) * 0.3f, e.y + sin(a) * 0.3f, s[2] + rng.range(0f, 1.1f), cos(a) * r, sin(a) * r, rng.range(-0.5f, 1.5f), rng.range(0.4f, 0.9f), rng.range(0.08f, 0.22f), 0.7f, 0.25f, 1f, 0f, 0.3f)
+                }
+                puff(e.x, e.y, s[2] + 0.2f, 0f, 0f, 0.3f, 2f, 0.3f, 0.6f, 0.3f)
+            } else i++
+        }
+        if (blackout) {
+            blackoutTime += dt
+            alarmTimer -= dt
+            if (alarmTimer <= 0f) { alarmTimer = 9f; ev.soundUi(Sfx.ALARM, 0.35f) }
+        }
+        // Jets de vapeur
+        for (v in vents) {
+            v.timer -= dt
+            if (v.timer <= 0f) {
+                v.timer = rng.range(4f, 9f); v.burst = rng.range(0.8f, 1.6f)
+                ev.sound(Sfx.LAVA, v.x, v.y, 0.35f)
+            }
+            if (v.burst > 0f) {
+                v.burst -= dt
+                if (rng.chance(0.6f)) puff(v.x, v.y, v.z, v.nx * rng.range(1.2f, 2f) + rng.signed() * 0.2f, v.ny * rng.range(1.2f, 2f) + rng.signed() * 0.2f, rng.range(0f, 0.3f), 1.1f, 0.04f, 0.35f, 0.85f, 0.25f)
+            }
+        }
+        // Traçantes
+        var k = 0
+        while (k < tracers.size) { val t = tracers[k]; t.life -= dt; if (t.life <= 0f) tracers.removeAt(k) else k++ }
     }
 
     fun openDoor(d: Door, byPlayer: Boolean) {
@@ -386,9 +531,9 @@ class World(
             'G' -> if (giveWeapon(Weapons.CHAINGUN, Ammo.BULLETS, 40)) "Mitrailleuse rotative !" else null
             'K' -> if (giveWeapon(Weapons.ROCKET, Ammo.ROCKETS, 4)) "Lance-roquettes !" else null
             'U' -> if (giveWeapon(Weapons.ANNIHILATOR, Ammo.CELLS, 80)) "ANNIHILATEUR !" else null
-            'r' -> { p.keys[0] = true; "Carte d'accès rouge" }
-            'u' -> { p.keys[1] = true; "Carte d'accès bleue" }
-            'y' -> { p.keys[2] = true; "Carte d'accès jaune" }
+            'r' -> { p.keys[0] = true; keyEvents(0); "Carte d'accès rouge" }
+            'u' -> { p.keys[1] = true; keyEvents(1); "Carte d'accès bleue" }
+            'y' -> { p.keys[2] = true; keyEvents(2); "Carte d'accès jaune" }
             else -> null
         }
     }
@@ -561,9 +706,20 @@ class World(
             if (t in 0f..bestT) { bestT = t; target = e }
         }
         val hx = ox + dx * bestT; val hy = oy + dy * bestT; val hz = oz + dz * bestT
+        if (fromPlayer && (player.weapon == Weapons.CHAINGUN || rng.chance(0.35f))) {
+            tracers.add(Tracer(ox + dx * 0.6f + sin(yaw) * 0.08f, oy + dy * 0.6f - cos(yaw) * 0.08f, oz - 0.1f, ox + dx * bestT, oy + dy * bestT, oz + dz * bestT, 1f, 0.8f, 0.4f))
+        }
         if (target != null) {
             hurtEnemy(target, dmg, ox, oy, fromPlayer, 0.3f)
             blood(target, hx, hy, hz, 3)
+            // Éclaboussure sur le mur derrière la cible
+            if (target.type.id != Enemies.DRONE && target.type.id != Enemies.BARREL && rng.chance(0.6f)) {
+                phys.trace(hx, hy, hz, dx, dy, dz - 0.15f, 1.6f, hit)
+                if (hit.kind == Hit.WALL || hit.kind == Hit.FLOOR) {
+                    val bc = bloodColor(target)
+                    addDecal(hx + dx * hit.t, hy + dy * hit.t, hz + (dz - 0.15f) * hit.t, hit.nx, hit.ny, hit.nz, rng.range(0.1f, 0.22f), 2, bc[0] * 1.2f, bc[1] * 1.2f, bc[2] * 1.2f)
+                }
+            }
             return true
         }
         if (hit.kind == Hit.WALL || hit.kind == Hit.FLOOR || hit.kind == Hit.CEIL) {
@@ -966,6 +1122,8 @@ class World(
                 val dx = cos(yaw) * cp; val dy = sin(yaw) * cp; val dz = sin(pitch)
                 phys.trace(e.x, e.y, ez, dx, dy, dz, 40f, hit)
                 val tp = phys.rayCylinder(e.x, e.y, ez, dx, dy, dz, p.x, p.y, p.z, PLAYER_R + 0.05f, PLAYER_H)
+                val tEnd = if (tp >= 0f && tp < hit.t) tp else hit.t
+                tracers.add(Tracer(e.x + dx * 0.4f, e.y + dy * 0.4f, ez, e.x + dx * tEnd, e.y + dy * tEnd, ez + dz * tEnd, 1f, 0.55f, 0.3f))
                 if (tp >= 0f && tp < hit.t) hurtPlayer(rng.range(t.rangedMin.toFloat(), t.rangedMax.toFloat()).toInt(), e.x, e.y)
                 else if (hit.kind == Hit.WALL) {
                     val hx = e.x + dx * hit.t; val hy = e.y + dy * hit.t; val hz = ez + dz * hit.t

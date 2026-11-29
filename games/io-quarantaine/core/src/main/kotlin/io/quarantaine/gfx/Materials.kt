@@ -16,6 +16,8 @@ class Materials(private val gl: Gl, private val host: Host?) {
     val emissive = IntArray(Tex.COUNT)
     val specPow = FloatArray(Tex.COUNT) { 20f }
     val specStr = FloatArray(Tex.COUNT) { 0.5f }
+    /** Liseré lumineux en bord de silhouette (peaux, chairs). */
+    val rim = FloatArray(Tex.COUNT)
     var black = 0
         private set
     var flatNormal = 0
@@ -77,6 +79,7 @@ class Materials(private val gl: Gl, private val host: Host?) {
         setSpec(Tex.STEP, 36f, 0.7f); setSpec(Tex.CEIL, 10f, 0.3f); setSpec(Tex.CEIL_LIGHT, 10f, 0.3f)
         setSpec(Tex.LAVA, 12f, 0.5f); setSpec(Tex.GROUND, 8f, 0.3f); setSpec(Tex.FLOOR_FLESH, 24f, 1f)
         setSpec(Tex.WHITE, 24f, 0.5f); setSpec(Tex.SKIN, 32f, 1.3f); setSpec(Tex.METAL, 64f, 1.4f)
+        rim[Tex.SKIN] = 0.9f; rim[Tex.FLESH] = 0.6f; rim[Tex.METAL] = 0.25f
     }
 
     private fun setSpec(t: Int, p: Float, s: Float) { specPow[t] = p; specStr[t] = s }

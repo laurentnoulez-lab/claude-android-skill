@@ -23,7 +23,7 @@ object Models {
     // ------------------------------------------------------------------ ennemis
 
     fun enemy(b: DynBatch, e: Enemy, time: Float, lr: Float, lg: Float, lb: Float) {
-        val flash = if (e.hitFlash > 0f) 2.5f else 1f
+        val flash = if (e.hitFlash > 0f) 1.6f else 1f
         b.setColor(lr * flash, lg * flash, lb * flash)
         val m = b.xf
         m.reset()
@@ -45,6 +45,12 @@ object Models {
                 m.rotY(-f * 1.45f)
                 m.translate(0f, 0f, f * e.type.radius * 0.4f)
             }
+        }
+        // Recul à l'impact et respiration
+        if (e.alive && e.hitFlash > 0f) m.rotY(-0.3f * (e.hitFlash / 0.12f))
+        if (e.alive && e.type.id != Enemies.DRONE && e.type.id != Enemies.BARREL) {
+            val br = 1f + 0.015f * sin(time * 2.2f + e.x * 3f)
+            m.scale(1f, 1f, br)
         }
         val walk = sin(e.walkPhase)
         val attacking = e.state == Enemy.WINDUP
@@ -496,7 +502,8 @@ object Models {
         val bobZ = abs(sin(p.bobPhase)) * 0.012f * p.bobAmount
         val wd = Weapons.defs[p.weapon]
         val drop = p.switchAnim * 0.3f
-        m.translate(0.34f - p.fireAnim * wd.recoil * 0.1f, -0.12f + bobX, -0.135f - bobZ - drop + p.fireAnim * wd.recoil * 0.03f)
+        m.translate(0.34f - p.fireAnim * wd.recoil * 0.1f, -0.12f + bobX + clampSway(p.swayX) * 0.02f, -0.135f - bobZ - drop + p.fireAnim * wd.recoil * 0.03f + clampSway(p.swayY) * 0.015f - p.landDip * 0.3f)
+        m.rotZ(clampSway(p.swayX) * 0.05f)
         m.rotY(-p.fireAnim * wd.recoil * 0.5f + 0.05f)
         m.rotZ(0.16f)
         m.scale(0.62f, 0.62f, 0.62f)
@@ -516,9 +523,33 @@ object Models {
     fun debrisCube(b: DynBatch, x: Float, y: Float, z: Float, s: Float, rot: Float, r: Float, g: Float, bl: Float) {
         val m = b.xf
         m.reset(); m.translate(x, y, z); m.rotZ(rot); m.rotX(rot * 0.7f)
-        b.box(0f, 0f, 0f, s * 2f, s * 2f, s * 2f, r, g, bl)
+        val sat = max(r, max(g, bl)) - min(r, min(g, bl))
+        if (sat > 0.15f) {
+            // Morceau de chair (débris organique luisant)
+            val lod = b.lod; b.lod = 6
+            b.ellipsoid(0f, 0f, 0f, s * 1.3f, s, s * 0.8f, r, g, bl, Tex.FLESH)
+            b.lod = lod
+        } else b.box(0f, 0f, 0f, s * 2f, s * 2f, s * 2f, r, g, bl, Tex.METAL)
     }
 
-    @Suppress("unused")
-    private fun clampLight(v: Float) = max(0f, v)
+    /** Plate-forme d'ascenseur : dessus en tôle, flancs à bandes de danger. */
+    fun lift(b: DynBatch, l: io.quarantaine.world.Lift) {
+        val m = b.xf
+        m.reset()
+        val i = 0.004f
+        val x0 = l.cx + i; val x1 = l.cx + 1f - i; val y0 = l.cy + i; val y1 = l.cy + 1f - i
+        val top = l.h; val bot = l.bottom
+        val hgt = top - bot
+        if (hgt > 0.01f) {
+            b.quad(x0, y0, bot, x1, y0, bot, x1, y0, top, x0, y0, top, 1f, 1f, 1f, Tex.STEP, false, 1f, hgt)
+            b.quad(x1, y1, bot, x0, y1, bot, x0, y1, top, x1, y1, top, 1f, 1f, 1f, Tex.STEP, false, 1f, hgt)
+            b.quad(x0, y1, bot, x0, y0, bot, x0, y0, top, x0, y1, top, 1f, 1f, 1f, Tex.STEP, false, 1f, hgt)
+            b.quad(x1, y0, bot, x1, y1, bot, x1, y1, top, x1, y0, top, 1f, 1f, 1f, Tex.STEP, false, 1f, hgt)
+        }
+        b.quad(x0, y0, top, x1, y0, top, x1, y1, top, x0, y1, top, 1f, 1f, 1f, Tex.FLOOR_PLATE)
+        // Balises lumineuses aux coins
+        for (cx in floatArrayOf(x0 + 0.06f, x1 - 0.06f)) for (cy in floatArrayOf(y0 + 0.06f, y1 - 0.06f)) b.box(cx, cy, top + 0.01f, 0.05f, 0.05f, 0.02f, 1f, 0.7f, 0.15f, emissive = true)
+    }
+
+    private fun clampSway(v: Float) = v.coerceIn(-1f, 1f)
 }

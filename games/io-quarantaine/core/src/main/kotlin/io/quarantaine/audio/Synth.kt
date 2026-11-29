@@ -215,6 +215,31 @@ class Synth(private val sr: Int) {
         }
         Sfx.RICOCHET -> mix(tone(0.35f, sine, { 2600f - it * 2200f }, { env(it, 0.07f) * 0.5f }), gun(0.04f, 0.004f, 8000f, 4000f, 2000f, 2000f, 0.1f))
         Sfx.DENIED -> mix(tone(0.12f, square, { 130f }, { 0.5f }), delayed(tone(0.15f, square, { 110f }, { env(it, 0.1f) * 0.5f }), 0.16f))
+        Sfx.ALARM -> {
+            // Sirène à deux tons
+            val b = buf(1.8f); var ph = 0f; val lp = Lp()
+            for (i in b.indices) {
+                val tt = t(i)
+                val f = if (((tt / 0.45f).toInt()) % 2 == 0) 640f else 880f
+                ph += f / sr
+                val sq = if (ph - kotlin.math.floor(ph) < 0.5f) 1f else -1f
+                b[i] = lp.run(sq, 2200f, sr) * 0.6f * (if (tt > 1.6f) (1.8f - tt) / 0.2f else 1f)
+            }
+            b
+        }
+        Sfx.RIFT -> {
+            // Déchirure : grondement descendant, souffle et éclats métalliques
+            val b = buf(1.4f); val lp = Lp(); var ph = 0f; var pm = 0f
+            for (i in b.indices) {
+                val tt = t(i)
+                ph += sweep(220f, 40f, tt, 1.2f) / sr
+                pm += 37f / sr
+                val fm = sin(2f * PI.toFloat() * ph + 3f * sin(2f * PI.toFloat() * pm))
+                val n = lp.run(noise(), sweep(4000f, 300f, tt, 1.2f), sr)
+                b[i] = tanh((fm * 0.8f + n * 1.4f) * env(tt, 0.45f, 0.05f) * 1.6f)
+            }
+            b
+        }
         else -> buf(0.05f)
     })
 }

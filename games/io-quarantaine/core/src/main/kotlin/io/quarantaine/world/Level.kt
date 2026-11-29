@@ -8,10 +8,11 @@ import io.quarantaine.gfx.Tex
  *  Portes      : D normale  R rouge  B bleue  Y jaune  X passage secret (ressemble à un mur)
  *  Sols        : . dalles  : caillebotis  ; dalles + plafonnier  , sol infesté  * sol extérieur (ciel)
  *                ~ soufre en fusion (dégâts)  1..9 estrade (hauteur n x 0,25)  C caisse (obstacle 0,75)
+ *                ^ ascenseur (relie le sol le plus bas et le plus haut de ses voisines)
  *  Objets      : P joueur  z mineur infecté  c rampant  s cracheur  b brute  d drone  M boss
  *                h petite trousse  H trousse  a gilet  A exo-armure  m balles  n cartouches  o roquettes  p cellules
  *                S fusil à pompe  G mitrailleuse  K lance-roquettes  U annihilateur  r/u/y cartes rouge/bleue/jaune
- *                t baril explosif  l colonne lumineuse
+ *                t baril explosif  l colonne lumineuse  w point d'embuscade (apparition de monstres)
  */
 
 class Cell(val ch: Char) {
@@ -27,6 +28,7 @@ class Cell(val ch: Char) {
     var crate = false
     var exit = false
     var door: Door? = null
+    var lift: Lift? = null
     var seen = false
     /** Lumière pré-calculée au centre de la cellule (pour éclairer les objets mobiles). */
     var lr = 0.3f; var lg = 0.3f; var lb = 0.3f
@@ -53,6 +55,17 @@ class Door(val cx: Int, val cy: Int, val key: Int, val secret: Boolean, val tex:
     }
 }
 
+/** Ascenseur : plate-forme mobile entre deux altitudes. */
+class Lift(val cx: Int, val cy: Int, val low: Float, val high: Float) {
+    var h = low
+    var target = low
+    var moving = false
+    var onTime = 0f
+    /** Vrai après un trajet tant que le joueur n'est pas descendu de la plate-forme. */
+    var ridden = false
+    var bottom = low
+}
+
 class Thing(val ch: Char, val x: Float, val y: Float, val z: Float, val order: Int)
 
 class Light(val x: Float, val y: Float, val z: Float, val radius: Float, val r: Float, val g: Float, val b: Float)
@@ -72,6 +85,11 @@ class LevelDef(
     val startYawDeg: Float,
     val parTime: Int,
     val boss: Boolean = false,
+    /** Carte d'accès qui déclenche l'embuscade (-1 : aucune) et types de monstres apparaissant aux points « w ». */
+    val ambushKey: Int = -1,
+    val ambush: String = "",
+    /** Carte d'accès qui provoque la coupure de courant (-1 : aucune). */
+    val blackoutKey: Int = -1,
 )
 
 class Level(val def: LevelDef) {
@@ -81,6 +99,7 @@ class Level(val def: LevelDef) {
     val doors = ArrayList<Door>()
     val things = ArrayList<Thing>()
     val lights = ArrayList<Light>()
+    val lifts = ArrayList<Lift>()
     var startX = 1.5f
     var startY = 1.5f
     var startZ = 0f
@@ -96,6 +115,21 @@ class Level(val def: LevelDef) {
         resolveEntityFloors()
         floodSky()
         hasSky = cells.any { it.sky }
+        for (cy in 0 until h) for (cx in 0 until w) {
+            val c = cell(cx, cy)!!
+            if (c.ch != '^') continue
+            var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
+            for ((dx, dy) in NEIGH4) {
+                val n = cell(cx + dx, cy + dy) ?: continue
+                if (n.solid || n.door != null || n.ch == '^') continue
+                lo = minOf(lo, n.floor); hi = maxOf(hi, n.floor)
+            }
+            if (lo == Float.MAX_VALUE) { lo = 0f; hi = 0f }
+            val lift = Lift(cx, cy, lo, hi)
+            lift.bottom = lo - 0.05f
+            c.lift = lift; c.floor = lo
+            lifts.add(lift)
+        }
         for (d in doors) {
             val c = cell(d.cx, d.cy)!!
             // La porte prend l'altitude du sol voisin le plus bas
@@ -133,6 +167,7 @@ class Level(val def: LevelDef) {
             '*' -> { c.floorTex = Tex.GROUND; c.stepTex = Tex.ROCK }
             '~' -> { c.floor = -0.25f; c.floorTex = Tex.LAVA; c.lava = true; c.stepTex = Tex.ROCK }
             'C' -> { c.floor = 0.75f; c.floorTex = Tex.CRATE_TOP; c.stepTex = Tex.CRATE; c.crate = true }
+            '^' -> { c.floorTex = Tex.FLOOR_PLATE; c.stepTex = Tex.STEP }
             in '1'..'9' -> { c.floor = (ch - '0') * 0.25f; c.floorTex = Tex.FLOOR_PLATE }
             'D', 'R', 'B', 'Y', 'X' -> {
                 val key = when (ch) { 'R' -> 0; 'B' -> 1; 'Y' -> 2; else -> -1 }
@@ -176,7 +211,7 @@ class Level(val def: LevelDef) {
             for (dy in -1..1) for (dx in -1..1) {
                 if (dx == 0 && dy == 0) continue
                 val n = cell(cx + dx, cy + dy) ?: continue
-                if (n.solid || n.door != null || n.crate || n.ch in THING_CHARS) continue
+                if (n.solid || n.door != null || n.crate || n.ch in THING_CHARS || n.ch == '^') continue
                 counts[n.floor] = (counts[n.floor] ?: 0) + 1
                 if (!n.lava) texCount[n.floorTex] = (texCount[n.floorTex] ?: 0) + 1
             }
@@ -243,7 +278,7 @@ class Level(val def: LevelDef) {
     companion object {
         const val SKY_HEIGHT = 9f
         const val SKY_WALL = 4.5f
-        const val THING_CHARS = "PzcsbdMhHaAmnopSGKUruytl"
+        const val THING_CHARS = "PzcsbdMhHaAmnopSGKUruytlw"
         val NEIGH4 = arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
         fun fl(v: Float) = kotlin.math.floor(v).toInt()
     }

@@ -39,5 +39,7 @@ object Sfx {
     const val DENIED = 34
     const val ENEMY_RIFLE = 35
     const val SPLAT = 36
-    const val COUNT = 37
+    const val ALARM = 37
+    const val RIFT = 38
+    const val COUNT = 39
 }

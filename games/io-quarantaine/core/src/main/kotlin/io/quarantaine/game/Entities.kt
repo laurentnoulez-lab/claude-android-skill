@@ -30,6 +30,11 @@ class Player {
     var lavaTimer = 0f
     var chargeTime = 0f
     var spin = 0f
+    /** Balancement de l'arme suivant les mouvements de visée. */
+    var swayX = 0f
+    var swayY = 0f
+    var onGround = true
+    var landDip = 0f
 
     fun copyInventoryFrom(o: Player) {
         health = o.health; armor = o.armor; armorHeavy = o.armorHeavy
@@ -116,6 +121,17 @@ class Prop(val x: Float, val y: Float, val z: Float, val radius: Float)
 class Decal(val x: Float, val y: Float, val z: Float, val nx: Float, val ny: Float, val nz: Float, val size: Float, val rot: Float,
             val kind: Int, val r: Float, val g: Float, val b: Float) {
     var life = 10f
+}
+
+/** Traçante de balle (trait lumineux très bref). */
+class Tracer(val x0: Float, val y0: Float, val z0: Float, val x1: Float, val y1: Float, val z1: Float, val r: Float, val g: Float, val b: Float) {
+    var life = 0.07f
+}
+
+/** Bouche de vapeur sur un mur de tuyaux. */
+class Vent(val x: Float, val y: Float, val z: Float, val nx: Float, val ny: Float) {
+    var timer = 0f
+    var burst = 0f
 }
 
 class DynLight(var x: Float, var y: Float, var z: Float, var radius: Float, var r: Float, var g: Float, var b: Float, var life: Float) {

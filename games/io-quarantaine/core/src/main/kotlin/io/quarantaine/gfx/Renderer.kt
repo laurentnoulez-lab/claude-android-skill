@@ -44,6 +44,9 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
     private val holeFx = FxBatch()
     private val stainFx = FxBatch()
     private val shaftFx = FxBatch()
+    private val shadowFx = FxBatch()
+    /** Multiplicateur de la lumière précalculée (coupure de courant : rouge de secours). */
+    private val bake = floatArrayOf(1f, 1f, 1f)
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
     private val vp = FloatArray(16)
@@ -116,6 +119,7 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
         gl.uniform1f(worldProg.u("u_specPow"), mats.specPow[t])
         gl.uniform1f(worldProg.u("u_specStr"), mats.specStr[t])
         gl.uniform1f(worldProg.u("u_emiGain"), emissiveGain)
+        gl.uniform1f(worldProg.u("u_rim"), mats.rim[t])
     }
 
     private val dynMaterial: (Int) -> Unit = { t -> material(t) }
@@ -129,6 +133,12 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
         if (usePost) post.ensure(width, height)
         val withPost = usePost && post.ok
         exposure = if (withPost) 0.5f else 1f
+        if (world.blackout) {
+            val t = world.blackoutTime
+            val flicker = if (t < 1.2f) (if (sin(t * 47f) > 0.2f) 0.6f else 0.05f) else 1f
+            val pulse = 0.5f + 0.5f * sin(t * 3.2f)
+            bake[0] = (0.2f + 0.22f * pulse) * flicker; bake[1] = 0.05f * flicker; bake[2] = 0.05f * flicker
+        } else { bake[0] = 1f; bake[1] = 1f; bake[2] = 1f }
         if (withPost) post.begin()
         gl.viewport(0, 0, width, height)
         gl.clearColor(def.fog[0] * exposure, def.fog[1] * exposure, def.fog[2] * exposure, 1f)
@@ -187,7 +197,7 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
         gl.disable(GL.CULL_FACE)
 
         // Objets dynamiques
-        dyn.clear(); fx.clear(); smokeFx.clear(); holeFx.clear(); stainFx.clear(); shaftFx.clear()
+        dyn.clear(); fx.clear(); smokeFx.clear(); holeFx.clear(); stainFx.clear(); shaftFx.clear(); shadowFx.clear()
         for (b in arrayOf(fx, smokeFx)) { b.rx = rx; b.ry = ry; b.rz = 0f; b.ux = ux; b.uy = uy; b.uz = uz }
         buildDynamic(world, cam, time, fx0, fy0)
         dyn.draw(gl, stream, dynMaterial)
@@ -205,6 +215,7 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
         gl.uniform1f(fxProg.u("u_alphaFog"), 1f)
         gl.activeTexture(0)
         gl.blendFunc(GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA)
+        gl.bindTexture(mats.diffuse[Tex.SHADOW]); shadowFx.draw(gl, stream)
         gl.bindTexture(mats.diffuse[Tex.DECAL_SCORCH]); stainFx.draw(gl, stream)
         gl.bindTexture(mats.diffuse[Tex.DECAL_HOLE]); holeFx.draw(gl, stream)
         gl.bindTexture(mats.diffuse[Tex.SMOKE]); smokeFx.draw(gl, stream)
@@ -229,7 +240,8 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
             val p = world.player
             val c = level.cellAt(p.x, p.y)
             vm.setLight(0f, 0f, 0f, c?.ldx ?: 0.2f, c?.ldy ?: 0.1f, c?.ldz ?: 0.6f)
-            val lr = (c?.lr ?: 0.5f) * 0.85f + 0.22f; val lg = (c?.lg ?: 0.5f) * 0.85f + 0.22f; val lb = (c?.lb ?: 0.5f) * 0.85f + 0.22f
+            val amb = if (world.blackout) 0.06f else 0.22f
+            val lr = (c?.lr ?: 0.5f) * 0.85f * bake[0] + amb; val lg = (c?.lg ?: 0.5f) * 0.85f * bake[1] + amb; val lb = (c?.lb ?: 0.5f) * 0.85f * bake[2] + amb
             Models.viewWeapon(vm, p, time, fx0, fy0, fz0, rx, ry, 0f, ux, uy, uz, cam.x, cam.y, cam.z, lr, lg, lb)
             vm.draw(gl, stream, dynMaterial)
         }
@@ -248,6 +260,8 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
         gl.uniform1i(worldProg.u("u_nrmTex"), 1)
         gl.uniform1i(worldProg.u("u_emiTex"), 2)
         gl.uniform1f(worldProg.u("u_exposure"), exposure)
+        gl.uniform3f(worldProg.u("u_bake"), bake[0], bake[1], bake[2])
+        gl.uniform1f(worldProg.u("u_rim"), 0f)
         gl.uniform4fv(worldProg.u("u_lp[0]"), 4, lp)
         gl.uniform3fv(worldProg.u("u_lc[0]"), 4, lc)
     }
@@ -272,6 +286,12 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
         for (l in world.lights) {
             val k = (l.life / l.maxLife).coerceIn(0f, 1f)
             addLight(cam, l.x, l.y, l.z, l.radius, l.r * k, l.g * k, l.b * k)
+        }
+        if (world.blackout && !world.player.dead) {
+            val p = world.player
+            val cp = cos(p.pitch)
+            addLight(cam, p.x + cos(p.yaw) * cp * 1.6f, p.y + sin(p.yaw) * cp * 1.6f, p.eyeZ + sin(p.pitch) * 1.6f, 6.5f, 0.95f, 0.92f, 0.82f)
+            candS[candN - 1] = 1e6f
         }
         for (p in world.projectiles) when (p.kind) {
             Projectile.ROCKET, Projectile.BOSS_ROCKET -> addLight(cam, p.x, p.y, p.z, 3.5f, 1.4f, 0.7f, 0.25f)
@@ -304,7 +324,7 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
     private fun light(b: DynBatch, level: Level, x: Float, y: Float, boost: Float = 1f, add: Float = 0f) {
         val c = level.cellAt(x, y)
         if (c == null) { b.setLight(0.5f, 0.5f, 0.5f); return }
-        b.setLight(c.lr * boost + add, c.lg * boost + add, c.lb * boost + add, c.ldx, c.ldy, c.ldz)
+        b.setLight(c.lr * bake[0] * boost + add, c.lg * bake[1] * boost + add, c.lb * bake[2] * boost + add, c.ldx, c.ldy, c.ldz)
     }
 
     private fun buildDynamic(world: World, cam: Camera, time: Float, fx0: Float, fy0: Float) {
@@ -314,13 +334,24 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
         for (d in level.doors) {
             if (!visible(cam, d.cx + 0.5f, d.cy + 0.5f, dirX, dirY, 50f)) continue
             val c = level.cell(d.cx, d.cy)!!
-            dyn.setLight(c.lr, c.lg, c.lb, c.ldx, c.ldy, c.ldz)
-            Models.door(dyn, d, d.tex, c.lr, c.lg, c.lb)
+            dyn.setLight(c.lr * bake[0], c.lg * bake[1], c.lb * bake[2], c.ldx, c.ldy, c.ldz)
+            Models.door(dyn, d, d.tex, dyn.lr, dyn.lg, dyn.lb)
+        }
+        for (l in level.lifts) {
+            if (!visible(cam, l.cx + 0.5f, l.cy + 0.5f, dirX, dirY, 50f)) continue
+            light(dyn, level, l.cx + 0.5f, l.cy + 0.5f)
+            Models.lift(dyn, l)
         }
         for (e in world.enemies) {
             if (!visible(cam, e.x, e.y, dirX, dirY, 45f)) continue
             light(dyn, level, e.x, e.y)
             val ed = (e.x - cam.x) * (e.x - cam.x) + (e.y - cam.y) * (e.y - cam.y)
+            if (e.alive || e.type.id == Enemies.BARREL) {
+                val fz = level.cellAt(e.x, e.y)?.floor ?: e.z
+                val hAbove = (e.z - fz).coerceAtLeast(0f)
+                val sa = (0.7f - hAbove * 0.35f).coerceIn(0.15f, 0.7f)
+                shadowFx.decal(e.x, e.y, fz + 0.004f, 0f, 0f, 1f, e.type.radius * (1.5f + hAbove * 0.4f), 0f, 0f, 0f, 0f, sa)
+            }
             dyn.lod = if (ed < 36f) 10 else if (ed < 196f) 8 else 6
             Models.enemy(dyn, e, time, dyn.lr, dyn.lg, dyn.lb)
             dyn.lod = 10
@@ -334,12 +365,14 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
             if (!visible(cam, pr.x, pr.y, dirX, dirY, 50f)) continue
             light(dyn, level, pr.x, pr.y)
             Models.lightPillar(dyn, pr.x, pr.y, pr.z, time, dyn.lr, dyn.lg, dyn.lb)
+            shadowFx.decal(pr.x, pr.y, pr.z + 0.004f, 0f, 0f, 1f, 0.45f, 0f, 0f, 0f, 0f, 0.5f)
             fx.sprite(pr.x, pr.y, pr.z + 1.0f, 0.55f, 0.2f, 0.5f, 0.6f, 0.4f)
         }
         for (p in world.pickups) {
             if (p.taken || !visible(cam, p.x, p.y, dirX, dirY, 35f)) continue
             light(dyn, level, p.x, p.y, 1.15f, 0.12f)
             Models.pickup(dyn, p, time, dyn.lr, dyn.lg, dyn.lb)
+            shadowFx.decal(p.x, p.y, p.z + 0.004f, 0f, 0f, 1f, 0.16f, 0f, 0f, 0f, 0f, 0.45f)
             when (p.ch) {
                 'r' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.3f, 1f, 0.2f, 0.1f, 0.6f)
                 'u' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.3f, 0.2f, 0.4f, 1f, 0.6f)
@@ -385,10 +418,22 @@ class Renderer(private val gl: Gl, private val host: Host? = null) {
             val fade = (dc.life / 2f).coerceIn(0f, 1f)
             target.decal(dc.x, dc.y, dc.z, dc.nx, dc.ny, dc.nz, dc.size, dc.rot, dc.r * l, dc.g * l, dc.b * l, fade)
         }
-        // Faisceaux lumineux des plafonniers
-        for (sh in shafts) {
+        for (t in world.tracers) {
+            val a = (t.life / 0.07f).coerceIn(0f, 1f)
+            fx.beam(t.x0, t.y0, t.z0, t.x1, t.y1, t.z1, 0.012f, cam.x, cam.y, cam.z, t.r, t.g, t.b, a)
+        }
+        // Faisceaux lumineux des plafonniers et poussière en suspension
+        if (!world.blackout) for (sh in shafts) {
             if (!visible(cam, sh[0], sh[1], dirX, dirY, 22f)) continue
             shaftFx.shaft(sh[0], sh[1], sh[2], sh[3], 0.36f, 0.85f, 0.75f, 0.82f, 1f, 0.07f)
+            val dx = sh[0] - cam.x; val dy = sh[1] - cam.y
+            if (dx * dx + dy * dy < 100f) for (k in 0 until 7) {
+                val ph = k * 1.7f + sh[0] * 3.1f + sh[1] * 1.3f
+                val mx = sh[0] + sin(time * 0.21f + ph) * 0.45f
+                val my = sh[1] + cos(time * 0.17f + ph * 1.3f) * 0.45f
+                val mz = sh[3] + 0.3f + ((time * 0.05f + ph * 0.37f) % 1f) * (sh[2] - sh[3] - 0.4f)
+                fx.sprite(mx, my, mz, 0.012f, 0.9f, 0.92f, 1f, 0.5f)
+            }
         }
         val p = world.player
         if (p.flash > 0f) {

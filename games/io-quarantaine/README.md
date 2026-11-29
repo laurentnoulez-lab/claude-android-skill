@@ -11,12 +11,12 @@ FPS 3D pour smartphone Android, dans l'esprit des jeux de tir des années 90 (ry
 | ![](docs/secteur1.jpg) | ![](docs/secteur2.jpg) |
 | **Secteur 3 – Laboratoires xéno** | **Secteur 4 – Cœur du réacteur (boss)** |
 | ![](docs/secteur3.jpg) | ![](docs/boss.jpg) |
-| **Ennemis** | **Centre de contrôle** |
-| ![](docs/ennemis.jpg) | ![](docs/hub.jpg) |
+| **Ennemis** | **Coupure de courant (secteur 3)** |
+| ![](docs/ennemis.jpg) | ![](docs/coupure.jpg) |
 
 ## Installer sur le téléphone
 
-1. Téléchargez [`release/IO-Quarantaine-v1.1.apk`](release/IO-Quarantaine-v1.1.apk) (≈ 3,1 Mo) sur le téléphone. Elle s'installe par-dessus la version 1.0 en conservant la sauvegarde.
+1. Téléchargez [`release/IO-Quarantaine-v1.2.apk`](release/IO-Quarantaine-v1.2.apk) (≈ 3,1 Mo) sur le téléphone. Elle s'installe par-dessus les versions précédentes en conservant la sauvegarde.
 2. Ouvrez le fichier. Android demande d'autoriser l'installation depuis cette source (navigateur ou gestionnaire de fichiers) : acceptez pour cette application uniquement.
 3. Lancez **IO : Quarantaine** (mode paysage).
 
@@ -31,6 +31,8 @@ Play Protect peut afficher un avertissement car l'application ne provient pas du
 | Se déplacer | Joystick virtuel : pouce gauche n'importe où sur la moitié gauche |
 | Tourner / viser | Glisser le pouce droit sur la moitié droite |
 | Tirer | Bouton rouge (on peut le faire glisser pour viser en tirant) |
+| Sauter | Bouton flèche à gauche du tir (monter sur les caisses, franchir le soufre) |
+| Ascenseur | Restez sur la plate-forme ; elle vient à vous si vous êtes à côté |
 | Changer d'arme | Icônes en bas de l'écran, ou petit bouton rond à droite |
 | Portes | S'ouvrent à l'approche (certaines exigent une carte d'accès) |
 | Passages secrets | Pousser les murs suspects |
@@ -47,6 +49,15 @@ Play Protect peut afficher un avertissement car l'application ne provient pas du
 - **Options** : sensibilité de visée, axe vertical inversé, visée assistée verticale, vibrations, volumes musique/effets.
 - **Sauvegarde** automatique au début de chaque secteur (armes, munitions, santé), records de temps par secteur et difficulté.
 - **Audio** : 37 effets synthétisés, 6 musiques générées en temps réel (menu, 3 secteurs, boss, victoire), son stéréo positionnel.
+
+## Nouveautés de la version 1.2
+
+- **Saut** et contrôle en l'air ; les caisses deviennent accessibles.
+- **Ascenseurs** dans les secteurs 1 à 3, menant à des plates-formes inaccessibles autrement.
+- **Embuscades** : prendre certaines cartes d'accès ouvre des failles d'où surgissent des monstres.
+- **Coupure de courant** dans le secteur 3 : éclairage rouge de secours, sirène, lampe torche.
+- **Ennemis plus crédibles** : ombres portées, liseré lumineux sur la peau, recul à l'impact, respiration, débris de chair, éclaboussures de sang sur les murs, traçantes des tirs.
+- **Ambiance** : poussière dans les faisceaux lumineux, jets de vapeur des tuyauteries, balancement de l'arme, amorti à l'atterrissage.
 
 ## Graphismes (version 1.1)
 
@@ -83,7 +94,7 @@ core/     Jeu complet en Kotlin pur, indépendant d'Android (testable sur JVM)
   ui/       HUD, menus, police bitmap 5x8 avec accents
 app/      Adaptateur Android : GLSurfaceView, AudioTrack, vibrations, SharedPreferences
 desktop/  Banc de test : rendu headless (LWJGL + Mesa) pour captures automatiques
-tools/    bake_textures.py : préparation des textures à partir des photos Poly Haven
+tools/    bake_textures.py (textures), maps.py + check_maps.py (cartes : validation et export vers LevelMaps.kt)
 ```
 
 Pour régénérer les textures (nécessite Python 3, numpy, Pillow et un accès à dl.polyhaven.org) :
@@ -96,7 +107,7 @@ Aucune dépendance externe dans l'application (uniquement le SDK Android et la b
 
 ## Vérifications effectuées
 
-- 20 tests automatisés : présence et format des 50 textures embarquées, chargement des 4 cartes, collisions, marches, portes, armes et munitions, IA, sauvegarde, couverture de la police, sons et musiques non silencieux, **pilote automatique qui traverse chaque secteur avec la vraie physique** jusqu'à la sortie (et jusqu'au boss).
+- 24 tests automatisés : saut, ascenseurs, embuscade et coupure de courant, présence et format des 50 textures embarquées, chargement des 4 cartes, collisions, marches, portes, armes et munitions, IA, sauvegarde, couverture de la police, sons et musiques non silencieux, **pilote automatique qui traverse chaque secteur avec la vraie physique** jusqu'à la sortie (et jusqu'au boss).
 - 12 shaders (dont post-traitement) validés avec `glslangValidator` (GLSL ES 1.00, profil des téléphones).
 - Captures réelles produites par le moteur via OpenGL ES (Mesa llvmpipe).
 - APK signé (schéma v2) et vérifié avec `apksigner`.

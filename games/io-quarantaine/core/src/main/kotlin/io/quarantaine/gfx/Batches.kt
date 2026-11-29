@@ -299,6 +299,23 @@ class FxBatch {
         v(ox - ax + qx, oy - ay + qy, oz - az + qz, 0f, 0f, r, g, b, a)
     }
 
+    /** Trait lumineux orienté vers la caméra (traçantes). */
+    fun beam(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, width: Float, cx: Float, cy: Float, cz: Float,
+             r: Float, g: Float, b: Float, a: Float) {
+        val dx = x1 - x0; val dy = y1 - y0; val dz = z1 - z0
+        val tx = cx - x0; val ty = cy - y0; val tz = cz - z0
+        var px = dy * tz - dz * ty; var py = dz * tx - dx * tz; var pz = dx * ty - dy * tx
+        val pl = sqrt(px * px + py * py + pz * pz)
+        if (pl < 1e-6f) return
+        px = px / pl * width; py = py / pl * width; pz = pz / pl * width
+        v(x0 - px, y0 - py, z0 - pz, 0.5f, 0f, r, g, b, a * 0.4f)
+        v(x0 + px, y0 + py, z0 + pz, 0.5f, 1f, r, g, b, a * 0.4f)
+        v(x1 + px, y1 + py, z1 + pz, 0.5f, 1f, r, g, b, a)
+        v(x0 - px, y0 - py, z0 - pz, 0.5f, 0f, r, g, b, a * 0.4f)
+        v(x1 + px, y1 + py, z1 + pz, 0.5f, 1f, r, g, b, a)
+        v(x1 - px, y1 - py, z1 - pz, 0.5f, 0f, r, g, b, a)
+    }
+
     /** Faisceau lumineux conique (rendu additif) : intense en haut, nul en bas. */
     fun shaft(x: Float, y: Float, zTop: Float, zBot: Float, rTop: Float, rBot: Float, r: Float, g: Float, b: Float, a: Float) {
         val n = 8

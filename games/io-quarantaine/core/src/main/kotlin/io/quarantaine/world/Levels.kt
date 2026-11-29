@@ -29,6 +29,8 @@ object Levels {
             music = MUSIC_L1,
             startYawDeg = 0f,
             parTime = 150,
+            ambushKey = 1,
+            ambush = "ccsz",
         ),
         LevelDef(
             index = 1,
@@ -49,6 +51,8 @@ object Levels {
             music = MUSIC_L2,
             startYawDeg = 0f,
             parTime = 240,
+            ambushKey = 0,
+            ambush = "sbcz",
         ),
         LevelDef(
             index = 2,
@@ -69,6 +73,9 @@ object Levels {
             music = MUSIC_L3,
             startYawDeg = 90f,
             parTime = 300,
+            ambushKey = 2,
+            ambush = "cbsc",
+            blackoutKey = 2,
         ),
         LevelDef(
             index = 3,

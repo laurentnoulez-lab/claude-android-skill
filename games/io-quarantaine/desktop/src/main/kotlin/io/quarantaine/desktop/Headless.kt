@@ -156,6 +156,23 @@ fun main(args: Array<String>) {
         repeat(2) { game.onDrawFrame(0.0001f) }
         shot("61_boss")
     }
+    if (all || only == "events") {
+        // Ascenseur du hub (secteur 1) vu depuis le sol, en pleine montée
+        game.debugStart(0, 1, false); frames(2)
+        var w = game.world!!
+        w.enemies.clear()
+        val lift = w.level.lifts.single()
+        lift.target = lift.high; lift.moving = true
+        place(lift.cx + 0.5f, lift.cy - 1.6f, 90f, 0.12f)
+        frames(25); shot("70_ascenseur")
+        // Embuscade + coupure de courant (secteur 3, aile cryogénique)
+        game.debugStart(2, 1, true); frames(2)
+        w = game.world!!
+        place(6.5f, 24.5f, 95f, 0.05f)
+        w.take('y')
+        frames(55); shot("71_embuscade")
+        frames(70); shot("72_coupure")
+    }
     if (all || only == "l4") {
         game.debugStart(3, 1, true); frames(3)
         place(19.5f, 11.5f, 90f, 0.12f); frames(4); shot("50_arene_boss")

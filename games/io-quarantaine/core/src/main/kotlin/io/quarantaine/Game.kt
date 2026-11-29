@@ -276,6 +276,9 @@ class Game(private val host: Host, sampleRate: Int) : WorldEvents {
     private fun fireX() = wf - hf * 0.2f
     private fun fireY() = hf - hf * 0.25f
     private fun fireR() = hf * 0.13f
+    private fun jumpX() = wf - hf * 0.5f
+    private fun jumpY() = hf - hf * 0.14f
+    private fun jumpR() = hf * 0.085f
     private fun nextX() = wf - hf * 0.13f
     private fun nextY() = hf * 0.5f
     private fun nextR() = hf * 0.075f
@@ -302,6 +305,7 @@ class Game(private val host: Host, sampleRate: Int) : WorldEvents {
             return ROLE_BUTTON
         }
         if (inCircle(x, y, nextX(), nextY(), nextR() * 1.25f)) { input.next = true; return ROLE_BUTTON }
+        if (inCircle(x, y, jumpX(), jumpY(), jumpR() * 1.3f)) { input.jump = true; return ROLE_BUTTON }
         if (inCircle(x, y, fireX(), fireY(), fireR() * 1.15f)) return ROLE_FIRE
         if (x < wf * 0.45f) {
             if (stickId < 0) {
@@ -473,7 +477,7 @@ class Game(private val host: Host, sampleRate: Int) : WorldEvents {
         if (button(u, "QUITTER", wf / 2, y, bw, bh)) { host.quit(); return }
         val small = u.px(1f / 260f)
         if (progress.completed) u.text("Campagne terminée — L'Hôte a été vaincu", wf / 2, hf - small * 14f, small, 0.5f, 1f, 0.5f, 0.9f, 0)
-        u.text("v1.1", wf - small * 4f, hf - small * 12f, small, 0.6f, 0.6f, 0.6f, 0.7f, 1)
+        u.text("v1.2", wf - small * 4f, hf - small * 12f, small, 0.6f, 0.6f, 0.6f, 0.7f, 1)
     }
 
     private fun drawDifficulty(u: Ui) {
@@ -519,6 +523,7 @@ class Game(private val host: Host, sampleRate: Int) : WorldEvents {
             "Pouce droit : glissez pour tourner et viser. Bouton rouge : tirer.",
             "Le bouton de tir peut aussi être glissé pour viser en tirant.",
             "Changer d'arme : touchez une icône en bas, ou le petit bouton rond à droite.",
+            "Bouton flèche : sauter (caisses, ruisseaux de soufre). Restez sur un ascenseur pour l'activer.",
             "Les portes s'ouvrent à votre approche. Certaines exigent une carte d'accès.",
             "Poussez les murs suspects : des passages secrets s'y cachent.",
             "Évitez le soufre en fusion. Tirez sur les barils pour les faire exploser.",
@@ -626,6 +631,7 @@ class Game(private val host: Host, sampleRate: Int) : WorldEvents {
             u.rect(0f, 0f, wf, hf, 0.6f, 0f, 0f, p.hurtFlash * 0.18f)
         }
         if (p.pickupFlash > 0f) u.rect(0f, 0f, wf, hf, 1f, 0.9f, 0.5f, p.pickupFlash * 0.07f)
+        if (w.blackout) u.vignette(0f, 0f, 0f, 0.75f)
         val cell = w.level.cellAt(p.x, p.y)
         if (cell != null && cell.lava && p.z <= cell.floor + 0.02f) u.vignette(1f, 0.45f, 0f, 0.5f + 0.2f * sin(time * 12f))
         if (p.hurtDirTime > 0f) {
@@ -708,6 +714,11 @@ class Game(private val host: Host, sampleRate: Int) : WorldEvents {
             u.iconAt(Icons.WEAPONS[i], x0 + slotW() / 2, y0 + slotH() * 0.45f, slotH() * 0.6f, if (sel) 1f else 0.9f, if (sel) 0.75f else 0.9f, if (sel) 0.4f else 0.9f, a)
             u.text("${i + 1}", x0 + slotW() * 0.1f, y0 + slotH() * 0.1f, u.px(1f / 400f), 0.8f, 0.8f, 0.8f, a, -1, false)
         }
+
+        // Saut
+        u.circle(jumpX(), jumpY(), jumpR(), 0f, 0f, 0f, 0.35f)
+        u.ring(jumpX(), jumpY(), jumpR(), 1f, 1f, 1f, ui)
+        u.arrow(jumpX(), jumpY() - jumpR() * 0.08f, jumpR() * 0.95f, 0f, 1f, 1f, 1f, ui + 0.2f)
 
         // Tir et arme suivante
         val firing = ptrs.values.any { it.role == ROLE_FIRE }
