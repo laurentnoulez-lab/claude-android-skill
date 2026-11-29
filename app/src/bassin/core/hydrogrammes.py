@@ -334,6 +334,93 @@ def exutoire(systeme: reseau.Systeme, durees: Sequence[float],
     return sortie
 
 
+@dataclass
+class PointeDeProjet:
+    """Le plus fort débit qu'un grand bassin versant puisse envoyer, et la pluie
+    qui le produit."""
+
+    debit_ls: float
+    duree_min: float
+    hauteur_mm: float
+    k: float
+    tc_min: float
+    #: Q_max / Q₀ pour cette pluie : 1 si D ≥ t_c, max(a(d), 1 − a(1 − d)) sinon.
+    rapport: float
+    #: La pluie retenue est la plus courte du GTI : t_c lui est inférieur.
+    a_la_borne: bool = False
+    #: La pluie retenue suit de peu la durée limite de k (k n'y vaut plus que 1).
+    apres_limite_k: bool = False
+
+    @property
+    def intensite_mmh(self) -> float:
+        return self.hauteur_mm / self.duree_min * 60.0 if self.duree_min > 0 else 0.0
+
+
+#: Plus courte pluie examinée [min] : celle des tableaux du GTI.
+DUREE_POINTE_MIN = 10.0
+#: Résolution de la recherche de la pluie la plus défavorable [min].
+PAS_POINTE_MIN = 0.1
+
+
+def pointe_versant(systeme: reseau.Systeme, identifiant: str,
+                   periode_retour: Optional[int] = None) -> Optional[PointeDeProjet]:
+    """Débit de pointe maximal d'un bassin versant étendu, toutes pluies confondues.
+
+    Pour une pluie en bloc de durée D, la pointe vaut exactement
+    ``Q_max(D) = k(D) · h(D) · S_active / (60 · D) · P(D / t_c)``, avec P = 1 si
+    D ≥ t_c et ``P = max(a(d), 1 − a(1 − d))`` sinon (voir
+    :func:`concentration.pointe_relative`) ; le décalage ne change que l'instant.
+    On cherche D au dixième de minute, de 10 min jusqu'au-delà de t_c et de la
+    durée limite de k : au-delà, la pointe vaut k · i(D) · S_active et ne fait
+    que décroître. Rectangle : D = t_c, la règle de la méthode rationnelle ;
+    les autres formes culminent pour une pluie plus courte que t_c.
+
+    ``None`` sans temps de concentration : le débit d'une pluie en bloc croît
+    alors sans fin quand la durée diminue.
+    """
+    systeme.synchroniser()
+    bv = next((b for b in systeme.bassins_versants if b.id == identifiant), None)
+    if bv is None:
+        return None
+    spec = concentration.specification(bv)
+    if spec is None or not spec.etale or spec.aire_ponderee_m2 <= 0:
+        return None
+    src = _source(systeme, periode_retour)
+    tc = spec.tc_min
+
+    def pointe(d: float) -> float:
+        return (spec.k_pour(d) * src.hauteur(d) * spec.aire_ponderee_m2 / (60.0 * d)
+                * concentration.pointe_relative(spec.rho, d / tc))
+
+    fin = max(tc, spec.k_duree_max_min if spec.k < 1.0 else 0.0, DUREE_POINTE_MIN) + 30.0
+    n = int(round((fin - DUREE_POINTE_MIN) / PAS_POINTE_MIN))
+    meilleur_q, meilleur_d = -1.0, DUREE_POINTE_MIN
+    for i in range(n + 1):
+        d = round(DUREE_POINTE_MIN + i * PAS_POINTE_MIN, 1)
+        q = pointe(d)
+        if q > meilleur_q * (1.0 + 1e-12):
+            meilleur_q, meilleur_d = q, d
+    return PointeDeProjet(
+        debit_ls=meilleur_q, duree_min=meilleur_d, hauteur_mm=src.hauteur(meilleur_d),
+        k=spec.k_pour(meilleur_d), tc_min=tc,
+        rapport=concentration.pointe_relative(spec.rho, meilleur_d / tc),
+        a_la_borne=meilleur_d <= DUREE_POINTE_MIN + 1e-9,
+        apres_limite_k=(spec.k < 1.0 and spec.k_duree_max_min < meilleur_d
+                        <= spec.k_duree_max_min + 1.0))
+
+
+def libelle_duree_precise(duree_min: float) -> str:
+    """Comme :func:`libelle_duree`, mais au dixième de minute : « 17,1 min »,
+    « 1 h 15,3 ». Une durée entière s'écrit comme d'habitude."""
+    m = round(float(duree_min), 1)
+    if abs(m - round(m)) < 0.05:
+        return libelle_duree(m)
+    if m < 60:
+        return f"{m:.1f} min".replace(".", ",")
+    h, reste = divmod(m, 60.0)
+    return f"{int(h)} h {reste:04.1f}".replace(".", ",")
+
+
 def calculer(systeme: reseau.Systeme, cle: str, durees: Sequence[float],
              periode_retour: Optional[int] = None) -> Hydrogrammes:
     genre = genre_de(cle)

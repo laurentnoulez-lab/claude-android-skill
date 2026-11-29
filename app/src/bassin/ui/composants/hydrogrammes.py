@@ -88,6 +88,15 @@ class FenetreHydrogrammes:
         if critique and critique not in self.durees:
             self.libres.append(critique)
             self.cochees.append(critique)
+        #: Grand bassin versant : débit de pointe maximal et pluie qui le produit,
+        #: dont la courbe est tracée d'office.
+        self.pointe = self._pointe()
+        if self.pointe is not None:
+            d = self.pointe.duree_min
+            if d not in self.durees and d not in self.libres:
+                self.libres.append(d)
+            if d not in self.cochees:
+                self.cochees.append(d)
         self.zone = ft.Column(spacing=12)
         self.puces = ft.Row(wrap=True, spacing=6, run_spacing=6)
         self.champ = ft.TextField(label="Autre durée", suffix_text="min", dense=True, width=150,
@@ -107,6 +116,79 @@ class FenetreHydrogrammes:
         if fiche is None or not fiche.resultat.dimensionnable:
             return None
         return float(fiche.resultat.duree_critique_min) or None
+
+    def _pointe(self) -> Optional[hg.PointeDeProjet]:
+        if self.genre != hg.VERSANT:
+            return None
+        try:
+            return hg.pointe_versant(self.etat.systeme, self.cle[len(hg.PREFIXE_VERSANT):])
+        except Exception:
+            return None
+
+    def _bloc_pointe(self) -> Optional[ft.Control]:
+        """Débit de pointe maximal d'un grand bassin versant, et la pluie qui le donne."""
+        if self.genre != hg.VERSANT:
+            return None
+        p = self.pointe
+        if p is None:
+            return theme.message(
+                "Sans temps de concentration, le débit d'une pluie en bloc est d'autant plus "
+                "fort que la pluie est courte : son « maximum » ne serait que celui de la plus "
+                "courte pluie examinée. La méthode rationnelle retient la pluie de durée t_c — "
+                "encodez t_c dans le volet « Grand bassin versant » (onglet Bassins versants) "
+                "pour obtenir le débit de pointe maximal et la durée de pluie associée.", "info")
+        details = [
+            f"h = {theme.nombre(p.hauteur_mm, 1)} mm",
+            f"i = {theme.nombre(p.intensite_mmh, 1)} mm/h",
+        ]
+        if p.k < 1.0:
+            details.append(f"k = {theme.nombre(p.k, 3)}")
+        lignes: List[ft.Control] = [
+            ft.Text(spans=[
+                ft.TextSpan("Débit de pointe maximal : ",
+                            ft.TextStyle(weight=ft.FontWeight.W_600)),
+                ft.TextSpan(f"{theme.nombre(p.debit_ls, 1)} l/s",
+                            ft.TextStyle(weight=ft.FontWeight.W_700, color=theme.BLEU)),
+                ft.TextSpan(" pour une pluie de ", ft.TextStyle(weight=ft.FontWeight.W_600)),
+                ft.TextSpan(hg.libelle_duree_precise(p.duree_min),
+                            ft.TextStyle(weight=ft.FontWeight.W_700, color=theme.BLEU)),
+                ft.TextSpan(f"  ({', '.join(details)})"),
+            ], size=13.5, no_wrap=False),
+            ft.Text(theme.fr(
+                f"Toutes les pluies de 10 min et plus examinées, au dixième de minute : "
+                f"Q_max(D) = k · i(D) · S_active · P, avec P = 1 si D ≥ t_c, sinon "
+                f"P = max(a(d), 1 − a(1 − d)), d = D / t_c (t_c = {p.tc_min:.1f} min). "
+                f"Le décalage ne change que l'instant de la pointe."),
+                size=11.5, color=theme.GRIS, no_wrap=False),
+        ]
+        if p.a_la_borne:
+            remarque = ("t_c est inférieur à 10 min, plus courte pluie des tableaux du GTI : "
+                        "la pointe retenue est celle de la pluie de 10 min.")
+        elif p.apres_limite_k:
+            remarque = ("Cette pluie suit de peu la durée limite de k : k n'y vaut plus que 1, "
+                        "d'où une pointe plus forte que pour des pluies un peu plus courtes.")
+        elif p.duree_min < p.tc_min - 0.05:
+            remarque = theme.fr(
+                f"La pluie la plus défavorable est plus courte que t_c : sa pointe n'atteint que "
+                f"{100 * p.rapport:.1f} % de k · i · S_active, mais son intensité, plus forte, "
+                "l'emporte. Pour un bassin rectangulaire, elle durerait exactement t_c.")
+        elif self._rectangle():
+            remarque = ("La pluie la plus défavorable dure t_c : c'est la règle de la méthode "
+                        "rationnelle pour un bassin rectangulaire.")
+        else:
+            remarque = ("La pluie la plus défavorable dure t_c : une pluie plus courte, plus "
+                        "intense, n'atteindrait qu'une fraction de k · i · S_active, et cette "
+                        "perte l'emporterait sur le gain d'intensité.")
+        lignes.append(ft.Text(remarque, size=11.5, color=theme.GRIS, no_wrap=False))
+        return ft.Container(ft.Column(lignes, spacing=4, tight=True), padding=12,
+                            border_radius=10,
+                            bgcolor=ft.Colors.with_opacity(0.08, theme.BLEU),
+                            border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT))
+
+    def _rectangle(self) -> bool:
+        bv = next((b for b in self.etat.systeme.bassins_versants
+                   if hg.cle_versant(b.id) == self.cle), None)
+        return bv is not None and abs(bv.rho_forme - 0.5) < 1e-9
 
     def _calcul(self, duree: float) -> Optional[hg.Hydrogrammes]:
         if duree not in self._cache:
@@ -175,13 +257,16 @@ class FenetreHydrogrammes:
         for d in self.durees + sorted(self.libres):
             libre = d in self.libres
             critique = libre and d == self._duree_critique()
-            texte = hg.libelle_duree(d) + (" · critique" if critique else "")
+            pointe = self.pointe is not None and d == self.pointe.duree_min
+            texte = (hg.libelle_duree_precise(d) + (" · critique" if critique else "")
+                     + (" · pointe max" if pointe else ""))
             puces.append(ft.Chip(
                 label=ft.Text(texte, size=12),
                 selected=d in self.cochees,
                 show_checkmark=True,
                 on_select=lambda e, d=d: self._basculer(d),
-                on_delete=(lambda e, d=d: self._retirer(d)) if libre and not critique else None,
+                on_delete=((lambda e, d=d: self._retirer(d))
+                           if libre and not critique and not pointe else None),
                 tooltip=None,
             ))
         return puces
@@ -194,7 +279,7 @@ class FenetreHydrogrammes:
         series = []
         for i, c in enumerate(courbes):
             series.append(charts.Serie(
-                theme.fr(f"{hg.libelle_duree(c.duree_min)} · {c.hauteur_mm:.1f} mm"),
+                theme.fr(f"{hg.libelle_duree_precise(c.duree_min)} · {c.hauteur_mm:.1f} mm"),
                 c.points, self.couleur(c.duree_min)))
         g = charts.Graphique(titre="", axe_x="Temps [min]", axe_y=f"{libelle} [{unite}]",
                              series=series)
@@ -213,11 +298,14 @@ class FenetreHydrogrammes:
             cellules = [
                 ft.Row([ft.Container(width=10, height=10, border_radius=5,
                                      bgcolor="#%02X%02X%02X" % self.couleur(c.duree_min)),
-                        ft.Text(hg.libelle_duree(c.duree_min), size=12.5)], spacing=6),
+                        ft.Text(hg.libelle_duree_precise(c.duree_min)
+                                + (" · pointe max" if self.pointe is not None
+                                   and c.duree_min == self.pointe.duree_min else ""),
+                                size=12.5)], spacing=6),
                 ft.Text(theme.nombre(c.hauteur_mm, 1), size=12.5),
                 ft.Text(theme.nombre(c.maximum, 1 if unite == "m³" else 2), size=12.5,
                         weight=ft.FontWeight.W_600),
-                ft.Text(hg.libelle_duree(c.instant_du_maximum_min)
+                ft.Text(hg.libelle_duree_precise(c.instant_du_maximum_min)
                         if c.instant_du_maximum_min >= 1 else "dès le début", size=12.5),
             ]
             if avec_volume:
@@ -267,9 +355,11 @@ class FenetreHydrogrammes:
                                 size=12, color=theme.GRIS)],
                        spacing=0, tight=True, expand=True)],
             spacing=10)
+        pointe = self._bloc_pointe()
         corps = ft.Column(
             [
                 ft.Text(EXPLICATIONS[self.genre], size=12, color=theme.GRIS),
+                *([pointe] if pointe is not None else []),
                 ft.Text("Durées de pluie — cochez-en une ou plusieurs pour comparer les courbes",
                         size=12.5, weight=ft.FontWeight.W_600),
                 self.puces,

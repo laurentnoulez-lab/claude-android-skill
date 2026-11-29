@@ -7,6 +7,7 @@ uniforme (t_c pour l'extrémité amont). La somme des bandes donne Q(t) sans
 rien emprunter au moteur.
 """
 
+import math
 import random
 import sys
 import unittest
@@ -205,6 +206,113 @@ class TestTrapezeDansLeProjet(unittest.TestCase):
         q0 = courbe.hauteur_mm * self.bv.aire_ponderee_m2 / (60.0 * 15.0)
         self.assertAlmostEqual(courbe.maximum, q0 * c.pointe_relative(0.25, 0.5), places=9)
         self.assertAlmostEqual(courbe.instant_du_maximum_min, 30.0, places=9)
+
+
+class TestPointeDeProjet(unittest.TestCase):
+    """Débit de pointe maximal d'un grand bassin versant et pluie qui le produit.
+
+    Référence : balayage écrit ici, au même dixième de minute, avec la pluie
+    de Montana recopiée de la fiche GTI (Bütgenbach, T = 25 ans) et la loi
+    a(u) recodée — rien n'est emprunté au moteur.
+    """
+
+    def setUp(self):
+        from test_audit_ingenieur import hauteur
+
+        self.h = lambda d: hauteur("63013", 25, d)
+        self.s = reseau.systeme_neuf()
+        self.bv = self.s.bassins_versants[0]
+        for x in self.bv.surfaces:
+            x.aire_m2 = 0.0
+        self.bv.surfaces.append(SurfaceIncidente("voirie", 0.9, 20000.0))   # 18 000 m²
+
+    def _reference(self, rho, tc, k=1.0, dk=60.0):
+        a = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else 2 * rho * u + (1 - 2 * rho) * u * u
+        meilleur = (-1.0, 0.0)
+        for i in range(int((max(tc, dk) + 60 - 10) * 10) + 1):
+            d = round(10 + i / 10, 1)
+            p = 1.0 if d >= tc else max(a(d / tc), 1 - a(1 - d / tc))
+            q = (k if d <= dk else 1.0) * self.h(d) * 18000.0 / (60 * d) * p
+            if q > meilleur[0] * (1 + 1e-12):
+                meilleur = (q, d)
+        return meilleur
+
+    def _pointe(self, loi, tc, retard=0.0):
+        self.bv.loi_concentration, self.bv.tc_min = loi, tc
+        self.bv.retard_actif, self.bv.retard_min = retard > 0, retard
+        self.s.synchroniser()
+        return hg.pointe_versant(self.s, self.bv.id)
+
+    def test_rectangle_pluie_de_duree_tc(self):
+        for tc in (15.0, 25.0, 47.5, 90.0):
+            p = self._pointe(c.LOI_LINEAIRE, tc, retard=12.0)
+            with self.subTest(tc=tc):
+                self.assertAlmostEqual(p.duree_min, tc, places=9)
+                self.assertAlmostEqual(p.debit_ls, self.h(tc) * 18000.0 / (60 * tc), places=9)
+                self.assertEqual(p.rapport, 1.0)
+
+    def test_triangles_contre_balayage_et_formule_fermee(self):
+        for loi, rho in ((c.LOI_PARABOLIQUE, 0.0), (c.LOI_RETRECISSEMENT, 1.0)):
+            p = self._pointe(loi, 120.0)
+            q, d = self._reference(rho, 120.0)
+            with self.subTest(loi=loi):
+                self.assertAlmostEqual(p.debit_ls, q, places=9)
+                self.assertAlmostEqual(p.duree_min, d, places=9)
+                # Montana, plage 25 → 6000 min : i ∝ D^-b. Triangle :
+                # Q ∝ h(D)·(2 − d)/t_c, maximum pour d = 2(1 − b)/(2 − b).
+                b = -(math.log(self.h(60) / 60) - math.log(self.h(30) / 30)) / math.log(2)
+                self.assertAlmostEqual(p.duree_min / 120.0, 2 * (1 - b) / (2 - b), delta=0.001)
+                self.assertLess(p.duree_min, 120.0)
+
+    def test_trapeze_k_et_borne(self):
+        self.bv.largeur_exutoire_m, self.bv.largeur_amont_m = 30.0, 90.0
+        self.bv.k_actif, self.bv.k_mode = True, "manuel"
+        self.bv.k_manuel, self.bv.k_duree_max_min = 0.8, 40.0
+        p = self._pointe(c.LOI_TRAPEZE, 30.0)
+        q, d = self._reference(0.25, 30.0, k=0.8, dk=40.0)
+        self.assertAlmostEqual(p.debit_ls, q, places=9)
+        self.assertAlmostEqual(p.duree_min, d, places=9)
+        self.bv.k_actif = False
+        p = self._pointe(c.LOI_LINEAIRE, 6.0)
+        self.assertTrue(p.a_la_borne)
+        self.assertEqual(p.duree_min, 10.0)
+
+    def test_sans_temps_de_concentration(self):
+        self.assertIsNone(self._pointe(c.LOI_AUCUNE, 0.0, retard=10.0))
+
+    def test_libelles_au_dixieme(self):
+        self.assertEqual(hg.libelle_duree_precise(18.3), "18,3 min")
+        self.assertEqual(hg.libelle_duree_precise(25.0), "25 min")
+        self.assertEqual(hg.libelle_duree_precise(75.3), "1 h 15,3")
+        self.assertEqual(hg.libelle_duree_precise(120.0), "2 h")
+
+
+class TestFenetrePointe(unittest.TestCase):
+    def test_la_fenetre_du_bassin_versant_annonce_la_pointe(self):
+        from test_ui import PageFactice, textes
+        from bassin.ui.state import EtatApplication
+        from bassin.ui.composants import hydrogrammes as fen
+
+        etat = EtatApplication()
+        etat.systeme = exemple.systeme_demonstration()
+        bv = etat.systeme.bassins_versants[0]
+        bv.loi_concentration, bv.tc_min = c.LOI_PARABOLIQUE, 25.0
+        etat.systeme.synchroniser()
+        etat.invalider()
+        f = fen.FenetreHydrogrammes(PageFactice(), etat, hg.cle_versant(bv.id))
+        lus = textes(f.construire().content)
+        p = hg.pointe_versant(etat.systeme, bv.id)
+        self.assertIn(p.duree_min, f.cochees)
+        self.assertTrue(any(t.endswith("· pointe max") for t in lus), lus)
+        self.assertTrue(any("plus courte que t_c" in t for t in lus))
+        # La courbe de cette pluie culmine bien au débit annoncé.
+        courbe = next(x for x in f.courbes() if x.duree_min == p.duree_min)
+        self.assertAlmostEqual(courbe.maximum, p.debit_ls, places=6)
+        # Sans t_c : pas de maximum, une explication.
+        autre = etat.systeme.bassins_versants[1]
+        f = fen.FenetreHydrogrammes(PageFactice(), etat, hg.cle_versant(autre.id))
+        lus = textes(f.construire().content)
+        self.assertTrue(any("Sans temps de concentration" in t for t in lus))
 
 
 class TestPanneau(unittest.TestCase):

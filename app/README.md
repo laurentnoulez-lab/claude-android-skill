@@ -42,6 +42,12 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
   décrue) et D ≤ t_c (montée, phase intermédiaire, décrue), et pointe d'une pluie
   courte Q₀ · max(a(d), 1 − a(1 − d)), d = D / t_c. Vérifiées contre une sommation
   indépendante par bandes (`tests/test_formes.py`).
+* **Débit de pointe maximal** d'un grand bassin versant et **durée de pluie associée**,
+  affichés dans sa fenêtre « Débits » (et la courbe de cette pluie tracée d'office) :
+  recherche sur toutes les pluies de 10 min et plus, au dixième de minute, de
+  Q_max(D) = k · i(D) · S_active · P(D / t_c). Bassin rectangulaire : D = t_c ; triangle
+  et loi de Montana i ∝ D^-b : D = 2(1 − b)/(2 − b) · t_c, plus court que t_c (contrôlé
+  par les tests).
 * Un **schéma** montre, pour les réglages choisis, la forme du bassin versant et
   l'allure de l'hydrogramme qu'il envoie.
 * Repères du cours ISILL affichés à la saisie (t_ev ≈ 5 min en urbain, 5 à 15 min en
