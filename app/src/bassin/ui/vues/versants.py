@@ -17,7 +17,8 @@ from ...core import concentration
 from ...core.model import SurfaceIncidente, TYPES_SURFACES
 from ...core.reseau import BassinVersant
 from .. import theme
-from ..composants import schema_versant
+from ..composants import hydrogrammes, schema_versant
+from ...core import hydrogrammes as hg
 from .base import Vue
 
 
@@ -261,6 +262,8 @@ class VueVersants(Vue):
                                     ft.Icons.EXPAND_LESS if ouvert else ft.Icons.EXPAND_MORE,
                                     tooltip="Replier" if ouvert else "Déplier",
                                     on_click=basculer),
+                                hydrogrammes.bouton(self.page, etat,
+                                                    hg.cle_versant(versant.id)),
                                 ft.IconButton(ft.Icons.CONTENT_COPY,
                                               tooltip="Dupliquer ce bassin versant",
                                               on_click=dupliquer),

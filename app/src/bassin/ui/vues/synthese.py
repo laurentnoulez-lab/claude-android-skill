@@ -16,6 +16,7 @@ import flet as ft
 from ...core import hydro, rainfall, reseau as coeur
 from ...reports import charts, schema as schema_module
 from .. import graphiques, schema_flet, theme
+from ..schema_flet import indication_clic
 from .base import Vue
 
 #: Zooms proposés pour le schéma.
@@ -37,6 +38,13 @@ class VueSynthese(Vue):
         self._recurrence = None
 
     # ---------------------------------------------------------------- schéma
+    def _ouvrir_debits(self, cle: str, sortie: bool = False) -> None:
+        from ...core import hydrogrammes as hg
+        from ..composants import hydrogrammes
+
+        hydrogrammes.ouvrir(self.page, self.etat, cle,
+                            hg.SORTIE if sortie and hg.genre_de(cle) == hg.OUVRAGE else None)
+
     def _schema(self) -> ft.Control:
         systeme = self.etat.systeme
         schema = schema_module.construire(systeme, self.etat.fiches,
@@ -53,7 +61,8 @@ class VueSynthese(Vue):
             [
                 ft.Text(schema.sous_titre, size=12.5, weight=ft.FontWeight.W_600,
                         color=theme.BLEU, no_wrap=False),
-                schema_flet.construire(schema, self._echelle),
+                indication_clic(),
+                schema_flet.construire(schema, self._echelle, self._ouvrir_debits),
                 schema_flet.legende(),
                 ft.ResponsiveRow(
                     [theme.selecteur("Taille du schéma", str(self._echelle),

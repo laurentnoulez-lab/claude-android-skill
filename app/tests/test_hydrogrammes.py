@@ -1,0 +1,174 @@
+"""Débits en fonction du temps, objet par objet : contrôles à la main.
+
+Bassin versant en bloc : Q = h · S_active / (D · 60) pendant D, et le volume
+envoyé vaut h · S_active / 1000. Pour un bassin d'orage, les quatre grandeurs
+doivent se tenir entre elles : le remplissage est la dérivée du volume, et
+entrée − sortie intégrées donnent le volume accumulé.
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from bassin.core import exemple, hydrogrammes as hg, reseau  # noqa: E402
+from bassin.core.model import SurfaceIncidente  # noqa: E402
+from test_audit_ingenieur import hauteur  # noqa: E402  (Montana recopié de la fiche GTI)
+
+
+def _integrale(points):
+    """Aire sous une courbe en paliers ou linéaire [unité · min]."""
+    return sum((t1 - t0) * (y0 + y1) / 2.0 for (t0, y0), (t1, y1) in zip(points, points[1:]))
+
+
+def _un_versant(aire=6000.0, c=0.9):
+    s = reseau.systeme_neuf()
+    bv = s.bassins_versants[0]
+    for x in bv.surfaces:
+        x.aire_m2 = 0.0
+    bv.surfaces.append(SurfaceIncidente("voirie", c, aire))
+    s.synchroniser()
+    return s, bv
+
+
+class TestVersant(unittest.TestCase):
+    def test_creneau_a_la_main(self):
+        s, bv = _un_versant()                       # Bütgenbach, T = 25 ans
+        res = hg.versant(s, bv.id, [30.0, 120.0])
+        for courbe in res.courbes[hg.DEBIT]:
+            d = courbe.duree_min
+            h = hauteur("63013", 25, d)
+            self.assertAlmostEqual(courbe.hauteur_mm, h, places=6)
+            self.assertAlmostEqual(courbe.maximum, h * 5400.0 / (d * 60.0), places=6)
+            self.assertAlmostEqual(res.volumes_m3[d], h * 5400.0 / 1000.0, places=6)
+            # L'aire sous la courbe est le volume : l/s × min × 60 / 1000.
+            self.assertAlmostEqual(_integrale(courbe.points) * 60.0 / 1000.0,
+                                   res.volumes_m3[d], places=6)
+
+    def test_grand_bassin_versant_etale_sans_perdre_d_eau(self):
+        s, bv = _un_versant()
+        bv.loi_concentration, bv.tc_min = "lineaire", 40.0
+        bv.retard_actif, bv.retard_min = True, 15.0
+        s.synchroniser()
+        c = hg.versant(s, bv.id, [60.0]).courbes[hg.DEBIT][0]
+        h = hauteur("63013", 25, 60.0)
+        self.assertLess(c.maximum, h * 5400.0 / 3600.0 + 1e-9)
+        self.assertGreaterEqual(c.instant_du_maximum_min, 15.0 + 40.0 - 1e-6)
+        self.assertAlmostEqual(_integrale(c.points) * 60.0 / 1000.0, h * 5.4, places=3)
+
+
+class TestOuvrage(unittest.TestCase):
+    def setUp(self):
+        self.s = exemple.systeme_demonstration()
+        self.s.synchroniser()
+
+    def test_grandeurs_coherentes(self):
+        for o in self.s.ouvrages:
+            res = hg.ouvrage(self.s, o.id, [60.0])
+            entree = res.courbes[hg.ENTREE][0].points
+            sortie = res.courbes[hg.SORTIE][0].points
+            rempl = res.courbes[hg.REMPLISSAGE][0].points
+            volume = res.courbes[hg.VOLUME][0].points
+            with self.subTest(ouvrage=o.nom):
+                # Remplissage = entrée − sortie, à chaque palier.
+                for (t, qe), (_, qs), (_, qr) in zip(entree, sortie, rempl):
+                    self.assertAlmostEqual(qr, qe - qs, delta=1e-6 + 1e-6 * abs(qe))
+                # Le volume est l'intégrale du remplissage.
+                vmax = max(v for _, v in volume)
+                t_max = max(volume, key=lambda p: p[1])[0]
+                cumul = _integrale([p for p in rempl if p[0] <= t_max]) * 60.0 / 1000.0
+                self.assertAlmostEqual(cumul, vmax, delta=vmax * 1e-6 + 1e-6)
+
+    def test_meme_volume_que_la_simulation_du_reseau(self):
+        sim = reseau.simuler(self.s, 120.0, n_points=hg.POINTS_SIMULATION)
+        for o, r in sim.resultats:
+            vol = hg.ouvrage(self.s, o.id, [120.0]).courbes[hg.VOLUME][0]
+            self.assertAlmostEqual(vol.maximum, max(p.volume_m3 for p in r.pas), places=9)
+
+    def test_exutoire_recoit_ce_que_rejettent_les_ouvrages(self):
+        res = hg.exutoire(self.s, [60.0])
+        c = res.courbes[hg.DEBIT][0]
+        self.assertAlmostEqual(_integrale(c.points) * 60.0 / 1000.0, res.volumes_m3[60.0],
+                               places=6)
+        terminal = self.s.exutoires[0]
+        self.assertLessEqual(c.maximum, terminal.etude.bassin.debit_ajutage_ls
+                             + 1e3)  # garde-fou : un débit, pas une aberration
+
+
+class TestLibelles(unittest.TestCase):
+    def test_durees(self):
+        self.assertEqual(hg.libelle_duree(30), "30 min")
+        self.assertEqual(hg.libelle_duree(60), "1 h")
+        self.assertEqual(hg.libelle_duree(165), "2 h 45")
+        self.assertEqual(hg.libelle_duree(1440), "1 j")
+        self.assertEqual(hg.libelle_duree(2160), "36 h")
+
+
+class TestFenetre(unittest.TestCase):
+    def setUp(self):
+        from test_ui import PageFactice
+        from bassin.ui.state import EtatApplication
+
+        self.page = PageFactice()
+        self.etat = EtatApplication()
+        self.etat.systeme = exemple.systeme_demonstration()
+        self.etat.systeme.synchroniser()
+        self.etat.invalider()
+
+    def test_clic_sur_le_schema_et_bouton_des_cartes(self):
+        from test_ui import textes
+        from bassin.ui.vues.reseau import VueReseau
+        from bassin.ui.vues.versants import VueVersants
+
+        for Vue in (VueReseau, VueVersants):
+            vue = Vue(self.page, self.etat)
+            vue.afficher()
+            boutons = [b for b in _parcourir(vue.corps)
+                       if getattr(b, "text", None) == "Débits"]
+            self.assertTrue(boutons, Vue.__name__)
+            avant = len(self.page.ouverts)
+            boutons[0].on_click(None)
+            self.assertEqual(len(self.page.ouverts), avant + 1)
+            self.assertTrue(any("Débits en fonction du temps" in t
+                                for t in textes(self.page.ouverts[-1])))
+
+    def test_durees_ajoutees_et_retirees(self):
+        from bassin.ui.composants import hydrogrammes
+
+        o = self.etat.systeme.ouvrages[0]
+        f = hydrogrammes.ouvrir(self.page, self.etat, o.id)
+        avant = len(f.courbes())
+        f.champ.value = "45"
+        f._ajouter()
+        self.assertEqual(len(f.courbes()), avant + 1)
+        couleur_1h = f.couleur(60.0)
+        f._basculer(20.0)
+        self.assertEqual(f.couleur(60.0), couleur_1h, "une couleur ne doit pas changer")
+        f._retirer(45.0)
+        self.assertNotIn(45.0, f.cochees)
+        f.champ.value = "abc"
+        f._ajouter()
+        self.assertTrue(f.champ.error_text)
+        # Les quatre grandeurs du bassin d'orage se parcourent par onglets.
+        for i in range(4):
+            f._choisir_grandeur(i)
+            self.assertTrue(f.courbes())
+
+
+def _parcourir(controle, profondeur=0):
+    if profondeur > 40 or controle is None:
+        return
+    yield controle
+    for attribut in ("controls", "content", "actions", "title"):
+        v = getattr(controle, attribut, None)
+        if isinstance(v, list):
+            for c in v:
+                yield from _parcourir(c, profondeur + 1)
+        elif v is not None and hasattr(v, "__dict__"):
+            yield from _parcourir(v, profondeur + 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

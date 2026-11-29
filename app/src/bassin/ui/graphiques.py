@@ -34,6 +34,19 @@ def _etiquettes_x(g: charts.Graphique, xmin: float, xmax: float, log: bool) -> L
     ]
 
 
+def _pas_x(g: charts.Graphique, xmin: float, xmax: float) -> Optional[float]:
+    """Pas des graduations, imposé au graphique.
+
+    Sans lui, Flet choisit son propre pas (200, 500…) et n'affiche que les
+    étiquettes qui tombent dessus : avec des graduations de temps (240, 480…),
+    seule « 0min » restait. Le pas des graduations fait tomber chacune juste.
+    """
+    ticks, _ = charts.graduations_x(g, xmin, xmax, 6)
+    if len(ticks) < 2:
+        return None
+    return ticks[1] - ticks[0]
+
+
 def _rangee_log(g: charts.Graphique, xmin: float, xmax: float, marge_gauche: int,
                 marge_droite: int) -> ft.Control:
     """Graduations d'un axe logarithmique, sous le graphique.
@@ -156,7 +169,8 @@ def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
             labels_size=44,
         ),
         bottom_axis=(ft.ChartAxis(show_labels=False, labels_size=0) if log else
-                     ft.ChartAxis(labels=_etiquettes_x(g, xmin, xmax, log), labels_size=34)),
+                     ft.ChartAxis(labels=_etiquettes_x(g, xmin, xmax, log), labels_size=34,
+                                  labels_interval=_pas_x(g, xmin, xmax))),
         tooltip_bgcolor=ft.Colors.with_opacity(0.9, ft.Colors.INVERSE_SURFACE),
     )
 

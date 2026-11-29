@@ -14,6 +14,9 @@ import flet as ft
 from ...core.model import LIBELLES_SCENARIOS
 from ...reports.dossier import ORDRE_SCENARIOS
 from .. import theme
+from .. import schema_flet
+from ..composants import hydrogrammes
+from ...core import hydrogrammes as hg
 from .base import Vue
 
 
@@ -269,6 +272,7 @@ class VueReseau(Vue):
                                                 theme.BLEU if courant else theme.GRIS,
                                                 theme.BLEU_CLAIR if courant else theme.GRIS_CLAIR,
                                                 ft.Icons.VISIBILITY),
+                                hydrogrammes.bouton(self.page, self.etat, ouvrage.id),
                                 ft.IconButton(ft.Icons.OPEN_IN_NEW,
                                               tooltip="Étudier cet ouvrage", on_click=etudier),
                                 ft.IconButton(
@@ -464,6 +468,10 @@ class VueReseau(Vue):
                                                         self._dimensionner),
                                 theme.bouton_secondaire("Recalculer", ft.Icons.REFRESH,
                                                         lambda _: self.maj_resultats()),
+                                theme.bouton_secondaire(
+                                    "Débit à l'exutoire", ft.Icons.FOREST,
+                                    lambda _: hydrogrammes.ouvrir(self.page, self.etat,
+                                                                  hg.CLE_EXUTOIRE)),
                             ],
                             wrap=True, spacing=10,
                         ),
@@ -479,6 +487,25 @@ class VueReseau(Vue):
                 ),
                 ft.Icons.ACCOUNT_TREE,
             ),
+            theme.section(
+                "Schéma du réseau",
+                ft.Column([schema_flet.indication_clic(), self.bloc_derive(self._schema)],
+                          spacing=10),
+                ft.Icons.SCHEMA,
+                "Bassins versants, bassins d'orage et exutoire : cliquez pour voir les débits",
+            ),
             ft.Column([self._carte_ouvrage(o) for o in self.etat.systeme.ordre_amont_aval()],
                       spacing=12),
         ]
+
+    def _schema(self) -> ft.Control:
+        """Le réseau tel qu'il se construit, chaque objet ouvrant ses débits."""
+        from ...reports import schema as schema_module
+
+        schema = schema_module.construire(self.etat.systeme, self.etat.fiches)
+
+        def ouvrir(cle: str, sortie: bool = False) -> None:
+            hydrogrammes.ouvrir(self.page, self.etat, cle,
+                                hg.SORTIE if sortie and hg.genre_de(cle) == hg.OUVRAGE else None)
+
+        return schema_flet.construire(schema, 0.9, ouvrir)

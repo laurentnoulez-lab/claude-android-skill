@@ -1,0 +1,308 @@
+"""Fenêtre « Débits en fonction du temps » d'un objet du réseau.
+
+Un clic sur un bassin versant, un bassin d'orage ou l'exutoire — dans le
+schéma du réseau, ou sur le bouton « Débits » de sa carte — ouvre cette
+fenêtre. On y coche les durées de pluie des tableaux QDF (ou l'on en ajoute
+une) : chaque durée ajoute sa courbe, pour comparer l'allure des hydrogrammes.
+"""
+
+from __future__ import annotations
+
+from typing import Dict, List, Optional
+
+import flet as ft
+
+from ...core import hydrogrammes as hg
+from ...core import rainfall
+from ...reports import charts
+from .. import graphiques, theme
+
+#: Une couleur par durée, dans l'ordre où elles sont cochées.
+PALETTE = (charts.BLEU, charts.ORANGE, charts.VERT, charts.VIOLET, charts.ROUGE,
+           (14, 116, 144), (190, 24, 93), (77, 124, 15), (161, 98, 7), (71, 85, 105))
+
+ICONES = {hg.VERSANT: ft.Icons.LANDSCAPE, hg.OUVRAGE: ft.Icons.WATER, hg.EXUTOIRE: ft.Icons.FOREST}
+GENRES = {hg.VERSANT: "Bassin versant", hg.OUVRAGE: "Bassin d'orage", hg.EXUTOIRE: "Exutoire"}
+EXPLICATIONS = {
+    hg.VERSANT: "Débit que ce bassin versant envoie à son bassin d'orage, pour chaque pluie "
+                "de projet : un créneau pour une pluie en bloc, une courbe étalée s'il est "
+                "réglé en « grand bassin versant ».",
+    hg.OUVRAGE: "Entrée : bassins versants et ouvrages amont. Sortie : infiltration + ajutage "
+                "+ surverse. Remplissage = entrée − sortie. Volume : eau stockée dans "
+                "l'ouvrage encodé.",
+    hg.EXUTOIRE: "Débit que les bassins d'orage terminaux rejettent au milieu naturel "
+                 "(ajutage et surverse).",
+}
+#: Une durée libre doit rester dans la grille du GTI : de 1 min à 60 jours.
+DUREE_LIBRE_MIN, DUREE_LIBRE_MAX = 1.0, 86400.0
+
+
+def _cadrer(courbes: List[hg.Courbe], volume: bool) -> List[hg.Courbe]:
+    """Toutes les courbes sur la même fenêtre de temps, coupée quand tout est fini.
+
+    La simulation d'un bassin court jusqu'à sa vidange — parfois deux jours :
+    un débit d'entrée de deux heures s'y tassait contre l'axe. On coupe un peu
+    après le dernier instant où une courbe vaut encore quelque chose.
+    """
+    if not courbes:
+        return courbes
+    sommet = max((c.maximum for c in courbes), default=0.0)
+    seuil = sommet * 0.005
+    derniers = [max((t for t, y in c.points if y > seuil), default=0.0) for c in courbes]
+    fin = max(derniers) * 1.10 if max(derniers) > 0 else max(
+        (c.points[-1][0] for c in courbes if c.points), default=0.0)
+    for c in courbes:
+        garde = [(t, y) for t, y in c.points if t <= fin]
+        if not garde:
+            garde = [(0.0, 0.0)]
+        if garde[-1][0] < fin:
+            # Valeur à l'instant de coupure : celle du point suivant s'il existe.
+            suite = next((y for t, y in c.points if t > fin), None)
+            final = (suite if suite is not None else garde[-1][1]) if volume else (
+                suite if suite is not None else 0.0)
+            garde.append((fin, final))
+        c.points = garde
+    return courbes
+
+
+class FenetreHydrogrammes:
+    """La fenêtre, son état (durées cochées, grandeur affichée) et ses calculs."""
+
+    def __init__(self, page: ft.Page, etat, cle: str, grandeur: Optional[str] = None):
+        self.page = page
+        self.etat = etat
+        self.cle = cle
+        self.genre = hg.genre_de(cle)
+        self.grandeurs = hg.GRANDEURS[self.genre]
+        cles = [g[0] for g in self.grandeurs]
+        self.grandeur = grandeur if grandeur in cles else cles[0]
+        self.durees: List[float] = [float(d) for d in rainfall.QDF_DURATIONS_MIN]
+        self.cochees: List[float] = [float(d) for d in hg.DUREES_PAR_DEFAUT]
+        self.libres: List[float] = []
+        self._cache: Dict[float, hg.Hydrogrammes] = {}
+        #: Une couleur par durée, gardée tant que la fenêtre est ouverte : la
+        #: courbe d'1 h ne change pas de teinte quand on coche une autre durée.
+        self._couleurs: Dict[float, tuple] = {}
+        critique = self._duree_critique()
+        if critique and critique not in self.durees:
+            self.libres.append(critique)
+            self.cochees.append(critique)
+        self.zone = ft.Column(spacing=12)
+        self.puces = ft.Row(wrap=True, spacing=6, run_spacing=6)
+        self.champ = ft.TextField(label="Autre durée", suffix_text="min", dense=True, width=150,
+                                  border_radius=10, hint_text="ex. 45",
+                                  on_submit=lambda e: self._ajouter())
+        self.dialogue: Optional[ft.AlertDialog] = None
+
+    # ------------------------------------------------------------- données
+    def _duree_critique(self) -> Optional[float]:
+        """La pluie qui dimensionne l'ouvrage, proposée d'office."""
+        if self.genre != hg.OUVRAGE:
+            return None
+        try:
+            fiche = self.etat.fiche(self.cle)
+        except Exception:
+            return None
+        if fiche is None or not fiche.resultat.dimensionnable:
+            return None
+        return float(fiche.resultat.duree_critique_min) or None
+
+    def _calcul(self, duree: float) -> Optional[hg.Hydrogrammes]:
+        if duree not in self._cache:
+            try:
+                self._cache[duree] = hg.calculer(self.etat.systeme, self.cle, [duree])
+            except Exception:
+                return None
+        return self._cache[duree]
+
+    def courbes(self) -> List[hg.Courbe]:
+        """Les courbes de la grandeur affichée, prolongées jusqu'au même instant."""
+        courbes: List[hg.Courbe] = []
+        for d in sorted(self.cochees):
+            res = self._calcul(d)
+            if res is None:
+                continue
+            for c in res.courbes.get(self.grandeur, []):
+                courbes.append(hg.Courbe(c.duree_min, c.hauteur_mm, list(c.points)))
+        return _cadrer(courbes, self.grandeur == hg.VOLUME)
+
+    def couleur(self, duree: float) -> tuple:
+        if duree not in self._couleurs:
+            prises = set(self._couleurs.values())
+            libre = next((c for c in PALETTE if c not in prises),
+                         PALETTE[len(self._couleurs) % len(PALETTE)])
+            self._couleurs[duree] = libre
+        return self._couleurs[duree]
+
+    # ------------------------------------------------------------- actions
+    def _basculer(self, duree: float) -> None:
+        if duree in self.cochees:
+            self.cochees.remove(duree)
+        else:
+            self.cochees.append(duree)
+        self.actualiser()
+
+    def _ajouter(self) -> None:
+        valeur = theme.lire_nombre(self.champ.value or "")
+        if valeur is None or not DUREE_LIBRE_MIN <= valeur <= DUREE_LIBRE_MAX:
+            self.champ.error_text = "entre 1 et 86 400 min"
+            self._rafraichir(self.champ)
+            return
+        valeur = float(round(valeur, 1))
+        self.champ.error_text = None
+        self.champ.value = ""
+        if valeur not in self.durees and valeur not in self.libres:
+            self.libres.append(valeur)
+        if valeur not in self.cochees:
+            self.cochees.append(valeur)
+        self.actualiser()
+
+    def _retirer(self, duree: float) -> None:
+        if duree in self.libres:
+            self.libres.remove(duree)
+        if duree in self.cochees:
+            self.cochees.remove(duree)
+        self.actualiser()
+
+    def _choisir_grandeur(self, index: int) -> None:
+        self.grandeur = self.grandeurs[index][0]
+        self.actualiser()
+
+    # --------------------------------------------------------------- rendu
+    def _puces(self) -> List[ft.Control]:
+        puces: List[ft.Control] = []
+        for d in self.durees + sorted(self.libres):
+            libre = d in self.libres
+            critique = libre and d == self._duree_critique()
+            texte = hg.libelle_duree(d) + (" · critique" if critique else "")
+            puces.append(ft.Chip(
+                label=ft.Text(texte, size=12),
+                selected=d in self.cochees,
+                show_checkmark=True,
+                on_select=lambda e, d=d: self._basculer(d),
+                on_delete=(lambda e, d=d: self._retirer(d)) if libre and not critique else None,
+                tooltip=None,
+            ))
+        return puces
+
+    def _graphique(self, courbes: List[hg.Courbe]) -> ft.Control:
+        if not courbes:
+            return theme.message("Cochez au moins une durée de pluie pour afficher les courbes.",
+                                 "info")
+        libelle, unite = next((g[1], g[2]) for g in self.grandeurs if g[0] == self.grandeur)
+        series = []
+        for i, c in enumerate(courbes):
+            series.append(charts.Serie(
+                theme.fr(f"{hg.libelle_duree(c.duree_min)} · {c.hauteur_mm:.1f} mm"),
+                c.points, self.couleur(c.duree_min)))
+        g = charts.Graphique(titre="", axe_x="Temps [min]", axe_y=f"{libelle} [{unite}]",
+                             series=series)
+        return graphiques.construire(g, 250)
+
+    def _tableau(self, courbes: List[hg.Courbe]) -> ft.Control:
+        if not courbes:
+            return ft.Container()
+        libelle, unite = next((g[1], g[2]) for g in self.grandeurs if g[0] == self.grandeur)
+        entetes = ["Durée de pluie", "Pluie [mm]", f"Maximum [{unite}]", "Atteint après"]
+        avec_volume = self.genre in (hg.VERSANT, hg.EXUTOIRE)
+        if avec_volume:
+            entetes.append("Volume [m³]")
+        lignes = []
+        for i, c in enumerate(courbes):
+            cellules = [
+                ft.Row([ft.Container(width=10, height=10, border_radius=5,
+                                     bgcolor="#%02X%02X%02X" % self.couleur(c.duree_min)),
+                        ft.Text(hg.libelle_duree(c.duree_min), size=12.5)], spacing=6),
+                ft.Text(theme.nombre(c.hauteur_mm, 1), size=12.5),
+                ft.Text(theme.nombre(c.maximum, 1 if unite == "m³" else 2), size=12.5,
+                        weight=ft.FontWeight.W_600),
+                ft.Text(hg.libelle_duree(c.instant_du_maximum_min)
+                        if c.instant_du_maximum_min >= 1 else "dès le début", size=12.5),
+            ]
+            if avec_volume:
+                res = self._calcul(c.duree_min)
+                v = res.volumes_m3.get(c.duree_min, 0.0) if res else 0.0
+                cellules.append(ft.Text(theme.nombre(v, 1), size=12.5))
+            lignes.append(ft.DataRow([ft.DataCell(x) for x in cellules]))
+        return theme.tableau_defilant(ft.DataTable(
+            columns=theme.entete_tableau(entetes), rows=lignes,
+            heading_row_height=34, data_row_min_height=30, data_row_max_height=34,
+            column_spacing=18))
+
+    def actualiser(self) -> None:
+        self.puces.controls = self._puces()
+        courbes = self.courbes()
+        controles: List[ft.Control] = []
+        if len(self.grandeurs) > 1:
+            index = [g[0] for g in self.grandeurs].index(self.grandeur)
+            controles.append(ft.Tabs(
+                selected_index=index,
+                tabs=[ft.Tab(text=g[1]) for g in self.grandeurs],
+                on_change=lambda e: self._choisir_grandeur(int(e.control.selected_index)),
+                scrollable=True,
+            ))
+        controles += [self._graphique(courbes), self._tableau(courbes)]
+        self.zone.controls = controles
+        self._rafraichir(self.dialogue)
+
+    @staticmethod
+    def _rafraichir(controle) -> None:
+        try:
+            if controle is not None:
+                controle.update()
+        except Exception:
+            pass
+
+    def construire(self) -> ft.AlertDialog:
+        systeme = self.etat.systeme
+        nom = hg.nom_de(systeme, self.cle)
+        largeur = (getattr(self.page, "width", None) or 1000) - 40
+        entete = ft.Row(
+            [ft.Icon(ICONES[self.genre], color=theme.BLEU),
+             ft.Column([ft.Text(f"{GENRES[self.genre]} « {nom} »" if self.genre != hg.EXUTOIRE
+                                else "Exutoire du réseau", size=17, weight=ft.FontWeight.W_700),
+                        ft.Text(theme.fr(f"Débits en fonction du temps · pluies du GTI, "
+                                         f"{systeme.commune_nom}, T = {systeme.periode_retour} ans"),
+                                size=12, color=theme.GRIS)],
+                       spacing=0, tight=True, expand=True)],
+            spacing=10)
+        corps = ft.Column(
+            [
+                ft.Text(EXPLICATIONS[self.genre], size=12, color=theme.GRIS),
+                ft.Text("Durées de pluie — cochez-en une ou plusieurs pour comparer les courbes",
+                        size=12.5, weight=ft.FontWeight.W_600),
+                self.puces,
+                ft.Row([self.champ,
+                        theme.bouton_secondaire("Ajouter la durée", ft.Icons.ADD,
+                                                lambda e: self._ajouter())],
+                       spacing=10, vertical_alignment=ft.CrossAxisAlignment.START),
+                ft.Divider(height=8),
+                self.zone,
+            ],
+            spacing=10, scroll=ft.ScrollMode.AUTO, tight=True,
+        )
+        self.dialogue = ft.AlertDialog(
+            modal=False,
+            title=entete,
+            content=ft.Container(corps, width=max(300, min(1000, largeur))),
+            actions=[ft.TextButton("Fermer", on_click=lambda e: self.page.close(self.dialogue))],
+            inset_padding=ft.padding.symmetric(12, 16),
+        )
+        self.actualiser()
+        return self.dialogue
+
+
+def ouvrir(page: ft.Page, etat, cle: str, grandeur: Optional[str] = None) -> FenetreHydrogrammes:
+    """Ouvre la fenêtre des débits de l'objet désigné par sa clé de schéma."""
+    fenetre = FenetreHydrogrammes(page, etat, cle, grandeur)
+    page.open(fenetre.construire())
+    return fenetre
+
+
+def bouton(page: ft.Page, etat, cle: str, compact: bool = True) -> ft.Control:
+    """Le bouton « Débits » posé sur la carte d'un objet."""
+    action = lambda e: ouvrir(page, etat, cle)  # noqa: E731
+    if compact:
+        return ft.TextButton("Débits", icon=ft.Icons.SHOW_CHART, on_click=action,
+                             tooltip="Débits en fonction du temps, pour chaque durée de pluie")
+    return theme.bouton_secondaire("Débits en fonction du temps", ft.Icons.SHOW_CHART, action)

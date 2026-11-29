@@ -47,6 +47,13 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
   **intégration pas à pas** de cet hydrogramme (balayage des durées de pluie, affiné
   autour du maximum et de la durée limite de k), validée contre un intégrateur
   indépendant (écart ≤ 0,03 %).
+* **Débits en fonction du temps, objet par objet** : un clic sur un bassin versant, un
+  bassin d'orage, l'exutoire ou la pointe d'une branche du **schéma du réseau** (onglets
+  Réseau et Synthèse), ou le bouton « Débits » de sa carte, ouvre ses courbes. On coche
+  les durées de pluie des tableaux QDF ou l'on en ajoute une : chaque durée ajoute sa
+  courbe. Bassin versant : débit envoyé au bassin ; bassin d'orage : débit d'entrée, de
+  sortie, de remplissage et volume accumulé ; exutoire : débit rejeté. Un tableau donne,
+  pour chaque durée, la pluie, le maximum et l'instant où il est atteint.
 * **Graphiques** : débits entrants (décomposés par bassin versant étendu et par
   ouvrage amont), débits sortants, débordement et volume stocké en fonction du temps —
   à l'écran (Bassin réel), dans les dossiers PDF et Word, et dans le classeur Excel

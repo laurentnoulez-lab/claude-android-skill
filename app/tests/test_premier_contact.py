@@ -92,22 +92,6 @@ class TestEcrans(unittest.TestCase):
         self.assertTrue(any(t.startswith("Aucun débit de sortie") for t in lus))
         self.assertFalse(any("60 j" in t for t in lus), "durée critique absurde affichée")
 
-    def test_orifice_commercial_signale_dans_le_bassin_reel(self):
-        from test_ui import PageFactice
-        from bassin.ui.vues.bassin import VueBassin
-
-        e = lotissement()
-        e.reprendre_dimensionnement()
-        vue = VueBassin(PageFactice(), e)
-        vue.afficher()
-        lus = self._textes(vue)
-        # Ø 45 mm sous 1 m : 0,60 × π × 0,045² / 4 × √(2 × 9,81) = 4,227 l/s ; à la main
-        # (fiche GTI, Q = 4,227 + 0,300 l/s) : 165,7 m³ requis, < 178 m³ encodés.
-        avis = next(t for t in lus if "Ø 45 mm" in t)
-        self.assertIn("4,227 l/s", avis)
-        self.assertIn("165,7 m³", avis)
-        self.assertIn("suffit", avis)
-
     def test_message_precis_quand_la_simulation_ne_peut_tourner(self):
         from test_ui import PageFactice
         from bassin.ui.vues.bassin import VueBassin

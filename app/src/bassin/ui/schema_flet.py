@@ -32,7 +32,7 @@ ICONES = {
 }
 
 
-def _boite(boite: schema_module.Boite, echelle: float) -> ft.Control:
+def _boite(boite: schema_module.Boite, echelle: float, on_clic=None) -> ft.Control:
     couleur, fond = COULEURS.get(boite.genre, (theme.GRIS, theme.GRIS_CLAIR))
     if boite.genre == schema_module.OUVRAGE:
         couleur, fond = theme.COULEURS_STATUT.get(boite.statut, (couleur, fond))
@@ -61,11 +61,14 @@ def _boite(boite: schema_module.Boite, echelle: float) -> ft.Control:
         border_radius=8,
         bgcolor=fond,
         border=ft.border.all(1.4, couleur),
-        tooltip=f"{boite.titre}\n" + "\n".join(boite.lignes),
+        tooltip=f"{boite.titre}\n" + "\n".join(boite.lignes)
+        + ("\n\nCliquez pour voir ses débits en fonction du temps" if on_clic else ""),
+        on_click=(lambda e, cle=boite.cle: on_clic(cle)) if on_clic else None,
+        ink=bool(on_clic),
     )
 
 
-def _segments(fleche: schema_module.Fleche, echelle: float) -> List[ft.Control]:
+def _segments(fleche: schema_module.Fleche, echelle: float, on_clic=None) -> List[ft.Control]:
     """Une flèche orthogonale, tracée en segments : pas de diagonale à gérer."""
     couleur = theme.GRIS if not fleche.pointille else theme.ORANGE
     controles: List[ft.Control] = []
@@ -92,24 +95,33 @@ def _segments(fleche: schema_module.Fleche, echelle: float) -> List[ft.Control]:
     # le schéma dit déjà l'essentiel, et le rapport PDF fait de même.
     if fleche.points:
         x, y = fleche.points[-1]
+        # La pointe d'une branche ouvre les débits de ce qui s'y écoule : ceux
+        # de l'objet d'où elle part (sortie du bassin d'orage amont, débit du
+        # bassin versant).
         controles.append(ft.Container(
             content=ft.Icon(ft.Icons.PLAY_ARROW, size=max(9.0, 11 * echelle), color=couleur),
             left=x * echelle - 6 * echelle,
             top=y * echelle - 6 * echelle,
-            tooltip=fleche.libelle or None,
+            tooltip=(fleche.libelle or "") + ("\nCliquez pour voir ce débit" if on_clic else ""),
+            on_click=(lambda e, cle=fleche.depuis: on_clic(cle, True)) if on_clic else None,
         ))
     return controles
 
 
-def construire(schema: schema_module.Schema, echelle: float = 1.0) -> ft.Control:
-    """Schéma complet, défilable horizontalement sur écran étroit."""
+def construire(schema: schema_module.Schema, echelle: float = 1.0, on_clic=None) -> ft.Control:
+    """Schéma complet, défilable horizontalement sur écran étroit.
+
+    ``on_clic(cle, sortie=False)`` rend chaque objet cliquable : un bassin
+    versant, un bassin d'orage ou l'exutoire ouvre ses débits en fonction du
+    temps ; la pointe d'une branche, ceux de l'objet qui s'y déverse.
+    """
     if not schema.boites:
         return theme.message("Aucun ouvrage à représenter.", "info")
     controles: List[ft.Control] = []
     for fleche in schema.fleches:
-        controles.extend(_segments(fleche, echelle))
+        controles.extend(_segments(fleche, echelle, on_clic))
     for boite in schema.boites:
-        controles.append(_boite(boite, echelle))
+        controles.append(_boite(boite, echelle, on_clic))
     # Marge à droite et en bas : la pointe de flèche et les ombres débordent un peu.
     plan = ft.Stack(controles,
                     width=schema.largeur * echelle + 16,
@@ -133,3 +145,13 @@ def legende() -> ft.Control:
         ],
         wrap=True, spacing=8, run_spacing=8,
     )
+
+
+def indication_clic() -> ft.Control:
+    """La consigne, posée au-dessus du schéma : sans elle, rien ne dit qu'il se clique."""
+    return ft.Row(
+        [ft.Icon(ft.Icons.TOUCH_APP, size=16, color=theme.BLEU),
+         ft.Text("Cliquez sur un bassin versant, un bassin d'orage, l'exutoire ou la pointe "
+                 "d'une branche pour voir ses débits en fonction du temps.",
+                 size=12, color=theme.BLEU, expand=True)],
+        spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER)
