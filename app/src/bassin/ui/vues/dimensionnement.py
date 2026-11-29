@@ -99,6 +99,7 @@ def _sol_de(k_ms: float) -> str:
 
 
 class VueDimensionnement(Vue):
+    exige_ouvrage = True
     titre = "Dimensionnement"
     icone = ft.Icons.CALCULATE
     sous_titre = "Méthode rationnelle · 4 scénarios"

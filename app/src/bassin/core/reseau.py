@@ -57,6 +57,10 @@ from .simulation import Apport
 
 #: Destination d'un bassin d'orage qui n'est pas raccordé à un autre bassin.
 EXUTOIRE = ""
+#: Raccordement d'un bassin versant **directement à l'exutoire**, sans bassin
+#: d'orage : un projet peut se limiter à des bassins versants qui se rejettent
+#: au milieu naturel, pour en étudier les débits. (« "" » reste « non raccordé ».)
+VERS_EXUTOIRE = "__exutoire__"
 
 #: Commune de repli quand celle du fichier est absente des données du GTI.
 COMMUNE_PAR_DEFAUT = "63013"
@@ -262,15 +266,31 @@ class Systeme:
         if trouve is not None:
             return trouve
         if not self.ouvrages:
-            self.ouvrages.append(ouvrage_neuf(self, "Bassin d'orage 1"))
+            # Projet sans bassin d'orage : les écrans propres à un ouvrage
+            # disent qu'il n'y en a pas, mais ce qui lit encore l'« étude
+            # courante » (pluie, commune) trouve une étude vide, hors du réseau.
+            return self.sans_ouvrage
         self.ouvrage_courant = self.ouvrages[0].id
         return self.ouvrages[0]
+
+    @property
+    def sans_ouvrage(self) -> "Ouvrage":
+        """Ouvrage fictif d'un projet sans bassin d'orage — jamais dans le réseau."""
+        vide = self.__dict__.get("_sans_ouvrage")
+        if vide is None:
+            vide = ouvrage_neuf(self, "Aucun bassin d'orage")
+            self.__dict__["_sans_ouvrage"] = vide
+        return vide
+
+    def versants_a_l_exutoire(self) -> List[BassinVersant]:
+        """Bassins versants raccordés directement à l'exutoire."""
+        return [bv for bv in self.bassins_versants if bv.bassin_id == VERS_EXUTOIRE]
 
     def versants_de(self, identifiant: str) -> List[BassinVersant]:
         return [bv for bv in self.bassins_versants if bv.bassin_id == identifiant]
 
     def versants_orphelins(self) -> List[BassinVersant]:
-        connus = {o.id for o in self.ouvrages}
+        connus = {o.id for o in self.ouvrages} | {VERS_EXUTOIRE}
         return [bv for bv in self.bassins_versants if bv.bassin_id not in connus]
 
     def amonts_directs(self, identifiant: str) -> List[Ouvrage]:
@@ -374,8 +394,9 @@ class Systeme:
     def anomalies(self) -> List[str]:
         """Défauts de construction du réseau, en clair."""
         messages: List[str] = list(self.normaliser_pluie()) + list(self.assainir())
-        if not self.ouvrages:
-            messages.append("Aucun bassin d'orage : le réseau est vide.")
+        if not self.ouvrages and not self.versants_a_l_exutoire():
+            messages.append("Aucun bassin d'orage et aucun bassin versant raccordé à "
+                            "l'exutoire : il n'y a rien à calculer.")
         noms: Dict[str, int] = {}
         for o in self.ouvrages:
             noms[o.nom.strip().lower()] = noms.get(o.nom.strip().lower(), 0) + 1
@@ -409,7 +430,8 @@ class Systeme:
             messages += concentration.avertissements(bv)
         for bv in self.versants_orphelins():
             messages.append(f"Le bassin versant « {bv.nom} » n'est raccordé à aucun "
-                            "bassin d'orage : son ruissellement n'est compté nulle part.")
+                            "bassin d'orage ni à l'exutoire : son ruissellement n'est "
+                            "compté nulle part.")
         sans_versant = [o for o in self.ouvrages
                         if not self.versants_de(o.id) and not self.amonts_directs(o.id)]
         for o in sans_versant:
@@ -467,13 +489,17 @@ class Systeme:
         **partagées** avec les bassins versants, pas recopiées : les modifier
         d'un côté les modifie de l'autre.
         """
-        if not self.ouvrages:
-            self.ouvrages.append(ouvrage_neuf(self, "Bassin d'orage 1"))
-        if self.ouvrage(self.ouvrage_courant) is None:
+        if self.ouvrages and self.ouvrage(self.ouvrage_courant) is None:
             self.ouvrage_courant = self.ouvrages[0].id
         self.normaliser_pluie()
         self.assainir()
         noeuds = self.noeuds()
+        if not self.ouvrages:
+            e = self.sans_ouvrage.etude
+            for champ in ("commune_ins", "commune_nom", "periode_retour", "source_pluie",
+                          "coef_securite_infiltration", "temps_vidange_max_h", "nom_projet",
+                          "auteur", "localisation", "remarques"):
+                setattr(e, champ, getattr(self, champ))
         for o in self.ouvrages:
             e = o.etude
             e.commune_ins = self.commune_ins
@@ -1247,7 +1273,8 @@ def simuler_evenement_critique(systeme: Systeme, periode_retour: Optional[int] =
     return simuler(systeme, duree, periode_retour, n_points=n_points)
 
 
-def debit_a_l_exutoire_ls(systeme: Systeme, hauteur_mm: float, duree_min: float) -> Apport:
+def debit_a_l_exutoire_ls(systeme: Systeme, hauteur_mm: float, duree_min: float,
+                          paliers: Optional[int] = None) -> Apport:
     """Hydrogramme rejeté au milieu naturel par les ouvrages terminaux."""
     systeme.synchroniser()
     noeuds = systeme.noeuds()
@@ -1264,4 +1291,18 @@ def debit_a_l_exutoire_ls(systeme: Systeme, hauteur_mm: float, duree_min: float)
             duree_min, entrant(noeud, hauteur_mm, duree_min),
             noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
             noeud.volume_total_m3, surverse_vers_aval=True))
-    return simulation.somme_apports(sorties)
+    # Bassins versants raccordés directement : leur ruissellement arrive tel
+    # quel — en bloc, ou étalé s'ils sont réglés en grand bassin versant.
+    for bv in systeme.versants_a_l_exutoire():
+        sorties.append(hydrogramme_versant(bv, hauteur_mm, duree_min, paliers))
+    return simulation.somme_apports([s for s in sorties if s.segments])
+
+
+def hydrogramme_versant(bv: BassinVersant, hauteur_mm: float, duree_min: float,
+                        paliers: Optional[int] = None) -> Apport:
+    """Débit envoyé par un bassin versant pour une pluie en bloc [l/s]."""
+    spec = concentration.specification(bv)
+    if spec is not None:
+        return concentration.hydrogramme(spec, hauteur_mm, duree_min, paliers)
+    q = hauteur_mm * bv.aire_ponderee_m2 / (duree_min * 60.0) if duree_min > 0 else 0.0
+    return Apport([(0.0, float(duree_min), q)] if q > 0 else [])

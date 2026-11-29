@@ -404,7 +404,8 @@ class EtatApplication:
 
     @property
     def bassin_valide(self) -> bool:
-        return self.bassin.volume_total_m3 > 0 and self.projet.a_un_apport
+        return (bool(self.systeme.ouvrages) and self.bassin.volume_total_m3 > 0
+                and self.projet.a_un_apport)
 
     # -- réseau ------------------------------------------------------------
     @property
@@ -465,8 +466,8 @@ class EtatApplication:
 
     def supprimer_ouvrage(self, identifiant: str) -> bool:
         """Retire un ouvrage ; ce qui pointait vers lui est reporté sur son aval."""
-        if len(self.systeme.ouvrages) <= 1:
-            return False
+        # Le dernier bassin d'orage peut partir : le projet se réduit alors à des
+        # bassins versants qui se rejettent directement à l'exutoire.
         ouvrage = self.systeme.ouvrage(identifiant)
         if ouvrage is None:
             return False
@@ -476,16 +477,17 @@ class EtatApplication:
                 autre.aval_id = aval
         for versant in self.systeme.bassins_versants:
             if versant.bassin_id == identifiant:
-                versant.bassin_id = aval or ""
+                versant.bassin_id = aval or reseau.VERS_EXUTOIRE
         self.systeme.ouvrages.remove(ouvrage)
         if self.systeme.ouvrage_courant == identifiant:
-            self.systeme.ouvrage_courant = self.systeme.ouvrages[0].id
+            self.systeme.ouvrage_courant = (self.systeme.ouvrages[0].id
+                                            if self.systeme.ouvrages else "")
         self.invalider()
         return True
 
     def ajouter_versant(self, nom: str = "", bassin_id: str = "") -> BassinVersant:
-        versant = reseau.versant_neuf(self.systeme, nom,
-                                      bassin_id or self.systeme.courant.id)
+        defaut = self.systeme.courant.id if self.systeme.ouvrages else reseau.VERS_EXUTOIRE
+        versant = reseau.versant_neuf(self.systeme, nom, bassin_id or defaut)
         self.systeme.bassins_versants.append(versant)
         self.invalider()
         return versant

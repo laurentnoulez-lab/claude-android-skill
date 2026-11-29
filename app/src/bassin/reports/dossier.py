@@ -397,6 +397,50 @@ def avertissements_grands_bassins(dossier: "Dossier") -> List[str]:
             for m in concentration.avertissements(bv)]
 
 
+#: Durées de pluie du dossier d'un projet sans bassin d'orage [min].
+DUREES_SANS_OUVRAGE = (10, 20, 30, 60, 120, 180, 360, 720, 1440)
+#: Celles dont l'hydrogramme à l'exutoire est tracé.
+DUREES_TRACEES_SANS_OUVRAGE = (30, 60, 120, 360)
+
+
+def sans_ouvrage(dossier: "Dossier") -> bool:
+    """Le projet ne compte aucun bassin d'orage : le dossier porte sur les débits."""
+    return dossier.systeme is not None and not dossier.systeme.ouvrages
+
+
+def debits_sans_ouvrage(dossier: "Dossier") -> List[List[str]]:
+    """Débits de pointe de chaque bassin versant et à l'exutoire, durée par durée."""
+    from ..core import hydrogrammes as hg
+
+    systeme = dossier.systeme
+    versants = systeme.versants_a_l_exutoire()
+    lignes = [["Durée de pluie", "Pluie [mm]"]
+              + [f"{bv.nom} : Q max [l/s]" for bv in versants]
+              + ["Exutoire : Q max [l/s]", "Exutoire : volume [m³]"]]
+    for d in DUREES_SANS_OUVRAGE:
+        ex = hg.exutoire(systeme, [float(d)])
+        c = ex.courbes[hg.DEBIT][0]
+        pointes = [hg.versant(systeme, bv.id, [float(d)]).courbes[hg.DEBIT][0].maximum
+                   for bv in versants]
+        lignes.append([hg.libelle_duree(d), f"{c.hauteur_mm:.1f}"]
+                      + [f"{q:.1f}" for q in pointes]
+                      + [f"{c.maximum:.1f}", f"{ex.volumes_m3.get(float(d), 0.0):.1f}"])
+    return lignes
+
+
+def graphique_exutoire(dossier: "Dossier") -> charts.Graphique:
+    """Hydrogrammes à l'exutoire pour quelques durées de pluie."""
+    from ..core import hydrogrammes as hg
+
+    couleurs = (charts.BLEU, charts.ORANGE, charts.VERT, charts.VIOLET)
+    ex = hg.exutoire(dossier.systeme, [float(d) for d in DUREES_TRACEES_SANS_OUVRAGE])
+    series = [charts.Serie(f"{hg.libelle_duree(c.duree_min)} · {c.hauteur_mm:.1f} mm".replace(".", ","),
+                           c.points, couleurs[i % len(couleurs)])
+              for i, c in enumerate(ex.courbes[hg.DEBIT])]
+    return charts.Graphique(titre="Débit à l'exutoire selon la durée de pluie",
+                            axe_x="Temps [min]", axe_y="Débit [l/s]", series=series)
+
+
 def synthese_versants(dossier: Dossier) -> List[List[str]]:
     """Tableau des bassins versants du projet (entête + lignes)."""
     lignes = [["Bassin versant", "Raccordé à", "Surface [m²]", "C moyen",
@@ -408,7 +452,8 @@ def synthese_versants(dossier: Dossier) -> List[List[str]]:
         cible = systeme.ouvrage(bv.bassin_id)
         lignes.append([
             bv.nom,
-            cible.nom if cible is not None else "non raccordé",
+            cible.nom if cible is not None else (
+                "exutoire (direct)" if bv.bassin_id == "__exutoire__" else "non raccordé"),
             f"{bv.aire_totale_m2:.0f}",
             f"{bv.coefficient_moyen:.3f}",
             f"{bv.aire_ponderee_m2:.1f}",

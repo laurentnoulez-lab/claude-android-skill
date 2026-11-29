@@ -137,16 +137,11 @@ def versant(systeme: reseau.Systeme, identifiant: str, durees: Sequence[float],
     systeme.synchroniser()
     bv = next(b for b in systeme.bassins_versants if b.id == identifiant)
     src = _source(systeme, periode_retour)
-    spec = concentration.specification(bv)
     sortie = Hydrogrammes(cle_versant(identifiant), VERSANT, bv.nom, src.periode_retour)
     courbes: List[Courbe] = []
     for d in durees:
         h = src.hauteur(d)
-        if spec is not None:
-            apport = concentration.hydrogramme(spec, h, d)
-        else:
-            q = h * bv.aire_ponderee_m2 / (d * 60.0) if d > 0 else 0.0
-            apport = simulation.Apport([(0.0, float(d), q)] if q > 0 else [])
+        apport = reseau.hydrogramme_versant(bv, h, d, concentration.PALIERS_AFFICHAGE)
         courbes.append(Courbe(d, h, _paliers(apport)))
         sortie.volumes_m3[d] = apport.volume_m3
     _prolonger(courbes)
@@ -203,7 +198,7 @@ def exutoire(systeme: reseau.Systeme, durees: Sequence[float],
     courbes: List[Courbe] = []
     for d in durees:
         h = src.hauteur(d)
-        apport = reseau.debit_a_l_exutoire_ls(systeme, h, d)
+        apport = reseau.debit_a_l_exutoire_ls(systeme, h, d, concentration.PALIERS_AFFICHAGE)
         courbes.append(Courbe(d, h, _paliers(apport)))
         sortie.volumes_m3[d] = apport.volume_m3
     _prolonger(courbes)

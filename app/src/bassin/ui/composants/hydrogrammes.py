@@ -30,8 +30,9 @@ EXPLICATIONS = {
     hg.OUVRAGE: "Entrée : bassins versants et ouvrages amont. Sortie : infiltration + ajutage "
                 "+ surverse. Remplissage = entrée − sortie. Volume : eau stockée dans "
                 "l'ouvrage encodé.",
-    hg.EXUTOIRE: "Débit que les bassins d'orage terminaux rejettent au milieu naturel "
-                 "(ajutage et surverse).",
+    hg.EXUTOIRE: "Débit qui atteint l'exutoire : rejets des bassins d'orage terminaux "
+                 "(ajutage et surverse) et ruissellement des bassins versants qui y sont "
+                 "raccordés directement.",
 }
 #: Une durée libre doit rester dans la grille du GTI : de 1 min à 60 jours.
 DUREE_LIBRE_MIN, DUREE_LIBRE_MAX = 1.0, 86400.0

@@ -11,6 +11,7 @@ from ..core.model import LIBELLES_SCENARIOS
 from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS,
+                      debits_sans_ouvrage, graphique_exutoire, sans_ouvrage,
                       avertissements_grands_bassins, grands_bassins,
                       synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
                       synthese_versants)
@@ -266,11 +267,65 @@ def ecrire(dossier: Dossier, chemin: str) -> str:
     les titres, avec ses lignes pour connaître les pages, puis avec les pages.
     Sans rubrique « Sommaire », une seule passe suffit.
     """
+    if sans_ouvrage(dossier):
+        return _composer_sans_ouvrage(dossier).enregistrer(chemin)
     if not dossier.plan.active("sommaire"):
         return _composer(dossier, []).enregistrer(chemin)
     titres = _composer(dossier, []).titres
     titres = _composer(dossier, titres).titres
     return _composer(dossier, titres).enregistrer(chemin)
+
+
+def _composer_sans_ouvrage(dossier: Dossier) -> Pdf:
+    """Projet sans bassin d'orage : un dossier des débits, pas de dimensionnement."""
+    from ..core import concentration
+
+    s = dossier.systeme
+    pdf = Pdf()
+    pdf.pied = (f"Débits des bassins versants - {s.commune_nom} - T = {s.periode_retour} ans - "
+                f"{s.nom_projet or 'projet sans nom'} - {dossier.date}"
+                f" - données GTI {rainfall.MILLESIME_GTI}")
+    L = pdf.largeur_utile
+    _entete_bureau(pdf, dossier, L)
+    pdf.titre("Débits des bassins versants et de l'exutoire")
+    pdf.texte("Méthode rationnelle - pluies statistiques du GTI (Région wallonne) - projet "
+              "sans bassin d'orage", 9.5, couleur=GRIS)
+    pdf.tableau(
+        [["Projet", s.nom_projet or "-", "Commune", f"{s.commune_nom} ({s.commune_ins})"],
+         ["Localisation", s.localisation or "-", "Période de retour", f"{s.periode_retour} ans"],
+         ["Auteur", s.auteur or "-", "Source des pluies", dossier.source_pluies_datee],
+         ["Date", dossier.date, "Bassins versants",
+          f"{len(s.versants_a_l_exutoire())} raccordé(s) à l'exutoire"]],
+        [0.17 * L, 0.33 * L, 0.20 * L, 0.30 * L], entete=False, taille=8.5)
+
+    pdf.titre1("1. Bassins versants")
+    lignes = synthese_versants(dossier)
+    colonnes = len(lignes[0]) - 1
+    pdf.tableau(lignes, [0.26 * L] + [(0.74 / colonnes) * L] * colonnes, taille=7.5,
+                fonds={(len(lignes) - 1, j): BLEU_PALE for j in range(len(lignes[0]))},
+                alignements=["left", "left"] + ["right"] * (colonnes - 1))
+    etendus = [(bv.nom, concentration.details(bv)) for bv in s.versants_a_l_exutoire()
+               if bv.grand_bassin]
+    if etendus:
+        pdf.texte(METHODE_GRANDS_BASSINS, 8.5, couleur=GRIS)
+        for nom, lignes_bv in etendus:
+            pdf.puce(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", 8.5)
+
+    pdf.titre1("2. Débits de pointe selon la durée de pluie")
+    pdf.texte("Pour chaque durée, pluie de projet en bloc de hauteur h(D) : un bassin versant "
+              "ordinaire envoie Q = h · S_active / D pendant la pluie, un grand bassin versant "
+              "son hydrogramme étalé (k, t_c, décalage). L'exutoire reçoit la somme, sans "
+              "laminage : les temps de parcours dans les collecteurs sont négligés, sauf "
+              "décalage encodé.", 8.5, couleur=GRIS)
+    lignes = debits_sans_ouvrage(dossier)
+    n = len(lignes[0])
+    pdf.tableau(lignes, [0.16 * L] + [(0.84 / (n - 1)) * L] * (n - 1), taille=7.5,
+                alignements=["left"] + ["right"] * (n - 1))
+
+    pdf.besoin(300)          # le titre ne reste pas seul en bas de page
+    pdf.titre1("3. Hydrogrammes à l'exutoire")
+    dessiner_graphique(pdf, graphique_exutoire(dossier), 200.0)
+    return pdf
 
 
 def _composer(dossier: Dossier, sommaire) -> Pdf:
@@ -470,7 +525,9 @@ def _section_versants(pdf, dossier, L, titre, sous_titre, reseau=False, chapitre
                                "C moyen", "Surface active [m²]"]]
     for bv in systeme.bassins_versants:
         aval = systeme.ouvrage(bv.bassin_id)
-        lignes.append([bv.nom, aval.nom if aval is not None else "non raccordé",
+        lignes.append([bv.nom, aval.nom if aval is not None else (
+                           "exutoire (direct)" if bv.bassin_id == "__exutoire__"
+                           else "non raccordé"),
                        f"{bv.aire_totale_m2:.0f}", f"{bv.coefficient_moyen:.3f}",
                        f"{bv.aire_ponderee_m2:.1f}"])
     lignes.append(["TOTAL", "", f"{systeme.aire_totale_m2:.0f}",

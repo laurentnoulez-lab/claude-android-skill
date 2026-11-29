@@ -189,6 +189,10 @@ def _renvoi_ouvrage(dossier: Dossier) -> int:
 
 
 def construire_classeur(dossier: Dossier) -> Workbook:
+    from .dossier import sans_ouvrage
+
+    if sans_ouvrage(dossier):
+        return _classeur_sans_ouvrage(dossier)
     projet = dossier.projet
     wb = Workbook()
 
@@ -273,6 +277,25 @@ def construire_classeur(dossier: Dossier) -> Workbook:
     # La feuille des pluies se range en fin de classeur : c'est une annexe.
     wb.move_sheet("Pluies statistiques", offset=len(wb.sheetnames))
     _signaler_les_valeurs_en_dur(wb)
+    return wb
+
+
+def _classeur_sans_ouvrage(dossier: Dossier) -> Workbook:
+    """Projet sans bassin d'orage : bassins versants et débits à l'exutoire."""
+    from .dossier import debits_sans_ouvrage, synthese_versants
+
+    s = dossier.systeme
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Débits"
+    _largeurs(ws, {"A": 26, "B": 16, "C": 18, "D": 18, "E": 18, "F": 18, "G": 18})
+    _titre(ws, "A1", "DÉBITS DES BASSINS VERSANTS ET DE L'EXUTOIRE", 16)
+    ws["A2"] = (f"{s.nom_projet or 'Projet sans nom'} · {s.commune_nom} ({s.commune_ins}) · "
+                f"T = {s.periode_retour} ans · {dossier.source_pluies_datee} · projet sans "
+                "bassin d'orage. Valeurs calculées par l'application.")
+    ws["A2"].font = Font(italic=True, color="475569")
+    ligne = _tableau(ws, 4, synthese_versants(dossier), {})
+    ligne = _tableau(ws, ligne + 1, debits_sans_ouvrage(dossier), {})
     return wb
 
 

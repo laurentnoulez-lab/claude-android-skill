@@ -13,6 +13,7 @@ from .base import Vue
 
 
 class VueTableQDF(Vue):
+    exige_ouvrage = True
     titre = "Table QDF"
     icone = ft.Icons.TABLE_CHART
     sous_titre = "Pluies absorbées sans débordement"

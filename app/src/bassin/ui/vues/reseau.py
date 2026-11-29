@@ -16,7 +16,7 @@ from ...reports.dossier import ORDRE_SCENARIOS
 from .. import theme
 from .. import schema_flet
 from ..composants import hydrogrammes
-from ...core import hydrogrammes as hg
+from ...core import hydrogrammes as hg, simulation
 from .base import Vue
 
 
@@ -128,13 +128,18 @@ class VueReseau(Vue):
                 self.notifier(
                     f"« {nom} » supprimé. À raccorder ailleurs : "
                     + ", ".join(f"« {bv.nom} »" for bv in orphelins) + ".", "alerte")
+            elif not etat.systeme.ouvrages:
+                self.notifier(f"« {nom} » supprimé. Le projet n'a plus de bassin d'orage : "
+                              "ses bassins versants se rejettent directement à l'exutoire "
+                              "(Ctrl+Z pour annuler).", "succes")
             else:
                 self.notifier(f"« {nom} » supprimé.", "succes")
 
         def reprendre(_=None) -> None:
             if fiche is None:
                 return
-            ouvrage.etude.bassin.volume_total_m3 = round(fiche.volume_minimal_m3 * 1.05, 1)
+            ouvrage.etude.bassin.volume_total_m3 = round(
+                fiche.volume_minimal_m3 * simulation.MARGE_PROPOSEE, 1)
             etat.invalider()
             self.rafraichir()
 
@@ -307,7 +312,7 @@ class VueReseau(Vue):
                 contenu.append(ft.Row(
                     [
                         theme.bouton_secondaire(
-                            f"Retenir {theme.nombre(fiche.volume_minimal_m3 * 1.05, 1)} m³ "
+                            f"Retenir {theme.nombre(fiche.volume_minimal_m3 * simulation.MARGE_PROPOSEE, 1)} m³ "
                             "(minimum + 10 %)", ft.Icons.AUTO_FIX_HIGH, reprendre),
                     ],
                     wrap=True, spacing=10))
@@ -454,10 +459,13 @@ class VueReseau(Vue):
                 "Dimensionnement du réseau",
                 ft.Column(
                     [
-                        ft.Text("Un bassin versant se raccorde à un seul bassin d'orage ; un "
-                                "bassin d'orage se déverse dans un autre bassin ou à "
-                                "l'exutoire. Les collecteurs sont supposés véhiculer tout le "
-                                "débit et les temps de parcours sont négligés.",
+                        ft.Text("Un bassin versant se rejette dans un bassin d'orage, ou "
+                                "directement à l'exutoire ; un bassin d'orage se déverse dans "
+                                "un autre bassin ou à l'exutoire. Un projet peut ne compter "
+                                "aucun bassin d'orage : on y étudie alors les débits des "
+                                "bassins versants et de l'exutoire. Les collecteurs sont "
+                                "supposés véhiculer tout le débit ; les temps de parcours se "
+                                "règlent par bassin versant (décalage).",
                                 size=12, color=theme.GRIS),
                         ft.Row(
                             [

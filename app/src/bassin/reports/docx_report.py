@@ -11,6 +11,7 @@ from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .docx_writer import Cellule, DocxBuilder
 from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS,
+                      debits_sans_ouvrage, graphique_exutoire, sans_ouvrage,
                       avertissements_grands_bassins, grands_bassins,
                       synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
                       synthese_versants)
@@ -24,6 +25,8 @@ BLEU = "DBEAFE"
 
 def ecrire(dossier: Dossier, chemin: str) -> str:
     """Génère le rapport Word et renvoie le chemin du fichier."""
+    if sans_ouvrage(dossier):
+        return _ecrire_sans_ouvrage(dossier, chemin)
     p = dossier.projet
     res = dossier.resultat_principal
     doc = DocxBuilder(titre=f"Bassin d'orage - {p.commune_nom}", auteur=p.auteur)
@@ -668,3 +671,39 @@ ECRIVAINS_OUVRAGE = {
     "qdf": _w_qdf,
     "ajutage": _w_ajutage,
 }
+
+
+def _ecrire_sans_ouvrage(dossier: Dossier, chemin: str) -> str:
+    """Projet sans bassin d'orage : un dossier des débits, pas de dimensionnement."""
+    from ..core import concentration
+
+    s = dossier.systeme
+    doc = DocxBuilder(titre=f"Débits des bassins versants - {s.commune_nom}", auteur=s.auteur)
+    _w_entete_bureau(doc, dossier)
+    doc.titre_principal("Débits des bassins versants et de l'exutoire",
+                        "Méthode rationnelle - pluies statistiques du GTI (Région wallonne) - "
+                        "projet sans bassin d'orage")
+    doc.tableau([["Projet", s.nom_projet or "-", "Commune", f"{s.commune_nom} ({s.commune_ins})"],
+                 ["Localisation", s.localisation or "-", "Période de retour",
+                  f"{s.periode_retour} ans"],
+                 ["Auteur", s.auteur or "-", "Source des pluies", dossier.source_pluies_datee],
+                 ["Date", dossier.date, "Bassins versants",
+                  f"{len(s.versants_a_l_exutoire())} raccordé(s) à l'exutoire"]],
+                largeurs=[3.0, 5.5, 3.5, 5.0])
+    doc.titre1("1. Bassins versants")
+    lignes = synthese_versants(dossier)
+    doc.tableau(_cellules(lignes, {len(lignes) - 1: BLEU}), largeurs=[3.7, 3.7, 2.1, 1.8, 2.4, 2.3])
+    for bv in s.versants_a_l_exutoire():
+        if bv.grand_bassin:
+            doc.paragraphe(f"« {bv.nom} » : " + " ; ".join(concentration.details(bv)) + ".",
+                           puce=True)
+    doc.titre1("2. Débits de pointe selon la durée de pluie")
+    doc.paragraphe("Pour chaque durée, pluie de projet en bloc de hauteur h(D) : un bassin "
+                   "versant ordinaire envoie Q = h · S_active / D pendant la pluie, un grand "
+                   "bassin versant son hydrogramme étalé (k, t_c, décalage). L'exutoire reçoit "
+                   "la somme, sans laminage.")
+    doc.tableau(_cellules(debits_sans_ouvrage(dossier)))
+    doc.titre1("3. Hydrogrammes à l'exutoire")
+    doc.image(charts.rendre_png(graphique_exutoire(dossier), 900, 420), largeur_cm=16.0,
+              legende="Débit à l'exutoire selon la durée de pluie")
+    return doc.enregistrer(chemin)

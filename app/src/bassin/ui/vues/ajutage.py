@@ -14,6 +14,7 @@ from .base import Vue
 
 
 class VueAjutage(Vue):
+    exige_ouvrage = True
     titre = "Ajutage"
     icone = ft.Icons.ADJUST
     sous_titre = "Orifice calibré · Torricelli"

@@ -62,6 +62,30 @@ class Vue:
             return
         self.rafraichisseur.demander()
 
+    #: L'écran ne porte que sur un bassin d'orage (dimensionnement, ouvrage
+    #: réel, table QDF, ajutage) : sans aucun ouvrage, il le dit simplement.
+    exige_ouvrage = False
+
+    def _contenu(self) -> list:
+        if self.exige_ouvrage and not self.etat.systeme.ouvrages:
+            return self._sans_ouvrage()
+        return self.construire()
+
+    def _sans_ouvrage(self) -> list:
+        nombre = len(self.etat.systeme.versants_a_l_exutoire())
+        return [theme.section(
+            "Aucun bassin d'orage dans ce projet",
+            ft.Column([
+                ft.Text(f"Ce projet étudie {nombre} bassin(s) versant(s) qui se rejettent "
+                        "directement à l'exutoire, sans ouvrage de temporisation. Leurs "
+                        "débits se lisent dans l'onglet Réseau : cliquez sur un bassin "
+                        "versant ou sur l'exutoire du schéma.", size=13, no_wrap=False),
+                ft.Text("Pour dimensionner un bassin d'orage, ajoutez-en un dans l'onglet "
+                        "Réseau, puis raccordez-lui des bassins versants.", size=12.5,
+                        color=theme.GRIS, no_wrap=False),
+            ], spacing=10),
+            ft.Icons.INFO_OUTLINE)]
+
     def texte_derive(self, calcul: Callable[[], str], **kwargs) -> ft.Text:
         """Texte calculé à partir des données, posé près des champs de saisie.
 
@@ -107,7 +131,7 @@ class Vue:
         self._signature = self.signature()
         self._derives = []
         self._blocs = []
-        self.corps.controls = self.construire()
+        self.corps.controls = self._contenu()
         return self.corps
 
     def masquer(self) -> None:
@@ -145,7 +169,7 @@ class Vue:
         self._signature = self.signature()
         self._derives = []
         self._blocs = []
-        self.corps.controls = self.construire()
+        self.corps.controls = self._contenu()
         try:
             self.corps.update()
         except Exception:

@@ -15,6 +15,7 @@ import flet as ft
 
 from ...core import concentration
 from ...core.model import SurfaceIncidente, TYPES_SURFACES
+from ...core import reseau
 from ...core.reseau import BassinVersant
 from .. import theme
 from ..composants import hydrogrammes, schema_versant
@@ -187,7 +188,8 @@ class VueVersants(Vue):
                 return
             self.rafraichir()
 
-        raccorde = systeme.ouvrage(versant.bassin_id)
+        direct = versant.bassin_id == reseau.VERS_EXUTOIRE
+        raccorde = systeme.ouvrage(versant.bassin_id) or direct
         entete = ft.ResponsiveRow(
             [
                 ft.Container(
@@ -197,9 +199,11 @@ class VueVersants(Vue):
                 ),
                 ft.Container(
                     ft.Dropdown(
-                        label="Raccordé au bassin d'orage",
+                        label="Se rejette dans",
                         value=versant.bassin_id if raccorde else None,
-                        options=[ft.dropdown.Option(o.id, o.nom) for o in systeme.ouvrages],
+                        options=[ft.dropdown.Option(o.id, o.nom) for o in systeme.ouvrages]
+                        + [ft.dropdown.Option(reseau.VERS_EXUTOIRE,
+                                              "l'exutoire, sans bassin d'orage")],
                         on_change=maj_raccordement,
                         dense=True,
                         border_radius=10,
@@ -245,7 +249,9 @@ class VueVersants(Vue):
                                                 f"{v.aire_ponderee_m2:.0f} m² actifs · vers "
                                                 + (systeme.ouvrage(v.bassin_id).nom
                                                    if systeme.ouvrage(v.bassin_id) else
-                                                   "aucun bassin")),
+                                                   ("l'exutoire (direct)"
+                                                    if v.bassin_id == reseau.VERS_EXUTOIRE
+                                                    else "rien : à raccorder"))),
                                             size=11.5, color=theme.GRIS, no_wrap=False),
                                     ],
                                     spacing=0, expand=True, tight=True,
@@ -536,8 +542,9 @@ class VueVersants(Vue):
                 ft.Column(
                     [
                         ft.Text("Chaque bassin versant porte ses propres surfaces et se "
-                                "raccorde à un seul bassin d'orage. Les coefficients de "
-                                "ruissellement sont ceux du GTI.", size=12, color=theme.GRIS),
+                                "rejette dans un bassin d'orage, ou directement à l'exutoire "
+                                "s'il n'y en a pas. Les coefficients de ruissellement sont "
+                                "ceux du GTI.", size=12, color=theme.GRIS),
                         self.zone,
                         ft.Row(
                             [

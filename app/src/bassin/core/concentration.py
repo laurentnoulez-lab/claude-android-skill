@@ -146,13 +146,22 @@ class Ruissellement(NamedTuple):
         return self.loi in (LOI_LINEAIRE, LOI_PARABOLIQUE) and self.tc_min > 0
 
 
-def hydrogramme(spec: Ruissellement, hauteur_mm: float, duree_pluie_min: float):
+#: Paliers d'un hydrogramme **affiché** : le débit de pointe lu à l'écran ou
+#: dans un tableau doit être exact (écart ≤ 0,25 %), alors que 16 paliers le
+#: sous-estimaient de 3 % quand la pluie dure t_c — sans effet sur les volumes.
+PALIERS_AFFICHAGE = 200
+
+
+def hydrogramme(spec: Ruissellement, hauteur_mm: float, duree_pluie_min: float,
+                paliers: Optional[int] = None):
     """Hydrogramme d'un bassin versant à l'entrée du bassin d'orage."""
-    return _hydrogramme(spec, float(hauteur_mm), float(duree_pluie_min))
+    return _hydrogramme(spec, float(hauteur_mm), float(duree_pluie_min),
+                        int(paliers or PALIERS_PAR_RAMPE))
 
 
 @lru_cache(maxsize=16384)
-def _hydrogramme(spec: Ruissellement, hauteur_mm: float, duree_pluie_min: float):
+def _hydrogramme(spec: Ruissellement, hauteur_mm: float, duree_pluie_min: float,
+                 paliers: int = PALIERS_PAR_RAMPE):
     from .simulation import Apport
 
     if duree_pluie_min <= 0 or hauteur_mm <= 0 or spec.aire_ponderee_m2 <= 0:
@@ -176,7 +185,7 @@ def _hydrogramme(spec: Ruissellement, hauteur_mm: float, duree_pluie_min: float)
             continue
         milieu = (t0 + t1) / 2.0
         rampe = (r < milieu < r + tc) or (r + d < milieu < r + d + tc)
-        n = PALIERS_PAR_RAMPE if rampe else 1
+        n = paliers if rampe else 1
         instants += [t0 + (t1 - t0) * i / n for i in range(1, n + 1)]
     segments: List[Tuple[float, float, float]] = []
     for t0, t1 in zip(instants, instants[1:]):

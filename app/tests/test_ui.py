@@ -1128,18 +1128,22 @@ class TestReseauDansLInterface(unittest.TestCase):
         self.assertEqual(len(etat.ouvrages), 1)
         # L'amont prend la place de l'aval supprimé : il rejette à l'exutoire.
         self.assertEqual(amont.aval_id, "")
-        # Le bassin versant de l'ouvrage supprimé n'a plus de destination : il
-        # est signalé, plutôt que rattaché au hasard ou oublié.
-        self.assertEqual(versant.bassin_id, "")
-        self.assertTrue(any(versant.nom in a for a in etat.systeme.anomalies()))
+        # L'ouvrage supprimé rejetait à l'exutoire : son bassin versant s'y rejette
+        # désormais directement — son ruissellement reste compté.
+        self.assertEqual(versant.bassin_id, "__exutoire__")
+        self.assertFalse(any(versant.nom in a for a in etat.systeme.anomalies()))
         versant.bassin_id = amont.id
         etat.invalider()
         self.assertFalse(etat.systeme.anomalies())
 
-    def test_le_dernier_ouvrage_ne_se_supprime_pas(self):
+    def test_le_dernier_ouvrage_se_supprime(self):
+        """Un projet peut se limiter à des bassins versants rejetés à l'exutoire."""
         etat = self._etat(avec_amont=False)
-        self.assertFalse(etat.supprimer_ouvrage(etat.ouvrage.id))
-        self.assertEqual(len(etat.ouvrages), 1)
+        self.assertTrue(etat.supprimer_ouvrage(etat.ouvrage.id))
+        self.assertEqual(len(etat.ouvrages), 0)
+        self.assertTrue(all(bv.bassin_id == "__exutoire__" for bv in etat.versants))
+        self.assertEqual(etat.systeme.anomalies(), [])
+        self.assertEqual(len(etat.ouvrages), 0, "aucun ouvrage ne doit être recréé")
 
     def test_compter_les_bassins_versants_amont_dans_l_ajutage(self):
         """5 l/(s·ha) encodés, 10 000 m² amont : l'ajutage aval passe à 7,5 l/s."""

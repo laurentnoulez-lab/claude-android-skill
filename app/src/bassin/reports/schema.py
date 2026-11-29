@@ -196,7 +196,8 @@ def construire(systeme, fiches=None, simulation_systeme=None) -> Schema:
         lignes = [_couper(ligne) for ligne in lignes]
         boite = Boite(cle=f"bv:{bv.id}", genre=VERSANT, titre=bv.nom, lignes=lignes,
                       largeur=LARGEUR_VERSANT, hauteur=_hauteur(len(lignes)),
-                      statut="OK" if cible is not None else "DEBORDEMENT")
+                      statut="OK" if (cible is not None or bv.bassin_id == "__exutoire__")
+                      else "DEBORDEMENT")
         versants_par_ouvrage.setdefault(bv.bassin_id, []).append(boite)
 
     schema.boites = _placer(colonnes, versants_par_ouvrage, schema)
@@ -339,6 +340,23 @@ def _relier(systeme, schema: Schema) -> List[Fleche]:
                 depuis=depart.cle, vers=arrivee.cle,
                 points=[(x_depart, depart.bas), (x_depart, milieu),
                         (x_arrivee, milieu), (x_arrivee, arrivee.y)]))
+
+    # Bassins versants raccordés directement à l'exutoire : posés au-dessus de
+    # lui, ils y descendent comme les autres dans leur ouvrage.
+    arrivee = schema.boite("__exutoire__")
+    directs = systeme.versants_a_l_exutoire() if arrivee is not None else []
+    for rang, bv in enumerate(directs):
+        depart = schema.boite(f"bv:{bv.id}")
+        if depart is None:
+            continue
+        x_depart = depart.x + depart.largeur / 2.0
+        x_arrivee = arrivee.x + arrivee.largeur * (rang + 1) / (len(directs) + 1)
+        milieu = (depart.bas + arrivee.y) / 2.0
+        fleches.append(Fleche(
+            depuis=depart.cle, vers=arrivee.cle,
+            points=[(x_depart, depart.bas), (x_depart, milieu),
+                    (x_arrivee, milieu), (x_arrivee, arrivee.y)],
+            libelle="ruissellement direct"))
 
     # Les arrivées sont réparties dans l'espace entre les deux colonnes.
     entrants: Dict[str, List[str]] = {}

@@ -14,6 +14,7 @@ from .base import Vue
 
 
 class VueBassin(Vue):
+    exige_ouvrage = True
     titre = "Bassin réel"
     icone = ft.Icons.WATER_DAMAGE
     sous_titre = "Ouvrage tel qu'il sera construit · simulation"
