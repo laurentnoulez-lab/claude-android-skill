@@ -10,8 +10,9 @@ from ..core import rapport as mod_rapport
 from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .docx_writer import Cellule, DocxBuilder
-from .dossier import (Dossier, ORDRE_SCENARIOS, synthese_reseau, synthese_scenarios,
-                      synthese_simulation_systeme, synthese_versants)
+from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, grands_bassins,
+                      synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
+                      synthese_versants)
 
 VERT = "DCFCE7"
 ORANGE = "FEF3C7"
@@ -304,6 +305,12 @@ def _w_donnees(doc, dossier, titre, sous_titre, reseau=False, chapitres=()):
     ])
     doc.tableau(lignes, largeurs=[8.0, 2.4, 2.6, 3.0])
     doc.paragraphe(f"Surface de référence du projet : {p.surface_reference_m2:.0f} m²", puce=True)
+    etendus = grands_bassins(dossier)
+    if etendus:
+        sous_titre("Bassins versants étendus")
+        doc.paragraphe(METHODE_GRANDS_BASSINS)
+        for nom, lignes_bv in etendus:
+            doc.paragraphe(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", puce=True)
 
     sous_titre("Sol, exutoire et contraintes")
     doc.tableau(

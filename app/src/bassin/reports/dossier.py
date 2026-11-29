@@ -6,7 +6,7 @@ import datetime as _dt
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from ..core import hydro, orifice, rainfall, simulation
+from ..core import concentration, hydro, orifice, rainfall, simulation
 from ..core.model import (
     Bassin,
     LIBELLES_SCENARIOS,
@@ -344,6 +344,29 @@ def synthese_scenarios(dossier: Dossier) -> List[List[str]]:
             "-" if r.debit_ajutage_min_ls is None else f"{r.debit_ajutage_min_ls:.2f}",
         ])
     return lignes
+
+
+#: Méthode des bassins versants étendus, telle que les rapports l'énoncent.
+METHODE_GRANDS_BASSINS = (
+    "Le ruissellement de ces bassins versants n'arrive pas d'un bloc au bassin d'orage. "
+    "Leur débit vaut Q(t) = k · i · S_active · [a(t - r) - a(t - r - D)], où D est la "
+    "durée de la pluie, r le décalage d'arrivée (bassin versant éloigné, conduite "
+    "d'amenée) et a(t) la part de la surface qui contribue au temps t : a = t / t_c pour "
+    "un bassin rectangulaire uniforme, a = (t / t_c)² pour un bassin qui s'élargit vers "
+    "l'amont, a = 1 sans loi de concentration. Le coefficient d'inégale répartition k "
+    "(Gaudin : k = S^-0,0625, S surface totale du bassin versant en ha) ne s'applique "
+    "qu'aux pluies dont la durée ne dépasse pas la limite indiquée. Le volume ruisselé "
+    "vaut k · h · S_active ; le volume à stocker résulte de l'intégration de cet "
+    "hydrogramme, ajouté au ruissellement des autres bassins versants.")
+
+
+def grands_bassins(dossier: "Dossier") -> List[Tuple[str, List[str]]]:
+    """Bassins versants étendus raccordés à l'ouvrage décrit, avec leurs options."""
+    systeme = dossier.systeme
+    if systeme is None or dossier.ouvrage_courant is None:
+        return []
+    return [(bv.nom, concentration.details(bv))
+            for bv in systeme.versants_de(dossier.ouvrage_courant.id) if bv.grand_bassin]
 
 
 def synthese_versants(dossier: Dossier) -> List[List[str]]:

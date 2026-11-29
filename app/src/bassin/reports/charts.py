@@ -236,7 +236,27 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
     éventuelle fait bondir le débit entrant.
     """
     suffixe = " [l/s]" if unites else ""
-    if sim.avec_amont:
+    if getattr(sim, "avec_grands_bassins", False):
+        # Bassins versants étendus : chaque hydrogramme est tracé pour lui-même,
+        # le total entrant en pointillés.
+        palette = [ORANGE, (14, 116, 144), (190, 24, 93), (77, 124, 15), (161, 98, 7),
+                   (71, 85, 105)]
+        series = []
+        n_bv = 0
+        for i, (nom, _) in enumerate(sim.composantes):
+            if nom.startswith("Ruissellement ") and i == 0:
+                couleur = BLEU
+            elif nom == "Ouvrages amont" and i == len(sim.composantes) - 1 and sim.avec_amont:
+                couleur, nom = VIOLET, "Apport du bassin amont"
+            else:
+                couleur = palette[n_bv % len(palette)]
+                n_bv += 1
+            series.append(Serie(f"{nom}{suffixe}", [(p.t_min, p.q_composantes[i])
+                                                     for p in sim.pas], couleur))
+        series.append(Serie(f"Total entrant{suffixe}", [(p.t_min, p.q_entrant_ls)
+                                                         for p in sim.pas], BLEU_CLAIR,
+                            pointilles=True))
+    elif sim.avec_amont:
         series = [
             Serie(f"Ruissellement direct{suffixe}",
                          [(p.t_min, p.q_direct_ls) for p in sim.pas], BLEU),

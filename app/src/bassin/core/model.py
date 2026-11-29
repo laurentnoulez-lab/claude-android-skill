@@ -158,6 +158,43 @@ DOMAINES: Dict[str, Domaine] = {
         decimales=1,
         raison="l'orifice doit rester petit devant la charge : au-delà de 2 m, "
                "ce n'est plus un ajutage mais une ouverture"),
+    # ---- grand bassin versant ------------------------------------------------
+    "k_manuel": Domaine(
+        "Coefficient d'inégale répartition k", "", mini=0.0, maxi=1.0, mini_exclu=True,
+        decimales=3,
+        raison="k réduit l'intensité loin du centre de l'orage : il ne peut ni l'annuler "
+               "ni l'augmenter"),
+    "k_duree_max_min": Domaine(
+        "Durée de pluie jusqu'à laquelle k s'applique", "min", mini=0.0, maxi=1440.0,
+        decimales=0,
+        raison="k ne vaut que pour les averses d'orage ; au-delà d'un jour, la pluie est "
+               "uniforme sur tout bassin versant"),
+    "tc_min": Domaine(
+        "Temps de concentration", "min", mini=0.0, maxi=2880.0, decimales=1,
+        raison="au-delà de deux jours, il ne s'agit plus d'un bassin versant urbain ou "
+               "périurbain"),
+    "tc_ev_min": Domaine(
+        "Temps d'écoulement sur le versant", "min", mini=0.0, maxi=1440.0, decimales=1,
+        raison="un temps ne peut être négatif"),
+    "tc_longueur_m": Domaine(
+        "Longueur du plus long trajet de l'eau", "m", mini=0.0, maxi=100000.0, decimales=0,
+        raison="une longueur ne peut être négative"),
+    "tc_vitesse_ms": Domaine(
+        "Vitesse moyenne d'écoulement", "m/s", mini=0.0, maxi=10.0, mini_exclu=True,
+        decimales=2,
+        raison="sans vitesse l'eau n'arrive jamais ; au-delà de 10 m/s, aucun écoulement "
+               "pluvial réel"),
+    "retard_min": Domaine(
+        "Décalage de l'arrivée de l'eau", "min", mini=0.0, maxi=1440.0, decimales=1,
+        raison="l'eau ne peut arriver au bassin avant d'être tombée"),
+    "retard_longueur_m": Domaine(
+        "Longueur de la conduite d'amenée", "m", mini=0.0, maxi=100000.0, decimales=0,
+        raison="une longueur ne peut être négative"),
+    "retard_vitesse_ms": Domaine(
+        "Vitesse dans la conduite d'amenée", "m/s", mini=0.0, maxi=10.0, mini_exclu=True,
+        decimales=2,
+        raison="sans vitesse l'eau n'arrive jamais ; au-delà de 10 m/s, aucune conduite "
+               "pluviale réelle"),
 }
 
 
@@ -301,9 +338,17 @@ def _assainir(porteur, champs: Tuple[str, ...], optionnels: Tuple[str, ...] = ()
     return corrections
 
 
+#: Grandeurs « grand bassin versant » d'un bassin versant (voir
+#: :mod:`bassin.core.concentration`).
+CHAMPS_GRAND_BASSIN = ("k_manuel", "k_duree_max_min", "tc_min", "tc_ev_min", "tc_longueur_m",
+                       "tc_vitesse_ms", "retard_min", "retard_longueur_m",
+                       "retard_vitesse_ms")
+
+
 def _porteurs_versant(versant) -> List[str]:
     """Assainit un bassin versant : sa surface de référence et ses surfaces."""
-    messages = _assainir(versant, ("surface_reference_m2",))
+    messages = _assainir(versant, ("surface_reference_m2",)
+                         + tuple(c for c in CHAMPS_GRAND_BASSIN if hasattr(versant, c)))
     for surface in versant.surfaces:
         messages += _assainir(surface, ("aire_m2", "coefficient"))
     return messages
@@ -456,6 +501,47 @@ class Projet:
         précisément là qu'on veut savoir quelle récurrence il encaisse.
         """
         return self.aire_ponderee_m2 > 0 or self.a_un_apport_amont
+
+    # ---- grands bassins versants ----------------------------------------
+    @property
+    def ruissellements_differes(self) -> tuple:
+        """Bassins versants dont le ruissellement suit un hydrogramme propre.
+
+        Coefficient d'inégale répartition, temps de concentration ou décalage
+        (voir :mod:`bassin.core.concentration`). Posé par
+        :meth:`Systeme.synchroniser` ; attribut hors dataclass, comme
+        l'apport amont : un branchement de calcul, pas une donnée du projet.
+        """
+        return self.__dict__.get("_differes", ())
+
+    def brancher_differes(self, specs) -> None:
+        self.__dict__["_differes"] = tuple(specs)
+
+    @property
+    def aire_ponderee_differee_m2(self) -> float:
+        return sum(s.aire_ponderee_m2 for s in self.ruissellements_differes)
+
+    @property
+    def aire_ponderee_immediate_m2(self) -> float:
+        """Surface active qui ruisselle d'un bloc, dès le début de la pluie.
+
+        C'est toute la surface active tant qu'aucun bassin versant n'a d'option
+        « grand bassin » : la soustraction d'un zéro laisse la valeur intacte au
+        bit près, et les calculs restent ceux des versions précédentes.
+        """
+        differee = self.aire_ponderee_differee_m2
+        if differee <= 0:
+            return self.aire_ponderee_m2
+        return max(self.aire_ponderee_m2 - differee, 0.0)
+
+    @property
+    def a_un_hydrogramme(self) -> bool:
+        """Le débit entrant varie-t-il dans le temps ? Il faut alors intégrer.
+
+        Apport d'un ouvrage amont, ou bassin versant à hydrogramme propre : les
+        deux passent par le même chemin de calcul exact.
+        """
+        return self.a_un_apport_amont or bool(self.ruissellements_differes)
 
     @property
     def _fournisseur_apport(self):

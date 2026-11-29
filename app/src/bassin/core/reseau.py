@@ -36,7 +36,7 @@ from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
 
-from . import hydro, rainfall, simulation
+from . import concentration, hydro, rainfall, simulation
 from . import rapport as mod_rapport
 from .model import (
     assainir_valeurs,
@@ -76,6 +76,83 @@ class BassinVersant:
     surface_reference_m2: float = 0.0
     surfaces: List[SurfaceIncidente] = field(default_factory=list)
     note: str = ""
+
+    # ---- Grand bassin versant (voir :mod:`bassin.core.concentration`) --------
+    # Toutes ces options sont désactivées par défaut : un bassin versant ruisselle
+    # alors d'un bloc, comme dans les versions précédentes.
+    #: Coefficient d'inégale répartition spatiale de la pluie d'orage.
+    k_actif: bool = False
+    #: « gaudin » (k = S^-0,0625) ou « manuel » (valeur encodée).
+    k_mode: str = "gaudin"
+    k_manuel: float = 1.0
+    #: Durée de pluie au-delà de laquelle k ne s'applique plus [min].
+    k_duree_max_min: float = 60.0
+    #: Loi de forme de la surface contributive : « aucune », « lineaire »,
+    #: « parabolique ».
+    loi_concentration: str = "aucune"
+    #: Temps de concentration forcé [min] — utilisé tel quel si le calcul
+    #: assisté n'est pas demandé.
+    tc_min: float = 0.0
+    #: Calculer t_c = t_ev + L / V plutôt que de l'encoder.
+    tc_calcule: bool = False
+    tc_ev_min: float = 5.0
+    tc_longueur_m: float = 0.0
+    tc_vitesse_ms: float = 1.0
+    #: Décalage pur de l'arrivée de l'eau au bassin (loi 1), cumulable avec la
+    #: loi de forme : une conduite qui relie l'aval du bassin versant au bassin.
+    retard_actif: bool = False
+    retard_min: float = 0.0
+    #: Calculer le décalage par L / V dans la conduite plutôt que de l'encoder.
+    retard_calcule: bool = False
+    retard_longueur_m: float = 0.0
+    retard_vitesse_ms: float = 1.0
+
+    @property
+    def k_applique(self) -> float:
+        """Coefficient d'inégale répartition retenu (1 si l'option est inactive)."""
+        from . import concentration
+
+        if not self.k_actif:
+            return 1.0
+        if self.k_mode == "manuel":
+            k = self.k_manuel
+            return min(max(k, 0.0), 1.0) if k == k else 1.0
+        return concentration.k_gaudin(self.aire_totale_m2)
+
+    @property
+    def tc_effectif_min(self) -> float:
+        """Temps de concentration retenu [min] (0 sans loi de forme)."""
+        from . import concentration
+
+        if self.loi_concentration not in (concentration.LOI_LINEAIRE,
+                                          concentration.LOI_PARABOLIQUE):
+            return 0.0
+        if self.tc_calcule:
+            tc = concentration.tc_calcule_min(self.tc_ev_min, self.tc_longueur_m,
+                                              self.tc_vitesse_ms)
+        else:
+            tc = self.tc_min
+        return tc if tc == tc and 0 < tc < float("inf") else 0.0
+
+    @property
+    def retard_effectif_min(self) -> float:
+        """Décalage retenu [min] (0 si l'option est inactive)."""
+        from . import concentration
+
+        if not self.retard_actif:
+            return 0.0
+        if self.retard_calcule:
+            r = concentration.retard_calcule_min(self.retard_longueur_m, self.retard_vitesse_ms)
+        else:
+            r = self.retard_min
+        return r if r == r and 0 < r < float("inf") else 0.0
+
+    @property
+    def grand_bassin(self) -> bool:
+        """Une option « grand bassin versant » modifie-t-elle son ruissellement ?"""
+        from . import concentration
+
+        return concentration.specification(self) is not None
 
     @property
     def aire_totale_m2(self) -> float:
@@ -327,6 +404,8 @@ class Systeme:
             messages.append("Raccordement circulaire : "
                             + " → ".join(boucle) + f" → {boucle[0]}. "
                             "Ce lien est ignoré tant qu'il n'est pas corrigé.")
+        for bv in self.bassins_versants:
+            messages += _options_hors_domaine(bv)
         for bv in self.versants_orphelins():
             messages.append(f"Le bassin versant « {bv.nom} » n'est raccordé à aucun "
                             "bassin d'orage : son ruissellement n'est compté nulle part.")
@@ -403,6 +482,8 @@ class Systeme:
             e.localisation = self.localisation
             e.remarques = self.remarques
             versants = self.versants_de(o.id)
+            e.brancher_differes(spec for spec in (concentration.specification(bv)
+                                                  for bv in versants) if spec is not None)
             e.surfaces = [s for bv in versants for s in bv.surfaces]
             e.surface_reference_m2 = sum(bv.surface_reference_m2 for bv in versants)
             e.surface_amont_raccordee_m2 = (
@@ -511,8 +592,14 @@ class Systeme:
         """Description hydrologique figée de chaque ouvrage, amont compris."""
         construits: Dict[str, Noeud] = {}
         for o in self.ordre_amont_aval():
+            differes = tuple(spec for spec in (concentration.specification(bv)
+                                               for bv in self.versants_de(o.id))
+                             if spec is not None)
+            aire = self.aire_ponderee_de(o.id)
+            if differes:
+                aire = max(aire - sum(s.aire_ponderee_m2 for s in differes), 0.0)
             construits[o.id] = Noeud(
-                aire_ponderee_m2=self.aire_ponderee_de(o.id),
+                aire_ponderee_m2=aire,
                 q_infiltration_ls=o.debit_infiltration_ls(),
                 q_ajutage_ls=o.etude.bassin.debit_ajutage_ls,
                 volume_sous_ajutage_m3=o.etude.bassin.volume_sous_ajutage_m3,
@@ -520,6 +607,7 @@ class Systeme:
                 surverse_vers_aval=o.surverse_vers_aval,
                 amonts=tuple(construits[a.id] for a in self.amonts_directs(o.id)
                              if a.id in construits),
+                differes=differes,
             )
         return construits
 
@@ -589,6 +677,30 @@ def _connus(classe, data: Dict) -> Dict:
             if k in champs and k not in _MONTES_A_PART}
 
 
+def _options_hors_domaine(versant: BassinVersant) -> List[str]:
+    """Options « grand bassin versant » actives dont une valeur sort du domaine.
+
+    Seules les grandeurs réellement utilisées sont contrôlées : un temps de
+    concentration resté encodé sous une loi désactivée ne gêne personne.
+    """
+    from .model import _hors_domaine
+
+    champs: List[str] = []
+    if versant.k_actif:
+        champs.append("k_duree_max_min")
+        if versant.k_mode == "manuel":
+            champs.append("k_manuel")
+    if versant.loi_concentration in (concentration.LOI_LINEAIRE,
+                                     concentration.LOI_PARABOLIQUE):
+        champs += (["tc_ev_min", "tc_longueur_m", "tc_vitesse_ms"] if versant.tc_calcule
+                   else ["tc_min"])
+    if versant.retard_actif:
+        champs += (["retard_longueur_m", "retard_vitesse_ms"] if versant.retard_calcule
+                   else ["retard_min"])
+    return _hors_domaine(versant, tuple(champs),
+                         f"(bassin versant « {versant.nom or versant.id} »)")
+
+
 def _assainir_versant(versant: BassinVersant) -> List[str]:
     """Valeurs non numériques d'un bassin versant, retirées et dites."""
     from .model import _porteurs_versant
@@ -630,6 +742,8 @@ class Noeud(NamedTuple):
     sur un réseau de plusieurs bassins.
     """
 
+    #: Surface active qui ruisselle d'un bloc (les bassins versants à
+    #: hydrogramme propre en sont retirés : ils arrivent par ``differes``).
     aire_ponderee_m2: float
     q_infiltration_ls: float
     q_ajutage_ls: float
@@ -637,6 +751,8 @@ class Noeud(NamedTuple):
     volume_total_m3: float
     surverse_vers_aval: bool
     amonts: Tuple["Noeud", ...] = ()
+    #: Bassins versants à hydrogramme propre (grands bassins versants).
+    differes: Tuple[concentration.Ruissellement, ...] = ()
 
 
 @lru_cache(maxsize=8192)
@@ -653,6 +769,20 @@ def apport_amont(noeud: Noeud, hauteur_mm: float, duree_min: float) -> Apport:
 
 
 @lru_cache(maxsize=8192)
+def entrant(noeud: Noeud, hauteur_mm: float, duree_min: float) -> Apport:
+    """Tout ce qui arrive à un ouvrage hors ruissellement en bloc.
+
+    Restitution des ouvrages amont **et** hydrogrammes des bassins versants
+    étendus. Sans ces derniers, c'est exactement l'apport amont.
+    """
+    if not noeud.differes:
+        return apport_amont(noeud, hauteur_mm, duree_min)
+    return simulation.somme_apports(
+        [apport_amont(noeud, hauteur_mm, duree_min)]
+        + [concentration.hydrogramme(s, hauteur_mm, duree_min) for s in noeud.differes])
+
+
+@lru_cache(maxsize=8192)
 def restitution(noeud: Noeud, hauteur_mm: float, duree_min: float) -> Apport:
     """Hydrogramme qu'un ouvrage envoie vers l'aval, pendant et après l'averse."""
     if duree_min <= 0:
@@ -663,7 +793,7 @@ def restitution(noeud: Noeud, hauteur_mm: float, duree_min: float) -> Apport:
     v_in_m3 = hauteur_mm * noeud.aire_ponderee_m2 / 1000.0
     q_direct = v_in_m3 * 1000.0 / (duree_min * 60.0)
     return simulation.hydrogramme_sortant(
-        q_direct, duree_min, apport_amont(noeud, hauteur_mm, duree_min),
+        q_direct, duree_min, entrant(noeud, hauteur_mm, duree_min),
         noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
         noeud.volume_total_m3, surverse_vers_aval=noeud.surverse_vers_aval)
 
@@ -1071,7 +1201,7 @@ def duree_critique_systeme(systeme: Systeme, periode_retour: Optional[int] = Non
         stocke = 0.0
         for o in systeme.ouvrages:
             noeud = noeuds[o.id]
-            apport = apport_amont(noeud, hauteur, duree)
+            apport = entrant(noeud, hauteur, duree)
             q_direct = hauteur * noeud.aire_ponderee_m2 / (duree * 60.0)
             # Même expression que ``hydro.volume_pointe_amont`` : le score du
             # système doit s'accorder au volume annoncé ouvrage par ouvrage.
@@ -1091,9 +1221,18 @@ def duree_critique_systeme(systeme: Systeme, periode_retour: Optional[int] = Non
     indices = list(range(0, len(durees), pas))
     if indices[-1] != len(durees) - 1:
         indices.append(len(durees) - 1)
-    meilleur = max(indices, key=lambda i: score(float(durees[i])))
-    debut, fin = max(0, meilleur - pas), min(len(durees) - 1, meilleur + pas)
-    return float(max(durees[debut:fin + 1], key=lambda t: score(float(t))))
+    charnieres = concentration.durees_charnieres(
+        s for n in noeuds.values() for s in n.differes)
+    if not charnieres:
+        meilleur = max(indices, key=lambda i: score(float(durees[i])))
+        debut, fin = max(0, meilleur - pas), min(len(durees) - 1, meilleur + pas)
+        return float(max(durees[debut:fin + 1], key=lambda t: score(float(t))))
+    # Un bassin versant étendu fait un saut de volume à la durée limite de k :
+    # un second maximum peut s'y loger. On affine autour des deux meilleurs
+    # points dégrossis et de chaque durée charnière.
+    classes = sorted(indices, key=lambda i: score(float(durees[i])), reverse=True)
+    candidats = concentration.indices_a_examiner(durees, pas, classes[:2], charnieres)
+    return float(max((durees[i] for i in candidats), key=lambda t: score(float(t))))
 
 
 def simuler_evenement_critique(systeme: Systeme, periode_retour: Optional[int] = None,
@@ -1117,7 +1256,7 @@ def debit_a_l_exutoire_ls(systeme: Systeme, hauteur_mm: float, duree_min: float)
         v_in_m3 = hauteur_mm * noeud.aire_ponderee_m2 / 1000.0
         sorties.append(simulation.hydrogramme_sortant(
             v_in_m3 * 1000.0 / (duree_min * 60.0) if duree_min > 0 else 0.0,
-            duree_min, apport_amont(noeud, hauteur_mm, duree_min),
+            duree_min, entrant(noeud, hauteur_mm, duree_min),
             noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
             noeud.volume_total_m3, surverse_vers_aval=True))
     return simulation.somme_apports(sorties)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -21,6 +22,9 @@ class PasSimulation:
     q_debordement_ls: float
     #: Part de l'apport venant du bassin d'orage amont [l/s].
     q_amont_ls: float = 0.0
+    #: Débit de chaque composante de :attr:`ResultatSimulation.composantes`
+    #: [l/s] — renseigné seulement quand un bassin versant étendu y figure.
+    q_composantes: Tuple[float, ...] = ()
 
     @property
     def q_sortant_ls(self) -> float:
@@ -57,11 +61,20 @@ class ResultatSimulation:
     volume_amont_m3: float = 0.0
     q_amont_max_ls: float = 0.0
     pas: List[PasSimulation] = field(default_factory=list)
+    #: Hydrogrammes entrants, composante par composante : ruissellement en
+    #: bloc, chaque bassin versant étendu par son nom, ouvrages amont. Pour les
+    #: graphiques : leur somme est le débit entrant des pas de calcul.
+    composantes: List[Tuple[str, "Apport"]] = field(default_factory=list)
 
     @property
     def volume_entrant_total_m3(self) -> float:
         """Ruissellement propre + restitution du bassin amont."""
         return self.volume_ruissele_m3 + self.volume_amont_m3
+
+    @property
+    def avec_grands_bassins(self) -> bool:
+        """Vrai quand un bassin versant étendu (k, t_c, décalage) alimente l'ouvrage."""
+        return bool(self.pas) and bool(self.pas[-1].q_composantes)
 
     @property
     def avec_amont(self) -> bool:
@@ -333,7 +346,21 @@ class Apport:
     segments: List[Tuple[float, float, float]] = field(default_factory=list)
 
     def debit_ls(self, t_min: float) -> float:
-        for t0, t1, q in self.segments:
+        # Les paliers sont triés et disjoints : une dichotomie trouve le seul
+        # candidat. Le parcours complet ne sert plus qu'en secours — il donnait
+        # un coût quadratique aux hydrogrammes à nombreux paliers des bassins
+        # versants étendus. La réponse est la même que celle du parcours.
+        segments = self.segments
+        index = self.__dict__.get("_debuts")
+        if index is None or index[0] != len(segments):
+            index = (len(segments), [t0 - 1e-9 for t0, _, _ in segments])
+            self.__dict__["_debuts"] = index
+        i = bisect_right(index[1], t_min) - 1
+        if 0 <= i < len(segments):
+            t0, t1, q = segments[i]
+            if t0 - 1e-9 <= t_min < t1 - 1e-9:
+                return q
+        for t0, t1, q in segments:
             if t0 - 1e-9 <= t_min < t1 - 1e-9:
                 return q
         return 0.0
@@ -364,10 +391,26 @@ def somme_apports(apports: Sequence[Apport]) -> Apport:
         return utiles[0]
     bornes = sorted({b for a in utiles for b in a.bornes()})
     segments: List[Tuple[float, float, float]] = []
+    # Un curseur par apport, qui avance avec le temps : la lecture du débit de
+    # chaque apport à chaque borne devient linéaire au lieu d'être quadratique.
+    # Même règle que :meth:`Apport.debit_ls`, et même ordre de sommation : le
+    # résultat est identique au bit près.
+    curseurs = [0] * len(utiles)
+
+    def debit(n: int, t: float) -> float:
+        paliers = utiles[n].segments
+        j = curseurs[n]
+        while j < len(paliers) and t >= paliers[j][1] - 1e-9:
+            j += 1
+        curseurs[n] = j
+        if j < len(paliers) and paliers[j][0] - 1e-9 <= t:
+            return paliers[j][2]
+        return 0.0
+
     for t0, t1 in zip(bornes, bornes[1:]):
         if t1 - t0 <= 1e-12:
             continue
-        q = sum(a.debit_ls(t0) for a in utiles)
+        q = sum(debit(n, t0) for n in range(len(utiles)))
         if segments and abs(segments[-1][2] - q) < 1e-12 and abs(segments[-1][1] - t0) < 1e-12:
             segments[-1] = (segments[-1][0], t1, q)
         else:
@@ -484,6 +527,66 @@ def hydrogramme_amont(projet: Projet, hauteur_mm: float, duree_pluie_min: float)
         amont.debit_ajutage_ls, max(amont.volume_temporisation_m3, 0.0))
 
 
+def ruissellement_differe(projet: Projet, hauteur_mm: float, duree_pluie_min: float) -> Apport:
+    """Hydrogrammes des bassins versants étendus de cet ouvrage, additionnés."""
+    from . import concentration
+
+    specs = projet.ruissellements_differes
+    if not specs or duree_pluie_min <= 0:
+        return Apport()
+    return _ruissellement_differe(tuple(specs), float(hauteur_mm), float(duree_pluie_min))
+
+
+@lru_cache(maxsize=8192)
+def _ruissellement_differe(specs, hauteur_mm: float, duree_pluie_min: float) -> Apport:
+    """Somme mise en cache : le balayage des durées la redemande sans cesse.
+
+    L'``Apport`` renvoyé est partagé entre appelants : il se lit, il ne se
+    modifie pas.
+    """
+    from . import concentration
+
+    return somme_apports([concentration.hydrogramme(s, hauteur_mm, duree_pluie_min)
+                          for s in specs])
+
+
+def hydrogramme_entrant(projet: Projet, hauteur_mm: float, duree_pluie_min: float) -> Apport:
+    """Tout ce qui arrive à l'ouvrage hors ruissellement en bloc.
+
+    Apport des ouvrages amont et hydrogrammes des bassins versants étendus.
+    Sans bassin versant étendu, c'est exactement :func:`hydrogramme_amont`.
+    """
+    amont = hydrogramme_amont(projet, hauteur_mm, duree_pluie_min)
+    if not projet.ruissellements_differes:
+        return amont
+    differe = ruissellement_differe(projet, hauteur_mm, duree_pluie_min)
+    if not amont.segments:
+        return differe
+    # Les deux termes sortent de caches : à mêmes objets, même somme. La clé
+    # garde une référence aux objets eux-mêmes, si bien qu'un identifiant ne
+    # peut pas être réattribué tant que l'entrée existe.
+    cle = (id(amont), id(differe))
+    trouve = _SOMMES.get(cle)
+    if trouve is not None and trouve[0] is amont and trouve[1] is differe:
+        return trouve[2]
+    if len(_SOMMES) > 8192:
+        _SOMMES.clear()
+    somme = somme_apports([amont, differe])
+    _SOMMES[cle] = (amont, differe, somme)
+    return somme
+
+
+#: Sommes « apport amont + bassins versants étendus » déjà calculées.
+_SOMMES: Dict[Tuple[int, int], Tuple["Apport", "Apport", "Apport"]] = {}
+
+
+def q_direct_ls(projet: Projet, hauteur_mm: float, duree_pluie_min: float) -> float:
+    """Débit du ruissellement en bloc pendant l'averse [l/s]."""
+    if duree_pluie_min <= 0:
+        return 0.0
+    return hauteur_mm * projet.aire_ponderee_immediate_m2 / (duree_pluie_min * 60.0)
+
+
 @lru_cache(maxsize=4096)
 def _hydrogramme_amont(hauteur_mm: float, duree_pluie_min: float, s_pond: float,
                        q_inf: float, q_aj: float, v_cap: float) -> Apport:
@@ -502,6 +605,60 @@ def _hydrogramme_amont(hauteur_mm: float, duree_pluie_min: float, s_pond: float,
     # ce panneau, antérieur au réseau et à son choix d'exutoire de surverse.
     return hydrogramme_sortant(q_in, duree_pluie_min, Apport(), q_inf, q_aj, 0.0, v_cap,
                                surverse_vers_aval=True)
+
+
+def _lecteur(apport: Apport):
+    """Lecture du débit d'un apport à des instants croissants, par curseur.
+
+    Même règle que :meth:`Apport.debit_ls`, sans recherche : les intégrateurs
+    parcourent le temps dans l'ordre.
+    """
+    paliers = apport.segments
+    etat = [0]
+
+    def lire(t: float) -> float:
+        j = etat[0]
+        while j < len(paliers) and t >= paliers[j][1] - 1e-9:
+            j += 1
+        etat[0] = j
+        if j < len(paliers) and paliers[j][0] - 1e-9 <= t:
+            return paliers[j][2]
+        return 0.0
+
+    return lire
+
+
+def pic_volume_debit_constant_m3(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
+                                 q_sortie_ls: float) -> float:
+    """Volume stocké maximal sous un débit de fuite constant, capacité illimitée.
+
+    Sans ajutage surélevé, le bassin évacue ``q_sortie`` dès qu'il contient de
+    l'eau, et au plus ce qui arrive quand il est vide : entre deux paliers
+    d'apport, le volume varie linéairement et ne fait que monter ou descendre
+    jusqu'à zéro. Le maximum se lit donc aux bornes des paliers — la même
+    intégration exacte que :func:`_avancer`, réduite à ce cas, et bien plus
+    rapide. Elle sert au balayage des bassins versants étendus, dont les
+    hydrogrammes comptent des dizaines de paliers.
+    """
+    bornes = {0.0, max(duree_pluie_min, 0.0)}
+    bornes.update(b for b in apport.bornes() if b >= 0.0)
+    instants = sorted(bornes)
+    lire = _lecteur(apport)
+    sortie = q_sortie_ls * 60.0 / 1000.0          # m³/min
+    v = 0.0
+    v_max = 0.0
+    for t0, t1 in zip(instants, instants[1:]):
+        if t1 - t0 <= 1e-12:
+            continue
+        q_in = lire(t0)
+        if t0 < duree_pluie_min - 1e-9:
+            q_in += q_direct_ls
+        v = v + (q_in * 60.0 / 1000.0 - sortie) * (t1 - t0)
+        if v < 0.0:
+            v = 0.0
+        elif v > v_max:
+            v_max = v
+    return v_max
 
 
 def pic_volume_m3(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
@@ -523,10 +680,11 @@ def pic_volume_m3(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
     instants = sorted(bornes)
     v = 0.0
     v_max = 0.0
+    lire = _lecteur(apport)
     for t0, t1 in zip(instants, instants[1:]):
         if t1 - t0 <= 1e-12:
             continue
-        q_in = apport.debit_ls(t0)
+        q_in = lire(t0)
         if t0 < duree_pluie_min - 1e-9:
             q_in += q_direct_ls
         # Balayage : on cherche le volume à construire, le niveau monte librement.
@@ -598,13 +756,13 @@ def volume_requis_m3(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_mi
     entrant varie dans le temps : l'intégration exacte tranche, pour que la table
     QDF et la simulation ne puissent pas se contredire.
     """
-    if not projet.a_un_apport_amont:
+    if not projet.a_un_hydrogramme:
         return volume_necessaire(projet, bassin, hauteur_mm, duree_min)
-    apport = hydrogramme_amont(projet, hauteur_mm, duree_min)
-    if not apport.segments:
+    apport = hydrogramme_entrant(projet, hauteur_mm, duree_min)
+    if not apport.segments and not projet.ruissellements_differes:
         return volume_necessaire(projet, bassin, hauteur_mm, duree_min)
     q_inf, q_aj = _debits(projet, bassin)
-    q_direct = hauteur_mm * projet.aire_ponderee_m2 / (duree_min * 60.0)
+    q_direct = q_direct_ls(projet, hauteur_mm, duree_min)
     return pic_volume_m3(q_direct, duree_min, apport, q_inf, q_aj,
                          bassin.volume_sous_ajutage_m3)
 
@@ -644,14 +802,35 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
         temps_vidange_max_h=projet.temps_vidange_max_h,
     )
     apport = apport if apport is not None else Apport()
-    v_in_total = hauteur_mm * projet.aire_ponderee_m2 / 1000.0
-    res.volume_ruissele_m3 = v_in_total
-    res.volume_amont_m3 = apport.volume_m3
+    # Les bassins versants étendus arrivent par leur propre hydrogramme : on les
+    # ajoute à l'apport des ouvrages amont, et seule la surface qui ruisselle
+    # d'un bloc reste dans le débit direct. Sans eux, rien ne change.
+    differes = ruissellement_differe(projet, hauteur_mm, duree_pluie_min)
+    amont_seul = apport
+    if differes.segments:
+        apport = somme_apports([amont_seul, differes])
+    v_in_total = hauteur_mm * projet.aire_ponderee_immediate_m2 / 1000.0
+    res.volume_ruissele_m3 = v_in_total + differes.volume_m3
+    res.volume_amont_m3 = amont_seul.volume_m3
     if duree_pluie_min <= 0:
         return res
     q_in = v_in_total * 1000.0 / (duree_pluie_min * 60.0)   # l/s
     res.q_entrant_ls = q_in
-    res.q_amont_max_ls = max((q for _, _, q in apport.segments), default=0.0)
+    res.q_amont_max_ls = max((q for _, _, q in amont_seul.segments), default=0.0)
+    composantes: List[Tuple[str, Apport]] = []
+    if q_in > 0:
+        composantes.append(("Ruissellement en bloc" if differes.segments
+                            else "Ruissellement des bassins versants",
+                            Apport([(0.0, duree_pluie_min, q_in)])))
+    if differes.segments:
+        from . import concentration
+
+        for spec in projet.ruissellements_differes:
+            composantes.append((spec.nom, concentration.hydrogramme(spec, hauteur_mm,
+                                                                    duree_pluie_min)))
+    if amont_seul.segments:
+        composantes.append(("Ouvrages amont", amont_seul))
+    res.composantes = composantes
 
     # Horizon : l'averse, puis la vidange estimée. Un ouvrage sans volume ne
     # retient rien : il n'a pas de vidange à attendre.
@@ -675,13 +854,22 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     v_debord = 0.0
     t_debord: Optional[float] = None
     t_vide: Optional[float] = None
+    detail = bool(differes.segments)
+
+    def _detail(t: float) -> Tuple[float, ...]:
+        if not detail:
+            return ()
+        return tuple(a.debit_ls(t) for _, a in composantes)
+
     pas: List[PasSimulation] = [
-        PasSimulation(0.0, 0.0, q_in + apport.debit_ls(0.0), 0.0, 0.0, 0.0, apport.debit_ls(0.0))]
+        PasSimulation(0.0, 0.0, q_in + apport.debit_ls(0.0), 0.0, 0.0, 0.0,
+                      amont_seul.debit_ls(0.0), _detail(0.0))]
 
     for t0, t1 in zip(noeuds, noeuds[1:]):
         pluie = t0 < duree_pluie_min - 1e-9
-        q_amont = apport.debit_ls(t0)
-        qi = (q_in if pluie else 0.0) + q_amont
+        q_apport = apport.debit_ls(t0)
+        q_amont = amont_seul.debit_ls(t0)
+        qi = (q_in if pluie else 0.0) + q_apport
         v_avant = v
         # Le journal donne la durée réelle de chaque régime : sans lui, un pas où
         # le bassin se vide afficherait le débit nominal sur toute sa durée, et la
@@ -705,7 +893,8 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
             q_deb = 0.0
         if t_vide is None and t1 > duree_pluie_min and v <= 1e-6:
             t_vide = t1
-        pas.append(PasSimulation(t1, v, qi, q_infiltre, q_ajute, q_deb, q_amont))
+        pas.append(PasSimulation(t1, v, qi, q_infiltre, q_ajute, q_deb, q_amont,
+                                 _detail(t0)))
 
     res.pas = pas
     res.volume_max_m3 = v_max
@@ -789,10 +978,10 @@ class TableAcceptation:
 def _vidange_cellule(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_min: float,
                      q_inf: float, q_aj: float, volume_stocke_m3: float) -> float:
     """Temps de vidange d'une cellule de la table, apport amont compris."""
-    if not projet.a_un_apport_amont:
+    if not projet.a_un_hydrogramme:
         return temps_vidange_h(volume_stocke_m3, q_inf, q_aj, bassin.volume_sous_ajutage_m3)
-    apport = hydrogramme_amont(projet, hauteur_mm, duree_min)
-    q_direct = hauteur_mm * projet.aire_ponderee_m2 / (duree_min * 60.0) if duree_min > 0 else 0.0
+    apport = hydrogramme_entrant(projet, hauteur_mm, duree_min)
+    q_direct = q_direct_ls(projet, hauteur_mm, duree_min)
     _, vidange = pic_et_vidange(q_direct, duree_min, apport, q_inf, q_aj,
                                 bassin.volume_sous_ajutage_m3, bassin.volume_total_m3)
     return vidange / 60.0 if vidange != float("inf") else float("inf")
@@ -862,6 +1051,16 @@ def evenement_critique(projet: Projet, bassin: Bassin, periode_retour: Optional[
         candidates = durees[debut:fin + 1]
     else:
         candidates = durees
+
+    from . import concentration
+
+    charnieres = concentration.durees_charnieres(projet.ruissellements_differes)
+    if charnieres and pas > 1:
+        # Saut de volume à la durée limite de k : un second maximum peut s'y
+        # loger, que l'affinage autour du seul meilleur point manquerait.
+        classes = sorted(indices, key=lambda i: requis(durees[i]), reverse=True)
+        candidates = [durees[i] for i in concentration.indices_a_examiner(
+            durees, pas, classes[:2], charnieres)]
 
     meilleure = (float(DUREE_MIN), 0.0, -1.0)
     for t in candidates:

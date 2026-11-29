@@ -253,6 +253,7 @@ def construire_classeur(dossier: Dossier) -> Workbook:
             _feuille_scenarios(wb, dossier, ancrage, fiche)
             _feuille_bassin(wb, sous, ancrage, stats, rang=i)
             _feuille_ajutage(wb, sous, ancrage, rang=i)
+            _feuille_simulation(wb, sous, rang=i)
     else:
         ancrage = _Ancrage(
             ouvrage_id="", nom="Bassin d'orage",
@@ -268,6 +269,7 @@ def construire_classeur(dossier: Dossier) -> Workbook:
         _feuille_scenarios(wb, dossier, ancrage)
         _feuille_bassin(wb, dossier, ancrage, stats)
         _feuille_ajutage(wb, dossier, ancrage)
+        _feuille_simulation(wb, dossier)
     # La feuille des pluies se range en fin de classeur : c'est une annexe.
     wb.move_sheet("Pluies statistiques", offset=len(wb.sheetnames))
     _signaler_les_valeurs_en_dur(wb)
@@ -300,10 +302,74 @@ def _signaler_les_valeurs_en_dur(wb: Workbook) -> None:
                     continue
                 if not isinstance(c.value, (int, float)):
                     continue          # durées : des dates, écrites par formule ou non
-                source = (titre == "Pluies statistiques"
+                source = (titre == "Pluies statistiques" or titre.startswith("Simulation")
                           or (titre.startswith("Pluie") and c.column == 1)
                           or (titre.startswith("Ajutage") and (c.column == 1 or c.row == 7)))
                 c.fill = gris if source else orange
+
+
+def _feuille_simulation(wb: Workbook, dossier: Dossier, rang: int = 0) -> None:
+    """Débits entrants et sortants, volume stocké : l'événement critique pas à pas.
+
+    Les séries viennent de l'intégration de l'application — une formule de
+    cellule ne la reproduit pas — et sont donc grisées comme des données
+    sources. Deux graphiques natifs les tracent en fonction du temps.
+    """
+    from openpyxl.chart import Reference, ScatterChart, Series
+
+    sim = dossier.simulation
+    if sim is None or not sim.pas:
+        return
+    ws = wb.create_sheet(f"Simulation {rang}" if rang else "Simulation")
+    nom = dossier.ouvrage_courant.nom if dossier.ouvrage_courant is not None else "Bassin d'orage"
+    _titre(ws, "A1", f"{nom} - simulation de l'événement critique", 14)
+    ws["A2"] = fr(f"Pluie de {sim.hauteur_pluie_mm:.1f} mm en {sim.duree_pluie_min:.0f} min "
+                  f"(T = {sim.periode_retour} ans). Valeurs issues de l'intégration pas à pas "
+                  "de l'application : elles ne se recalculent pas.")
+    ws["A2"].font = Font(italic=True, color="475569")
+    colonnes: List[Tuple[str, List[float]]] = []
+    if sim.avec_grands_bassins:
+        for i, (libelle, _a) in enumerate(sim.composantes):
+            colonnes.append((f"{libelle} [l/s]", [p.q_composantes[i] for p in sim.pas]))
+    elif sim.avec_amont:
+        colonnes.append(("Ruissellement direct [l/s]", [p.q_direct_ls for p in sim.pas]))
+        colonnes.append(("Apport du bassin amont [l/s]", [p.q_amont_ls for p in sim.pas]))
+    colonnes.append(("Débit entrant total [l/s]", [p.q_entrant_ls for p in sim.pas]))
+    colonnes.append(("Infiltration [l/s]", [p.q_infiltration_ls for p in sim.pas]))
+    colonnes.append(("Ajutage [l/s]", [p.q_ajutage_ls for p in sim.pas]))
+    colonnes.append(("Débit sortant total [l/s]", [p.q_sortant_ls for p in sim.pas]))
+    colonnes.append(("Débordement [l/s]", [p.q_debordement_ls for p in sim.pas]))
+    colonnes.append(("Volume stocké [m³]", [p.volume_m3 for p in sim.pas]))
+    _entete(ws, 4, ["Temps [min]"] + [c for c, _ in colonnes])
+    ws.row_dimensions[4].height = 46
+    for i, p in enumerate(sim.pas):
+        r = 5 + i
+        ws.cell(row=r, column=1, value=round(p.t_min, 3)).number_format = "0.0"
+        for j, (_c, valeurs) in enumerate(colonnes, start=2):
+            ws.cell(row=r, column=j, value=round(valeurs[i], 4)).number_format = "0.000"
+    derniere = 4 + len(sim.pas)
+    _largeurs(ws, {get_column_letter(j): 16 for j in range(1, len(colonnes) + 2)})
+    ws.freeze_panes = "B5"
+
+    abscisses = Reference(ws, min_col=1, min_row=5, max_row=derniere)
+
+    def graphique(titre: str, axe_y: str, indices: List[int], ancre: str) -> None:
+        g = ScatterChart()
+        g.title, g.style, g.height, g.width = titre, 13, 9, 18
+        g.x_axis.title, g.y_axis.title = "Temps [min]", axe_y
+        for j in indices:
+            s = Series(Reference(ws, min_col=j, min_row=4, max_row=derniere), abscisses,
+                       title_from_data=True)
+            s.marker.symbol = "none"
+            s.smooth = False
+            g.series.append(s)
+        ws.add_chart(g, ancre)
+
+    dernier_debit = len(colonnes)          # colonne du débordement (index Excel)
+    graphique("Débits entrants et sortants", "Débit [l/s]",
+              list(range(2, dernier_debit + 1)), f"{get_column_letter(len(colonnes) + 3)}4")
+    graphique("Volume stocké dans le bassin", "Volume [m³]", [len(colonnes) + 1],
+              f"{get_column_letter(len(colonnes) + 3)}24")
 
 
 def _projet_ouvrage(wb: Workbook, ws, dossier: Dossier) -> None:
@@ -822,7 +888,7 @@ def _feuille_ouvrages(wb: Workbook, dossier: Dossier,
         # que l'ajouter au volume isolé le surestime — de 33 % sur le réseau de
         # démonstration. Seule l'intégration pas à pas donne la valeur juste ;
         # elle est reprise de l'application et signalée comme non recalculable.
-        if fiche.apport_amont_m3 > 0:
+        if fiche.apport_amont_m3 > 0 or o.etude.ruissellements_differes:
             c_min = ws.cell(row=r, column=17, value=round(fiche.volume_minimal_m3, 1))
             c_min.fill = orange
         else:
@@ -1033,6 +1099,13 @@ def _feuille_scenarios(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
     # Sur un réseau, l'apport vient des ouvrages amont et se lit dans une
     # cellule modifiable ; sur un bassin isolé, du panneau « bassin amont ».
     apport_amont = (fiche.apport_amont_m3 > 0 if fiche is not None else projet.amont.actif)
+    etendus = bool((fiche.ouvrage.etude if fiche is not None else projet).ruissellements_differes)
+    if etendus:
+        note += (" Des bassins versants étendus (inégale répartition k, temps de "
+                 "concentration, décalage) y envoient un hydrogramme étalé dans le temps : "
+                 "ces formules les comptent d'un bloc et sans k. Le volume à mettre en œuvre "
+                 "est celui de la ligne « hydrogrammes des bassins versants compris », "
+                 "reprise de l'application.")
     if apport_amont:
         note += (" Ces formules n'appliquent la méthode rationnelle qu'au bassin versant du "
                  "projet : l'apport du bassin d'orage amont varie dans le temps et se poursuit "
@@ -1107,9 +1180,13 @@ def _feuille_scenarios(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
         c.border = _BORDURE
     ligne += 2
 
-    if apport_amont:
+    if apport_amont or etendus:
         titre = ("Volume à maîtriser, apport des ouvrages amont compris [m³]" if fiche is not None
                  else "Volume à maîtriser, apport du bassin amont compris [m³]")
+        if etendus:
+            titre = ("Volume à maîtriser, hydrogrammes des bassins versants et apports amont "
+                     "compris [m³]" if apport_amont else
+                     "Volume à maîtriser, hydrogrammes des bassins versants compris [m³]")
         ws.cell(row=ligne, column=1, value=titre).font = Font(bold=True, color=BLEU)
         for j, s_scen in enumerate(ORDRE_SCENARIOS):
             col_lettre = get_column_letter(2 + j)
@@ -1141,7 +1218,7 @@ def _feuille_scenarios(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
     # à seuil, où l'ajutage surélevé ne s'ouvre qu'après un instant qui dépend
     # lui-même de l'infiltration, et un ouvrage alimenté par l'amont, dont la
     # vidange s'intègre pas à pas.
-    figes = apport_amont
+    figes = apport_amont or etendus
     formules = {
         "surface_infiltration_min_m2": {
             SCENARIO_DISPERSION: f"=IF({ancrage.k_infiltration}<=0,\"-\","

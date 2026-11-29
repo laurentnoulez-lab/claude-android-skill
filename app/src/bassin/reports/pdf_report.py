@@ -10,8 +10,9 @@ from ..core import rapport as mod_rapport
 from ..core.model import LIBELLES_SCENARIOS
 from ..formats import duree_h
 from . import charts, schema as mod_schema
-from .dossier import (Dossier, ORDRE_SCENARIOS, synthese_reseau, synthese_scenarios,
-                      synthese_simulation_systeme, synthese_versants)
+from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, grands_bassins,
+                      synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
+                      synthese_versants)
 from .pdf_writer import (
     BLANC,
     BLEU,
@@ -510,6 +511,12 @@ def _section_donnees(pdf, dossier, L, titre, sous_titre, reseau=False, chapitres
                 fonds={(len(lignes) - 1, j): BLEU_PALE for j in range(4)},
                 alignements=["left", "center", "right", "right"])
     pdf.texte(f"Surface de référence du projet : {p.surface_reference_m2:.0f} m²", 8.5, couleur=GRIS)
+    etendus = grands_bassins(dossier)
+    if etendus:
+        sous_titre("Bassins versants étendus")
+        pdf.texte(METHODE_GRANDS_BASSINS, 8.5, couleur=GRIS)
+        for nom, lignes_bv in etendus:
+            pdf.puce(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", 8.5)
 
     sous_titre("Sol, exutoire et contraintes")
     pdf.tableau(

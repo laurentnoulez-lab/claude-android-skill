@@ -13,9 +13,11 @@ from typing import List
 
 import flet as ft
 
+from ...core import concentration
 from ...core.model import SurfaceIncidente, TYPES_SURFACES
 from ...core.reseau import BassinVersant
 from .. import theme
+from ..composants import schema_versant
 from .base import Vue
 
 
@@ -29,6 +31,8 @@ class VueVersants(Vue):
         #: Bassin versant déplié ; les autres restent repliés pour rester lisibles.
         self._ouvert = None
         self._totaux = {}
+        #: Bassins versants dont le volet « grand bassin versant » est déplié.
+        self._options = set()
 
     # ------------------------------------------------------------- surfaces
     def _ligne_surface(self, versant: BassinVersant, index: int,
@@ -283,6 +287,8 @@ class VueVersants(Vue):
                                                 ajouter_surface)]),
                 ft.Divider(height=14),
                 total,
+                ft.Divider(height=14),
+                self._panneau_grand_bassin(versant),
             ]
         return ft.Container(
             content=ft.Column(contenu, spacing=8),
@@ -290,6 +296,173 @@ class VueVersants(Vue):
             border_radius=theme.RAYON,
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
             border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT),
+        )
+
+    # ------------------------------------------------- grand bassin versant
+    def _panneau_grand_bassin(self, versant: BassinVersant) -> ft.Control:
+        """Inégale répartition, temps de concentration et décalage : replié tant
+        que l'utilisateur ne l'ouvre pas, et rien n'y est actif par défaut."""
+        etat = self.etat
+        ouvert = versant.id in self._options or versant.grand_bassin
+
+        def changer(attribut: str, valeur, reconstruire: bool = True) -> None:
+            setattr(versant, attribut, valeur)
+            etat.invalider()
+            if reconstruire:
+                self.rafraichir()
+            else:
+                self.maj_resultats()
+
+        def nombre_(attribut: str, mini: float = 0.0):
+            def maj(v: float) -> None:
+                setattr(versant, attribut, max(v, mini))
+                etat.invalider()
+            return maj
+
+        def basculer(_=None) -> None:
+            if ouvert:
+                self._options.discard(versant.id)
+            else:
+                self._options.add(versant.id)
+            self.rafraichir()
+
+        def resume() -> str:
+            lignes = concentration.details(versant)
+            return (" · ".join(lignes) if lignes else
+                    "Aucune option : le bassin versant ruisselle d'un bloc, comme d'habitude.")
+
+        entete = ft.Row(
+            [
+                ft.Icon(ft.Icons.TIMELAPSE, color=theme.ORANGE if versant.grand_bassin
+                        else theme.GRIS, size=20),
+                ft.Column([
+                    ft.Text("Grand bassin versant", size=14, weight=ft.FontWeight.W_700),
+                    self.texte_derive(resume, size=11.5, color=theme.GRIS, no_wrap=False),
+                ], spacing=0, expand=True, tight=True),
+                ft.TextButton("Masquer" if ouvert else "Options", on_click=basculer,
+                              icon=ft.Icons.EXPAND_LESS if ouvert else ft.Icons.TUNE),
+            ],
+            spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        if not ouvert:
+            return entete
+
+        colonne = {"xs": 12, "md": 4}
+        # ---- 1. Inégale répartition de la pluie
+        bloc_k: List[ft.Control] = [
+            ft.Switch(label="Coefficient d'inégale répartition de la pluie k",
+                      value=versant.k_actif,
+                      on_change=lambda e: changer("k_actif", bool(e.control.value))),
+        ]
+        if versant.k_actif:
+            ligne = [theme.selecteur("Valeur de k", versant.k_mode,
+                                     list(concentration.LIBELLES_K.items()),
+                                     lambda e: changer("k_mode", e.control.value), col=colonne)]
+            if versant.k_mode == concentration.K_MANUEL:
+                ligne.append(theme.champ_nombre("k", versant.k_manuel, nombre_("k_manuel"),
+                                                "", "0 < k ≤ 1", decimales=3, col=colonne,
+                                                on_valide=self.maj_resultats, domaine="k_manuel"))
+            else:
+                ligne.append(ft.Container(self.texte_derive(
+                    lambda: theme.fr(
+                        f"k = {versant.k_applique:.3f} pour S = "
+                        f"{versant.aire_totale_m2 / 1e4:.2f} ha (surface totale)"
+                        + ("" if versant.aire_totale_m2 > 1e4 else " : aucune réduction sous 1 ha")),
+                    size=13, weight=ft.FontWeight.W_600, color=theme.BLEU, no_wrap=False),
+                    col=colonne, padding=ft.padding.only(top=10)))
+            ligne.append(theme.champ_nombre(
+                "Appliqué jusqu'à une pluie de", versant.k_duree_max_min,
+                nombre_("k_duree_max_min"), "min", "au-delà, k = 1", decimales=0, col=colonne,
+                on_valide=self.maj_resultats, domaine="k_duree_max_min"))
+            bloc_k.append(ft.ResponsiveRow(ligne, spacing=12, run_spacing=12))
+
+        # ---- 2. Temps de concentration (forme)
+        loi = versant.loi_concentration
+        bloc_tc: List[ft.Control] = [
+            ft.ResponsiveRow([theme.selecteur(
+                "Temps de concentration — forme du bassin versant", loi,
+                list(concentration.LIBELLES_LOIS.items()),
+                lambda e: changer("loi_concentration", e.control.value),
+                col={"xs": 12, "md": 8})], spacing=12),
+        ]
+        if loi != concentration.LOI_AUCUNE:
+            ligne = [theme.selecteur(
+                "Temps de concentration t_c", "calcule" if versant.tc_calcule else "direct",
+                [("direct", "Encodé (valeur forcée)"), ("calcule", "Calculé : t_ev + L / V")],
+                lambda e: changer("tc_calcule", e.control.value == "calcule"),
+                col={"xs": 12, "md": 3} if versant.tc_calcule else colonne)]
+            if versant.tc_calcule:
+                petit = {"xs": 12, "sm": 4, "md": 3}
+                ligne += [
+                    theme.champ_nombre("t_ev", versant.tc_ev_min, nombre_("tc_ev_min"), "min",
+                                       "sur le versant", decimales=1, col=petit,
+                                       on_valide=self.maj_resultats, domaine="tc_ev_min"),
+                    theme.champ_nombre("L", versant.tc_longueur_m, nombre_("tc_longueur_m"), "m",
+                                       "plus long trajet", decimales=0, col=petit,
+                                       on_valide=self.maj_resultats, domaine="tc_longueur_m"),
+                    theme.champ_nombre("V", versant.tc_vitesse_ms, nombre_("tc_vitesse_ms", 1e-3),
+                                       "m/s", "vitesse moyenne", decimales=2, col=petit,
+                                       on_valide=self.maj_resultats, domaine="tc_vitesse_ms"),
+                ]
+            else:
+                ligne.append(theme.champ_nombre("t_c", versant.tc_min, nombre_("tc_min"), "min",
+                                                "temps de concentration", decimales=1, col=colonne,
+                                                on_valide=self.maj_resultats, domaine="tc_min"))
+            bloc_tc.append(ft.ResponsiveRow(ligne, spacing=12, run_spacing=12))
+            bloc_tc.append(self.texte_derive(
+                lambda: (theme.fr(f"t_c retenu : {versant.tc_effectif_min:.1f} min")
+                         if versant.tc_effectif_min > 0 else
+                         "t_c nul : la loi est sans effet tant qu'il n'est pas encodé."),
+                size=12.5, weight=ft.FontWeight.W_600, color=theme.BLEU))
+
+        # ---- 3. Décalage dans le temps
+        bloc_r: List[ft.Control] = [
+            ft.Switch(label="Décaler l'arrivée de l'eau (bassin versant éloigné, conduite "
+                            "d'amenée…)", value=versant.retard_actif,
+                      on_change=lambda e: changer("retard_actif", bool(e.control.value))),
+        ]
+        if versant.retard_actif:
+            ligne = [theme.selecteur(
+                "Décalage r", "calcule" if versant.retard_calcule else "direct",
+                [("direct", "Encodé (valeur forcée)"), ("calcule", "Calculé : conduite L / V")],
+                lambda e: changer("retard_calcule", e.control.value == "calcule"), col=colonne)]
+            if versant.retard_calcule:
+                ligne += [
+                    theme.champ_nombre("Longueur de la conduite", versant.retard_longueur_m,
+                                       nombre_("retard_longueur_m"), "m", "", decimales=0,
+                                       col=colonne, on_valide=self.maj_resultats,
+                                       domaine="retard_longueur_m"),
+                    theme.champ_nombre("Vitesse dans la conduite", versant.retard_vitesse_ms,
+                                       nombre_("retard_vitesse_ms", 1e-3), "m/s", "",
+                                       decimales=2, col=colonne, on_valide=self.maj_resultats,
+                                       domaine="retard_vitesse_ms"),
+                ]
+            else:
+                ligne.append(theme.champ_nombre("r", versant.retard_min, nombre_("retard_min"),
+                                                "min", "décalage", decimales=1, col=colonne,
+                                                on_valide=self.maj_resultats,
+                                                domaine="retard_min"))
+            bloc_r.append(ft.ResponsiveRow(ligne, spacing=12, run_spacing=12))
+            bloc_r.append(self.texte_derive(
+                lambda: theme.fr(f"Décalage retenu : {versant.retard_effectif_min:.1f} min"),
+                size=12.5, weight=ft.FontWeight.W_600, color=theme.BLEU))
+
+        loi_dessin = loi if versant.tc_effectif_min > 0 else concentration.LOI_AUCUNE
+        return ft.Column(
+            [
+                entete,
+                ft.Text("Pour les bassins versants de surface importante ou éloignés du bassin "
+                        "d'orage. Le volume ruisselé reste k · h · S_active : seule sa "
+                        "répartition dans le temps change. Ces options ne concernent que ce "
+                        "bassin versant.", size=12, color=theme.GRIS),
+                *bloc_k,
+                ft.Divider(height=8),
+                *bloc_tc,
+                ft.Divider(height=8),
+                *bloc_r,
+                schema_versant.schema(loi_dessin, versant.retard_effectif_min > 0),
+            ],
+            spacing=10,
         )
 
     # ------------------------------------------------------------- rendu

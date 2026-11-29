@@ -147,8 +147,13 @@ def volume_pointe_amont(projet: Projet, duree_min: float, hauteur_mm: float,
 
     if duree_min <= 0:
         return 0.0
-    apport = simulation.hydrogramme_amont(projet, hauteur_mm, duree_min)
-    q_direct = hauteur_mm * projet.aire_ponderee_m2 / (duree_min * 60.0)
+    apport = simulation.hydrogramme_entrant(projet, hauteur_mm, duree_min)
+    q_direct = simulation.q_direct_ls(projet, hauteur_mm, duree_min)
+    if projet.ruissellements_differes and volume_sous_ajutage_m3 <= 0:
+        # Bassins versants étendus, sans ajutage surélevé : même intégration
+        # exacte, réduite au débit de fuite constant.
+        return simulation.pic_volume_debit_constant_m3(
+            q_direct, duree_min, apport, debit_infiltration + debit_ajutage)
     return simulation.pic_volume_m3(q_direct, duree_min, apport, debit_infiltration,
                                     debit_ajutage, volume_sous_ajutage_m3)
 
@@ -185,6 +190,16 @@ def volume_a_maitriser_amont(
     else:
         plage = range(len(durees))
 
+    from . import concentration
+
+    charnieres = concentration.durees_charnieres(projet.ruissellements_differes)
+    if charnieres and pas > 1:
+        # Le volume fait un saut à la durée limite de k : un second maximum peut
+        # s'y loger. On affine autour des deux meilleurs points dégrossis et de
+        # chaque durée charnière.
+        classes = sorted(indices, key=lambda i: pointe(durees[i], hauteurs[i]), reverse=True)
+        plage = concentration.indices_a_examiner(durees, pas, classes[:2], charnieres)
+
     v_max, t_max, h_max = 0.0, float(durees[0]) if durees else 0.0, 0.0
     for i in plage:
         v = pointe(durees[i], hauteurs[i])
@@ -218,6 +233,8 @@ class Resultat:
     volume_sous_ajutage_m3: float = 0.0
     #: Vrai quand l'apport d'un bassin d'orage amont est inclus dans le volume.
     amont_pris_en_compte: bool = False
+    #: Bassins versants étendus dont l'hydrogramme propre entre dans le calcul.
+    grands_bassins: Tuple[str, ...] = ()
     conforme: bool = True
     messages: List[str] = field(default_factory=list)
     alertes: List[str] = field(default_factory=list)
@@ -311,9 +328,11 @@ def volume_de_dimensionnement(
     elle aussi, pour ne pas pouvoir répondre autrement que le tableau.
     """
     v_sous = projet.bassin.volume_sous_ajutage_m3 if scenario == SCENARIO_SEUIL else 0.0
-    if projet.a_un_apport_amont:
-        # Un ouvrage amont déverse ici : son apport doit entrer dans le volume à
-        # prévoir, sans quoi l'ouvrage dimensionné déborderait en simulation.
+    if projet.a_un_hydrogramme:
+        # Un ouvrage amont déverse ici, ou un bassin versant étendu arrive par
+        # son propre hydrogramme : l'apport doit entrer dans le volume à prévoir
+        # tel qu'il arrive, sans quoi l'ouvrage dimensionné déborderait en
+        # simulation.
         return volume_a_maitriser_amont(projet, serie, debit_infiltration, debit_ajutage, v_sous)
     if scenario == SCENARIO_SEUIL:
         return volume_a_maitriser_seuil(serie, projet.aire_ponderee_m2,
@@ -341,6 +360,7 @@ def dimensionner(projet: Projet, scenario: str, surface_infiltration: Optional[f
 
     res.debit_sortant_ls = q_inf + q_aj
     res.amont_pris_en_compte = projet.a_un_apport_amont
+    res.grands_bassins = tuple(s.nom for s in projet.ruissellements_differes)
     v, t, h = volume_de_dimensionnement(projet, serie, scenario, q_inf, q_aj)
 
     res.volume_m3 = v
@@ -410,13 +430,13 @@ def temps_vidange_apres_pluie_h(projet: Projet, volume_m3: float, duree_min: flo
     peut même dépasser ce que le fond infiltre, et le niveau se maintient alors
     sur l'axe de l'ajutage au lieu de descendre : il faut intégrer.
     """
-    if not projet.a_un_apport_amont or duree_min <= 0:
+    if not projet.a_un_hydrogramme or duree_min <= 0:
         return temps_vidange_h(volume_m3, debit_infiltration, debit_ajutage,
                                volume_sous_ajutage_m3)
     from . import simulation
 
-    apport = simulation.hydrogramme_amont(projet, hauteur_mm, duree_min)
-    q_direct = hauteur_mm * projet.aire_ponderee_m2 / (duree_min * 60.0)
+    apport = simulation.hydrogramme_entrant(projet, hauteur_mm, duree_min)
+    q_direct = simulation.q_direct_ls(projet, hauteur_mm, duree_min)
     _, vidange = simulation.pic_et_vidange(q_direct, duree_min, apport, debit_infiltration,
                                            debit_ajutage, volume_sous_ajutage_m3)
     return vidange / 60.0 if vidange != float("inf") else float("inf")
@@ -651,7 +671,7 @@ def courbe_volume(projet: Projet, scenario: str, n_points: int = 160) -> List[Tu
         t = math.exp(lo + (hi - lo) * i / (n_points - 1))
         h = src.hauteur(t)
         v_in = h * s_pond / 1000.0
-        if projet.a_un_apport_amont:
+        if projet.a_un_hydrogramme:
             # Même règle que le tableau des scénarios, sans quoi la courbe
             # passerait sous le volume de dimensionnement qu'elle annote.
             seuil = v_sous if scenario == SCENARIO_SEUIL else 0.0
