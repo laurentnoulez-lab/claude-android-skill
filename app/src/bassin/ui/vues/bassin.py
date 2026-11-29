@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List
+from typing import List, Tuple
 
 import flet as ft
 
@@ -87,6 +87,48 @@ class VueBassin(Vue):
         self.notifier("Ouvrage pré-rempli à partir du scénario retenu.", "succes")
 
     # ------------------------------------------------------------- résultats
+    def _ecart_orifice(self) -> Tuple[str, str]:
+        """L'orifice retenu dans l'onglet Ajutage ne débite pas ce qui est simulé ici.
+
+        Le diamètre commercial retenu laisse passer, sous la charge encodée, un
+        autre débit que celui simulé (Ø 45 mm : 4,227 l/s pour 4,6 l/s visés sur
+        un cas d'essai), et rien ne le disait. Plutôt que de demander un nouvel
+        encodage — qui, en l/(s·ha), serait recalculé sur la surface —, on
+        vérifie directement l'ouvrage avec le débit réel de l'orifice.
+        Renvoie (texte, type de message) ; texte vide s'il n'y a rien à dire.
+        """
+        import dataclasses
+
+        p, b = self.etat.projet, self.etat.bassin
+        res = self.etat.orifice
+        if (not p.ajutage_diametre_commercial or res is None or not res.diametre_commercial_mm
+                or res.debit_commercial_ls is None or b.debit_ajutage_ls <= 0
+                or b.volume_total_m3 <= 0 or b.ajutage_au_dessus_du_trop_plein):
+            return "", ""
+        q = res.debit_commercial_ls
+        if abs(q - b.debit_ajutage_ls) <= 0.01 * b.debit_ajutage_ls:
+            return "", ""
+        reel = dataclasses.replace(b, debit_ajutage_ls=q)
+        duree, hauteur = simulation.evenement_critique(p, reel)
+        requis = simulation.volume_requis_m3(p, reel, hauteur, duree)
+        suffit = requis <= b.volume_total_m3 + 1e-9
+        texte = theme.fr(
+            f"Débit réel de l'orifice retenu (Ø {res.diametre_commercial_mm} mm, onglet Ajutage) : "
+            f"{q:.3f} l/s sous {p.hauteur_charge_m:.2f} m, au lieu des {b.debit_ajutage_ls:.3f} l/s "
+            f"simulés ici. Avec ce débit réel, l'événement critique demande {requis:.1f} m³ : "
+            f"l'ouvrage de {b.volume_total_m3:.1f} m³ "
+            + ("suffit." if suffit else "est insuffisant — augmentez le volume ou le diamètre."))
+        return texte, ("info" if suffit else "erreur")
+
+    def _ce_qui_manque(self) -> str:
+        """Ce qui empêche la simulation, et seulement cela."""
+        manque = []
+        if self.etat.bassin.volume_total_m3 <= 0:
+            manque.append("le volume tampon de l'ouvrage (ou « Reprendre le dimensionnement »)")
+        if not self.etat.projet.a_un_apport:
+            manque.append("au moins une surface dans l'onglet Bassins versants")
+        return "Pour lancer la simulation, encodez " + " et ".join(manque) + "."
+
     def resultats(self) -> List[ft.Control]:
         p = self.etat.projet
         b = self.etat.bassin
@@ -129,8 +171,7 @@ class VueBassin(Vue):
         if not self.etat.bassin_valide:
             return [
                 entete,
-                theme.message("Encodez un volume tampon et au moins une surface incidente "
-                              "pour lancer la simulation.", "info"),
+                theme.message(self._ce_qui_manque(), "info"),
             ]
 
         sim = self.etat.simulation
@@ -185,7 +226,7 @@ class VueBassin(Vue):
                 f"Le bassin déborde de {sim.volume_debordement_m3:.2f} m³ pour la pluie de projet "
                 f"({p.periode_retour} ans). Augmentez le volume, la surface de dispersion "
                 "ou le débit d'ajutage.", "erreur"))
-        elif sim.taux_remplissage > 0.95:
+        elif sim.taux_remplissage > simulation.SEUIL_LIMITE:
             avis.append(theme.message(
                 "L'ouvrage est rempli à plus de 95 % : il n'y a pratiquement pas de marge.", "alerte"))
         else:
@@ -196,6 +237,10 @@ class VueBassin(Vue):
             avis.append(theme.message(
                 f"Temps de vidange de {theme.duree_h(sim.temps_vidange_h)} supérieur au "
                 f"maximum admis ({p.temps_vidange_max_h:.0f} h).", "alerte"))
+
+        ecart_orifice, genre = self._ecart_orifice()
+        if ecart_orifice:
+            avis.append(theme.message(ecart_orifice, genre))
 
         return [
             entete,
@@ -236,7 +281,7 @@ class VueBassin(Vue):
                             spacing=10,
                         ),
                         ft.Text("« Reprendre le dimensionnement » pré-remplit l'ouvrage à partir du "
-                                "scénario retenu (+5 % de marge).", size=11.5, color=theme.GRIS),
+                                "scénario retenu (+10 % de marge).", size=11.5, color=theme.GRIS),
                     ],
                     spacing=14,
                 ),

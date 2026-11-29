@@ -144,11 +144,15 @@ class VueVersants(Vue):
         ouvert = ((self._ouvert or premier) == versant.id
                   or len(systeme.bassins_versants) == 1)
 
+        # Le nom et la remarque ne changent aucun calcul, mais doivent être
+        # enregistrés (et annulables) comme toute autre saisie.
         def maj_nom(e: ft.ControlEvent) -> None:
             versant.nom = e.control.value
+            etat.invalider()
 
         def maj_note(e: ft.ControlEvent) -> None:
             versant.note = e.control.value
+            etat.invalider()
 
         def maj_raccordement(e: ft.ControlEvent) -> None:
             versant.bassin_id = e.control.value
@@ -457,10 +461,14 @@ class VueVersants(Vue):
                                                 domaine="retard_min"))
             bloc_r.append(ft.ResponsiveRow(ligne, spacing=12, run_spacing=12))
             bloc_r.append(self.texte_derive(
-                lambda: theme.fr(f"Décalage retenu : {versant.retard_effectif_min:.1f} min"),
+                lambda: (theme.fr(f"Décalage retenu : {versant.retard_effectif_min:.1f} min")
+                         if versant.retard_effectif_min > 0 else
+                         "Décalage nul : l'option est sans effet tant qu'il n'est pas encodé."),
                 size=12.5, weight=ft.FontWeight.W_600, color=theme.BLEU))
 
-        loi_dessin = loi if versant.tc_effectif_min > 0 else concentration.LOI_AUCUNE
+        # Le schéma suit le choix de l'utilisateur dès qu'il est fait : avant que
+        # t_c ou r soient encodés, il montre déjà la forme qu'ils prendront.
+        loi_dessin = loi
         conseils = self.bloc_derive(lambda: ft.Column(
             [theme.message(m, "alerte") for m in concentration.avertissements(versant)],
             spacing=6))
@@ -477,7 +485,7 @@ class VueVersants(Vue):
                 *bloc_tc,
                 ft.Divider(height=8),
                 *bloc_r,
-                schema_versant.schema(loi_dessin, versant.retard_effectif_min > 0),
+                schema_versant.schema(loi_dessin, versant.retard_actif),
             ],
             spacing=10,
         )

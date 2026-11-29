@@ -52,19 +52,7 @@ def dessiner_graphique(pdf: Pdf, graphique: charts.Graphique, hauteur: float = 1
     xmin, xmax, ymin, ymax = charts.bornes(graphique)
     cadre = charts.Cadre(int(x0), int(y0), int(x1), int(y1), xmin, xmax, ymin, ymax, graphique.x_log)
 
-    duree_en_x = charts.axe_est_temporel(graphique.axe_x)
-    if graphique.x_log:
-        ticks: List[float] = []
-        d = 10 ** math.floor(math.log10(max(xmin, 1e-9)))
-        while d <= xmax * 10:
-            for m in (1, 2, 5):
-                if xmin <= d * m <= xmax:
-                    ticks.append(d * m)
-            d *= 10
-    else:
-        ticks = charts.graduations(xmin, xmax, 6)
-    libelles = (charts.etiquettes_de_temps(ticks) if duree_en_x
-                else [charts.format_nombre(v) for v in ticks])
+    ticks, libelles = charts.graduations_x(graphique, xmin, xmax, 6)
     for v, lib in zip(ticks, libelles):
         x = cadre.px(v)
         pdf.ligne(x, y0, x, y1, GRIS_CLAIR, 0.4)

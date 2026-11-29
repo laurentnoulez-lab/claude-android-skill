@@ -17,29 +17,49 @@ def _couleur(c: charts.Couleur) -> str:
 
 
 def _etiquettes_x(g: charts.Graphique, xmin: float, xmax: float, log: bool) -> List[ft.ChartAxisLabel]:
-    duree = charts.axe_est_temporel(g.axe_x)
-    valeurs: List[float] = []
-    if log:
-        d = 10 ** math.floor(math.log10(max(10 ** xmin, 1e-9)))
-        while d <= 10 ** xmax * 10:
-            for m in (1, 3):
-                v = d * m
-                if 10 ** xmin <= v <= 10 ** xmax:
-                    valeurs.append(v)
-            d *= 10
-    else:
-        valeurs = charts.graduations(xmin, xmax, 5)
-    libelles = (charts.etiquettes_de_temps(valeurs) if duree
-                else [charts.format_nombre(v) for v in valeurs])
-    etiquettes = []
-    for v, texte in zip(valeurs, libelles):
-        etiquettes.append(
-            ft.ChartAxisLabel(
-                value=math.log10(v) if log else v,
-                label=ft.Container(ft.Text(texte, size=10, color=theme.GRIS), padding=ft.padding.only(top=6)),
-            )
+    """Étiquettes d'un axe linéaire, posées par le graphique lui-même.
+
+    Flet ne dessine une étiquette que si sa position tombe exactement sur un
+    multiple de son pas (1 par défaut) : les graduations de temps, en minutes
+    entières, s'y prêtent. L'axe logarithmique, lui, a sa propre rangée.
+    """
+    ticks, libelles = charts.graduations_x(g, xmin, xmax, 6)
+    return [
+        ft.ChartAxisLabel(
+            value=v,
+            label=ft.Container(ft.Text(texte, size=10, color=theme.GRIS),
+                               padding=ft.padding.only(top=6)),
         )
-    return etiquettes
+        for v, texte in zip(ticks, libelles)
+    ]
+
+
+def _rangee_log(g: charts.Graphique, xmin: float, xmax: float, marge_gauche: int,
+                marge_droite: int) -> ft.Control:
+    """Graduations d'un axe logarithmique, sous le graphique.
+
+    Sur un axe en log10, aucune graduation ne tombe sur un multiple exact du pas
+    de Flet : seule la première s'affichait (« 10min »), et la courbe du volume
+    selon la durée de pluie ne se lisait qu'au survol. Chaque étiquette occupe
+    ici une part de la largeur proportionnelle à l'écart logarithmique, ce qui
+    la place sous sa graduation quelle que soit la taille de l'écran.
+    """
+    ticks, libelles = charts.graduations_x(g, 10 ** xmin, 10 ** xmax, 6)
+    positions = [math.log10(v) for v in ticks]
+    morceaux: List[ft.Control] = []
+    depart = int(round((positions[0] - xmin) * 1000)) if positions else 0
+    if depart > 0:
+        morceaux.append(ft.Container(expand=depart))
+    for i, (p, texte) in enumerate(zip(positions, libelles)):
+        suivant = positions[i + 1] if i + 1 < len(positions) else xmax
+        morceaux.append(ft.Container(
+            ft.Container(ft.Text(texte, size=10, color=theme.GRIS, no_wrap=True,
+                                 overflow=ft.TextOverflow.VISIBLE),
+                         offset=ft.Offset(-0.5, 0)),
+            expand=max(int(round((suivant - p) * 1000)), 1),
+            alignment=ft.alignment.center_left))
+    return ft.Container(ft.Row(morceaux, spacing=0),
+                        padding=ft.padding.only(left=marge_gauche, right=marge_droite, top=2))
 
 
 def _intitule_et_unite(axe_x: str) -> Tuple[str, str]:
@@ -135,7 +155,8 @@ def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
             ],
             labels_size=44,
         ),
-        bottom_axis=ft.ChartAxis(labels=_etiquettes_x(g, xmin, xmax, log), labels_size=34),
+        bottom_axis=(ft.ChartAxis(show_labels=False, labels_size=0) if log else
+                     ft.ChartAxis(labels=_etiquettes_x(g, xmin, xmax, log), labels_size=34)),
         tooltip_bgcolor=ft.Colors.with_opacity(0.9, ft.Colors.INVERSE_SURFACE),
     )
 
@@ -165,10 +186,11 @@ def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         )
     )
-    return ft.Column(
-        entete + [ft.Container(graphique, height=hauteur, padding=ft.padding.only(top=6, right=8)), legende],
-        spacing=6,
-    )
+    corps: List[ft.Control] = [ft.Container(graphique, height=hauteur,
+                                            padding=ft.padding.only(top=6, right=8))]
+    if log:
+        corps.append(_rangee_log(g, xmin, xmax, marge_gauche=44, marge_droite=8))
+    return ft.Column(entete + corps + [legende], spacing=6)
 
 
 def image_png(g: charts.Graphique, largeur: int = 900, hauteur: int = 420) -> ft.Control:

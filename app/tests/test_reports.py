@@ -701,7 +701,23 @@ class TestGraphiques(unittest.TestCase):
             with self.subTest(fichier=os.path.basename(chemin)):
                 with open(chemin, encoding="utf-8") as fh:
                     source = fh.read()
-                self.assertIn("etiquettes_de_temps", source)
+                self.assertIn("graduations_x", source)
+
+    def test_graduations_de_temps_rondes(self):
+        """Un axe de temps se gradue en durées qu'on lit sans calcul.
+
+        Tous les 200 min, les graduations s'affichaient « 3h », « 7h », « 10h » :
+        trois heures vingt lue trois heures.
+        """
+        g = charts.Graphique(axe_x="Temps [min]")
+        ticks, libelles = charts.graduations_x(g, 0.0, 800.0)
+        self.assertEqual(libelles, ["0min", "3h", "6h", "9h", "12h"])
+        self.assertTrue(all(v % 60 == 0 for v in ticks))
+        _, libelles = charts.graduations_x(g, 0.0, 3000.0)
+        self.assertIn("1j12h", libelles)
+        log = charts.Graphique(axe_x="Durée de pluie", x_log=True)
+        _, libelles = charts.graduations_x(log, 10.0, 86405.0)
+        self.assertEqual(libelles, ["10min", "1h", "6h", "1j", "7j", "30j"])
 
     def test_png_valide(self):
         g = charts.Graphique(

@@ -207,7 +207,7 @@ class VueAccueil(Vue):
                     ft.DataCell(ft.Text(theme.fr(f"{fiche.volume_minimal_m3:.1f}"), size=12.5)),
                     ft.DataCell(ft.Text(theme.fr(f"{fiche.volume_encode_m3:.1f}")
                                         if fiche.volume_encode_m3 > 0 else "—", size=12.5)),
-                    ft.DataCell(ft.Text(res.duree_critique_hm, size=12.5)),
+                    ft.DataCell(ft.Text(res.duree_critique_hm if res.dimensionnable else "—", size=12.5)),
                     ft.DataCell(ft.Text(res.temps_vidange_hm, size=12.5,
                                         color=None if res.conforme else theme.ROUGE)),
                 ],

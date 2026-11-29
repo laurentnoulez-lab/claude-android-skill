@@ -204,7 +204,23 @@ def main(page: ft.Page) -> None:
             f"{etat.ouvrage.nom} : {volume}"
         )
 
+    def enregistrer_en_arriere_plan() -> None:
+        try:
+            sauvegarder()
+            etat_enregistrement.update()
+        except Exception:
+            trace("enregistrement du projet impossible")
+
+    # L'enregistrement ne se faisait qu'au changement d'onglet : une saisie
+    # suivie de la fermeture de l'application était perdue, alors que le pied
+    # de page annonçait « enregistré automatiquement ». Il suit désormais
+    # chaque modification, une seconde après la dernière frappe.
+    from bassin.ui.rafraichissement import Rafraichisseur
+
+    enregistreur = Rafraichisseur(enregistrer_en_arriere_plan, delai_s=1.0)
+
     def entete_apres_saisie() -> None:
+        enregistreur.demander()
         maj_entete(calculer=False)
         maj_historique()
         for controle in (titre_page, resume, bouton_annuler, bouton_retablir):
@@ -544,6 +560,10 @@ def main(page: ft.Page) -> None:
 
     def sur_fermeture(_=None) -> None:
         """Désabonne cette fenêtre : l'état partagé survit, ses rappels non."""
+        try:
+            sauvegarder()
+        except Exception:
+            pass
         etat.desabonner(entete_apres_saisie)
         for vue in vues:
             etat.desabonner(vue._sur_modification)

@@ -327,6 +327,19 @@ def construire(projet: Projet, scenario_principal: str = SCENARIO_MIXTE,
     )
 
 
+def _minimum(valeur: Optional[float], decimales: int) -> str:
+    """Un minimum, tel que le dossier doit le dire.
+
+    « 0,0 » se lisait comme une valeur calculée ; c'est en réalité que l'autre
+    organe vidange déjà seul dans le délai. L'écran le disait, le dossier non.
+    """
+    if valeur is None:
+        return "-"
+    if valeur <= 0:
+        return "non requis"
+    return f"{valeur:.{decimales}f}"
+
+
 def synthese_scenarios(dossier: Dossier) -> List[List[str]]:
     """Tableau de synthèse (entete + lignes) pour les rapports."""
     lignes = [[
@@ -346,8 +359,8 @@ def synthese_scenarios(dossier: Dossier) -> List[List[str]]:
             f"{r.hauteur_pluie_mm:.1f}",
             f"{r.debit_sortant_ls:.2f}",
             r.temps_vidange_hm if r.temps_vidange_h != float("inf") else "-",
-            "-" if r.surface_infiltration_min_m2 is None else f"{r.surface_infiltration_min_m2:.1f}",
-            "-" if r.debit_ajutage_min_ls is None else f"{r.debit_ajutage_min_ls:.2f}",
+            _minimum(r.surface_infiltration_min_m2, 1),
+            _minimum(r.debit_ajutage_min_ls, 2),
         ])
     return lignes
 
@@ -429,9 +442,8 @@ def synthese_reseau(dossier: Dossier) -> List[List[str]]:
             f"{fiche.volume_encode_m3:.1f}",
             res.duree_critique_hm,
             res.temps_vidange_hm if res.temps_vidange_h != float("inf") else "-",
-            "-" if res.surface_infiltration_min_m2 is None
-            else f"{res.surface_infiltration_min_m2:.1f}",
-            "-" if res.debit_ajutage_min_ls is None else f"{res.debit_ajutage_min_ls:.3f}",
+            _minimum(res.surface_infiltration_min_m2, 1),
+            _minimum(res.debit_ajutage_min_ls, 3),
         ])
     return lignes
 

@@ -52,6 +52,17 @@ K_A_VERIFIER_MS = 1e-4
 SOL_PERSONNALISE = "__personnalise__"
 
 
+#: Ce qu'il faut encoder pour qu'un scénario ait un débit de sortie.
+MANQUE_SORTIE = {
+    SCENARIO_TEMPORISATION: "Aucun débit de sortie : encodez le débit d'ajutage (l/s ou l/s/ha).",
+    SCENARIO_DISPERSION: "Aucun débit de sortie : encodez la surface d'infiltration et K.",
+    SCENARIO_MIXTE: "Aucun débit de sortie : encodez la surface d'infiltration et K, "
+                    "ou le débit d'ajutage.",
+    SCENARIO_SEUIL: "Aucun débit de sortie : encodez la surface d'infiltration et K, "
+                    "ou le débit d'ajutage.",
+}
+
+
 def _tuile_minimum(valeur, decimales, res, projet, libelle, unite, couleur, icone,
                    autre_organe: str) -> ft.Control:
     """Tuile d'un minimum, qui dit pourquoi il vaut zéro.
@@ -64,9 +75,12 @@ def _tuile_minimum(valeur, decimales, res, projet, libelle, unite, couleur, icon
         return theme.tuile("—", libelle, unite, couleur, icone,
                            "sans objet pour ce scénario")
     if valeur <= 0:
+        # Le temps affiché par le scénario est celui des deux organes ensemble :
+        # l'attribuer à l'autre organe seul serait faux (9 h 10 au lieu de
+        # 9 h 57 sur un cas d'essai). On dit ce qui est établi : il suffit.
         return theme.tuile("—", libelle, unite, couleur, icone,
-                           theme.fr(f"{autre_organe} seul vidange en "
-                                    f"{res.temps_vidange_hm}"))
+                           theme.fr(f"{autre_organe} suffit à vidanger en moins de "
+                                    f"{projet.temps_vidange_max_h:.0f} h"))
     return theme.tuile(theme.fr(f"{valeur:.{decimales}f}"), libelle, unite, couleur, icone,
                        f"minimum pour vidanger en {projet.temps_vidange_max_h:.0f} h")
 
@@ -223,6 +237,7 @@ class VueDimensionnement(Vue):
             self.etat.scenario_principal = cle
             self.maj_resultats()
 
+        sans_sortie = res.debit_sortant_ls <= 0
         details = [
             ("Durée critique", res.duree_critique_hm),
             ("Pluie", f"{res.hauteur_pluie_mm:.1f} mm"),
@@ -267,6 +282,11 @@ class VueDimensionnement(Vue):
                         spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.END,
                     ),
+                    # Sans aucun débit de sortie, il n'y a pas de pluie critique : le
+                    # « maximum » tombe au bout de la grille (60 jours, 301 mm), des
+                    # chiffres qui ne veulent rien dire. On dit plutôt ce qui manque.
+                    ft.Text(MANQUE_SORTIE[cle], size=11.5, color=theme.ROUGE)
+                    if sans_sortie else
                     ft.Column(
                         [
                             ft.Row([ft.Text(k, size=11, color=theme.GRIS, expand=True),
@@ -275,7 +295,7 @@ class VueDimensionnement(Vue):
                         ],
                         spacing=2,
                     ),
-                    theme.etiquette(
+                    ft.Container(height=0) if sans_sortie else theme.etiquette(
                         "Conforme" if res.conforme else "Non conforme",
                         theme.VERT if res.conforme else theme.ROUGE,
                         theme.VERT_CLAIR if res.conforme else theme.ROUGE_CLAIR,
@@ -504,7 +524,7 @@ class VueDimensionnement(Vue):
             series=[charts.Serie("Volume à maîtriser", pts, charts.BLEU, aire=True)],
             reperes=[charts.Repere(res.volume_m3, theme.nombre(res.volume_m3, 1, "m³ retenus"), charts.ROUGE)],
         )
-        if res.duree_critique_min:
+        if res.duree_critique_min and res.dimensionnable:
             g.reperes.append(charts.Repere(res.duree_critique_min,
                                            f"Durée critique {res.duree_critique_hm}",
                                            charts.ORANGE, vertical=True))

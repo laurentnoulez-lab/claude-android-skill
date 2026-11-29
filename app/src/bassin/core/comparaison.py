@@ -56,8 +56,10 @@ def _ligne(resultat: hydro.Resultat, t: int, periode_projet: int,
     return LigneComparaison(
         periode_retour=t,
         volume_m3=resultat.volume_m3,
-        duree_critique_hm=resultat.duree_critique_hm,
-        temps_vidange_hm=resultat.temps_vidange_hm,
+        # Sans débit de sortie, il n'y a pas de pluie critique : « 60 j » ne
+        # serait que le bout de la grille des durées.
+        duree_critique_hm=resultat.duree_critique_hm if resultat.dimensionnable else "—",
+        temps_vidange_hm=resultat.temps_vidange_hm if resultat.dimensionnable else "—",
         conforme=resultat.conforme,
         de_projet=(t == int(periode_projet)),
         volume_encode_m3=volume_encode,

@@ -725,7 +725,7 @@ class TestLisibiliteRequisConstruit(unittest.TestCase):
         vue = VueDimensionnement(self.page, self.etat)
         vue.afficher()
         textes = [c.value for c in _rechercher(vue.corps, ft.Text) if c.value]
-        self.assertTrue(any("seul vidange en" in t for t in textes),
+        self.assertTrue(any("suffit à vidanger en moins de" in t for t in textes),
                         "un minimum nul devrait dire pourquoi il est nul")
         self.assertFalse(any(t.strip() in ("0,0", "0.0", "0,000") for t in textes),
                          "un minimum nul ne doit plus s'afficher comme une valeur")

@@ -36,6 +36,15 @@ class PasSimulation:
         return max(self.q_entrant_ls - self.q_amont_ls, 0.0)
 
 
+#: Taux de remplissage au-delà duquel l'ouvrage est dit « limite ».
+SEUIL_LIMITE = 0.95
+#: Marge des volumes proposés par l'application (« Reprendre le
+#: dimensionnement », dimensionnement en cascade). Elle doit laisser l'ouvrage
+#: proposé sous le seuil « limite » : avec +5 %, il était rempli à 95,2 % et
+#: l'application jugeait « limite » le volume qu'elle venait de proposer.
+MARGE_PROPOSEE = 1.10
+
+
 @dataclass
 class ResultatSimulation:
     """Sortie d'une simulation d'événement pluvieux sur un bassin."""
@@ -179,7 +188,7 @@ class ResultatSimulation:
             return "DEBORDEMENT"
         if not self.vidange_admissible:
             return "NON CONFORME"
-        if self.taux_remplissage > 0.95:
+        if self.taux_remplissage > SEUIL_LIMITE:
             return "LIMITE"
         return "OK"
 
@@ -934,7 +943,7 @@ class CelluleQDF:
     def statut(self) -> str:
         if not self.accepte:
             return "DEBORDEMENT"
-        if self.taux > 0.95:
+        if self.taux > SEUIL_LIMITE:
             return "LIMITE"
         return "OK"
 

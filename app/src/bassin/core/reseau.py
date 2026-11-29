@@ -419,7 +419,11 @@ class Systeme:
             # De l'eau arrive, mais rien ne la retient : la simulation traite
             # alors l'ouvrage en simple passage. Le dire, sans quoi la synthèse
             # décrit un réseau dont il manque une pièce sans l'annoncer.
-            if o.etude.bassin.volume_total_m3 > 0 or o in sans_versant:
+            # Un bassin isolé n'a pas d'aval à alimenter : l'onglet « Bassin
+            # réel » y demande déjà son volume. Le message, affiché dès
+            # l'ouverture d'un projet neuf, ne faisait qu'inquiéter.
+            if (o.etude.bassin.volume_total_m3 > 0 or o in sans_versant
+                    or len(self.ouvrages) == 1):
                 continue
             messages.append(
                 f"« {o.nom} » n'a aucun volume de temporisation encodé : la simulation le "
@@ -1049,7 +1053,7 @@ class RetenuCascade:
 
 
 def dimensionner_en_cascade(systeme: Systeme,
-                            marge: float = 1.05) -> List["RetenuCascade"]:
+                            marge: float = simulation.MARGE_PROPOSEE) -> List["RetenuCascade"]:
     """Propose un volume pour chaque ouvrage, de l'amont vers l'aval.
 
     L'ordre compte : tant qu'un ouvrage amont surverse, l'ouvrage aval doit

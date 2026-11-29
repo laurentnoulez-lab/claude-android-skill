@@ -583,7 +583,7 @@ class EtatApplication:
             # propre — sinon l'ouvrage proposé déborderait en simulation.
             duree, hauteur = simulation.evenement_critique(self.projet, b)
             volume = max(volume, simulation.volume_requis_m3(self.projet, b, hauteur, duree))
-        b.volume_total_m3 = round(volume * 1.05, 1)
+        b.volume_total_m3 = round(volume * simulation.MARGE_PROPOSEE, 1)
         self.invalider()
 
     def dimensionner_le_reseau(self) -> List[Tuple[str, float]]:

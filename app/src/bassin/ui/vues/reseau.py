@@ -22,6 +22,31 @@ from .base import Vue
 EXUTOIRE_LISTE = "__exutoire__"
 
 
+
+def _minimum_court(valeur, decimales: int) -> str:
+    """Un minimum dans le tableau : « non requis » plutôt qu'un « 0,0 » trompeur."""
+    if valeur is None:
+        return "—"
+    return "non requis" if valeur <= 0 else theme.nombre(valeur, decimales)
+
+
+def _tuile_minimum(valeur, decimales, libelle, unite, couleur, icone, autre_organe,
+                   vidange_max_h, disponible) -> ft.Control:
+    """Tuile d'un minimum, comme dans l'onglet Dimensionnement.
+
+    « 0,0 m² pour vidanger en 48 h » se lisait comme une valeur calculée ;
+    c'est que l'autre organe vidange déjà seul dans le délai.
+    """
+    if not disponible:
+        return theme.tuile("—", libelle, unite, couleur, icone, "à calculer ci-dessus")
+    if valeur is None:
+        return theme.tuile("—", libelle, unite, couleur, icone, "sans objet pour ce scénario")
+    if valeur <= 0:
+        return theme.tuile("—", libelle, unite, couleur, icone,
+                           f"{autre_organe} suffit à vidanger en moins de {vidange_max_h:.0f} h")
+    return theme.tuile(theme.nombre(valeur, decimales), libelle, unite, couleur, icone,
+                       f"pour vidanger en {vidange_max_h:.0f} h")
+
 class VueReseau(Vue):
     titre = "Réseau"
     icone = ft.Icons.ACCOUNT_TREE
@@ -179,19 +204,15 @@ class VueReseau(Vue):
                             "Volume minimal sans surverse", "m³", theme.BLEU, ft.Icons.WATER,
                             f"encodé : {theme.nombre(fiche.volume_encode_m3, 1)} m³"),
                             col={"xs": 12, "sm": 6, "md": 3}),
-                        ft.Container(theme.tuile(
-                            "—" if res.surface_infiltration_min_m2 is None
-                            else theme.nombre(res.surface_infiltration_min_m2, 1),
-                            "Surface d'infiltration minimale", "m²", theme.VERT, ft.Icons.GRASS,
-                            f"pour vidanger en {systeme.temps_vidange_max_h:.0f} h"
-                            if etat.minima_disponibles else "à calculer ci-dessus"),
+                        ft.Container(_tuile_minimum(
+                            res.surface_infiltration_min_m2, 1, "Surface d'infiltration minimale",
+                            "m²", theme.VERT, ft.Icons.GRASS, "l'ajutage",
+                            systeme.temps_vidange_max_h, etat.minima_disponibles),
                             col={"xs": 12, "sm": 6, "md": 3}),
-                        ft.Container(theme.tuile(
-                            "—" if res.debit_ajutage_min_ls is None
-                            else theme.nombre(res.debit_ajutage_min_ls, 3),
-                            "Débit d'ajutage minimal", "l/s", theme.ORANGE, ft.Icons.TUNE,
-                            f"pour vidanger en {systeme.temps_vidange_max_h:.0f} h"
-                            if etat.minima_disponibles else "à calculer ci-dessus"),
+                        ft.Container(_tuile_minimum(
+                            res.debit_ajutage_min_ls, 3, "Débit d'ajutage minimal", "l/s",
+                            theme.ORANGE, ft.Icons.TUNE, "l'infiltration",
+                            systeme.temps_vidange_max_h, etat.minima_disponibles),
                             col={"xs": 12, "sm": 6, "md": 3}),
                         ft.Container(theme.tuile(
                             res.temps_vidange_hm, "Vidange après la pluie", "",
@@ -283,7 +304,7 @@ class VueReseau(Vue):
                     [
                         theme.bouton_secondaire(
                             f"Retenir {theme.nombre(fiche.volume_minimal_m3 * 1.05, 1)} m³ "
-                            "(minimum + 5 %)", ft.Icons.AUTO_FIX_HIGH, reprendre),
+                            "(minimum + 10 %)", ft.Icons.AUTO_FIX_HIGH, reprendre),
                     ],
                     wrap=True, spacing=10))
         return ft.Container(
@@ -327,14 +348,12 @@ class VueReseau(Vue):
                 ft.DataCell(ft.Text(theme.nombre(fiche.aire_ponderee_amont_m2, 0), size=12)),
                 ft.DataCell(ft.Text(theme.nombre(fiche.volume_minimal_m3, 1), size=12)),
                 ft.DataCell(ft.Text(theme.nombre(fiche.volume_encode_m3, 1), size=12)),
-                ft.DataCell(ft.Text(res.duree_critique_hm, size=12)),
+                ft.DataCell(ft.Text(res.duree_critique_hm if res.dimensionnable else "—", size=12)),
                 ft.DataCell(ft.Text(res.temps_vidange_hm, size=12,
                                     color=theme.ROUGE
                                     if res.temps_vidange_h > systeme.temps_vidange_max_h else None)),
-                ft.DataCell(ft.Text("—" if res.surface_infiltration_min_m2 is None
-                                    else theme.nombre(res.surface_infiltration_min_m2, 1), size=12)),
-                ft.DataCell(ft.Text("—" if res.debit_ajutage_min_ls is None
-                                    else theme.nombre(res.debit_ajutage_min_ls, 3), size=12)),
+                ft.DataCell(ft.Text(_minimum_court(res.surface_infiltration_min_m2, 1), size=12)),
+                ft.DataCell(ft.Text(_minimum_court(res.debit_ajutage_min_ls, 3), size=12)),
                 ft.DataCell(ft.Container(
                     ft.Text(theme.LIBELLES_STATUT.get(fiche.statut, fiche.statut), size=11,
                             color=couleur, weight=ft.FontWeight.W_700),

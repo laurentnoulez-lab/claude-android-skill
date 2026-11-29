@@ -314,6 +314,72 @@ def axe_est_temporel(axe_x: str) -> bool:
     return axe_x.lower().startswith(("duree", "durée", "temps"))
 
 
+#: Pas « ronds » d'un axe de temps linéaire [min] : une graduation tous les
+#: 200 min s'affichait « 3h », « 7h », « 10h » — trois heures vingt lue trois
+#: heures. Ces pas tombent sur des durées qu'on lit sans calcul.
+PAS_TEMPS_MIN = (1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720, 1440, 2880,
+                 4320, 7200, 10080, 14400, 20160, 43200, 86400)
+#: Graduations d'un axe de temps logarithmique [min], de la minute aux 60 jours.
+REPERES_TEMPS_LOG = (1, 5, 10, 30, 60, 180, 360, 720, 1440, 4320, 10080, 43200, 86400)
+#: Les mêmes, allégés quand l'axe en porterait trop pour rester lisible.
+REPERES_TEMPS_LOG_ALLEGES = (1, 10, 60, 360, 1440, 10080, 43200)
+
+
+def graduations_x(graphique: "Graphique", xmin: float, xmax: float,
+                  n: int = 6) -> Tuple[List[float], List[str]]:
+    """Graduations et libellés de l'axe des abscisses, pour l'écran comme les rapports.
+
+    Un axe de durée se gradue en durées rondes (30 min, 1 h, 3 h, 1 j…) ;
+    les autres en nombres ronds, décades 1-2-5 en échelle logarithmique.
+    """
+    temps = axe_est_temporel(graphique.axe_x)
+    if not (math.isfinite(xmin) and math.isfinite(xmax)):
+        return [], []
+    if graphique.x_log:
+        if temps:
+            ticks = [v for v in REPERES_TEMPS_LOG if xmin <= v <= xmax]
+            if len(ticks) > 8:
+                ticks = [v for v in REPERES_TEMPS_LOG_ALLEGES if xmin <= v <= xmax]
+        else:
+            ticks = []
+            d = 10 ** math.floor(math.log10(max(xmin, 1e-9)))
+            while d <= xmax * 10:
+                for m in (1, 2, 5):
+                    if xmin <= d * m <= xmax:
+                        ticks.append(d * m)
+                d *= 10
+    elif temps and xmax > xmin:
+        etendue = xmax - xmin
+        pas = next((p for p in PAS_TEMPS_MIN if etendue / p <= n), None)
+        if pas is None:
+            pas = PAS_TEMPS_MIN[-1] * math.ceil(etendue / n / PAS_TEMPS_MIN[-1])
+        v = math.ceil(xmin / pas - 1e-9) * pas
+        ticks = []
+        while v <= xmax + 1e-9:
+            ticks.append(float(v))
+            v += pas
+    else:
+        ticks = graduations(xmin, xmax, n)
+    libelles = ([format_duree_exacte(v) for v in ticks] if temps
+                else [format_nombre(v) for v in ticks])
+    return ticks, libelles
+
+
+def format_duree_exacte(minutes: float) -> str:
+    """Durée d'une graduation, sans arrondi : « 3h », « 1j12h », « 1h30 »."""
+    m = int(round(minutes))
+    if m < 60:
+        return f"{m}min"
+    if m < 1440:
+        h, reste = divmod(m, 60)
+        return f"{h}h" if reste == 0 else f"{h}h{reste:02d}"
+    j, reste = divmod(m, 1440)
+    if reste == 0:
+        return f"{j}j"
+    h, mm = divmod(reste, 60)
+    return f"{j}j{h}h" if mm == 0 else f"{j}j{h}h{mm:02d}"
+
+
 def etiquettes_de_temps(valeurs: Sequence[float]) -> List[str]:
     """Étiquette les graduations d'un axe de temps, sans jamais deux fois la même.
 
@@ -384,20 +450,7 @@ def rendre_png(graphique: Graphique, largeur: int = 900, hauteur: int = 460, ech
     xmin, xmax, ymin, ymax = bornes(graphique)
     cadre = Cadre(marge_g, marge_h, largeur - marge_d, hauteur - marge_b, xmin, xmax, ymin, ymax, graphique.x_log)
 
-    if graphique.x_log:
-        ticks_x: List[float] = []
-        d = 10 ** math.floor(math.log10(max(xmin, 1e-9)))
-        while d <= xmax * 10:
-            for m in (1, 2, 5):
-                v = d * m
-                if xmin <= v <= xmax:
-                    ticks_x.append(v)
-            d *= 10
-    else:
-        ticks_x = graduations(xmin, xmax, 6)
-    duree_en_x = axe_est_temporel(graphique.axe_x)
-    libelles_x = (etiquettes_de_temps(ticks_x) if duree_en_x
-                  else [format_nombre(v) for v in ticks_x])
+    ticks_x, libelles_x = graduations_x(graphique, xmin, xmax, 6)
     for v, etiquette in zip(ticks_x, libelles_x):
         x = cadre.px(v)
         c.ligne(x, cadre.y0, x, cadre.y1, GRIS_CLAIR, 1)
