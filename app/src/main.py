@@ -198,10 +198,11 @@ def main(page: ft.Page) -> None:
         detail = (f"{ouvrages} bassins · " if ouvrages > 1 else "")
         # Virgule décimale, ici comme partout ailleurs : le volume s'y affichait
         # avec un point, seul endroit de l'application à le faire.
+        cible = (f"{etat.ouvrage.nom} : {volume}" if ouvrages
+                 else "sans bassin d'orage, rejet direct à l'exutoire")
         resume.value = theme.fr(
             f"{systeme.commune_nom} · T = {systeme.periode_retour} ans · "
-            f"{systeme.aire_ponderee_m2:.0f} m² actifs · {detail}"
-            f"{etat.ouvrage.nom} : {volume}"
+            f"{systeme.aire_ponderee_m2:.0f} m² actifs · {detail}{cible}"
         )
 
     def enregistrer_en_arriere_plan() -> None:

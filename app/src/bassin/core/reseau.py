@@ -366,14 +366,17 @@ class Systeme:
 
         :attr:`aire_ponderee_m2` décrit ce qui est encodé, orphelins compris ;
         celle-ci décrit ce qui ruisselle vers le réseau, et c'est elle que la
-        simulation met en jeu.
+        simulation met en jeu. Les bassins versants rejetés directement à
+        l'exutoire en font partie : ils ruissellent aussi.
         """
-        return sum(self.aire_ponderee_de(o.id) for o in self.ouvrages)
+        return (sum(self.aire_ponderee_de(o.id) for o in self.ouvrages)
+                + sum(bv.aire_ponderee_m2 for bv in self.versants_a_l_exutoire()))
 
     @property
     def aire_routee_m2(self) -> float:
-        """Surface incidente effectivement raccordée à un ouvrage."""
-        return sum(self.aire_de(o.id) for o in self.ouvrages)
+        """Surface incidente raccordée à un ouvrage ou directement à l'exutoire."""
+        return (sum(self.aire_de(o.id) for o in self.ouvrages)
+                + sum(bv.aire_totale_m2 for bv in self.versants_a_l_exutoire()))
 
     def aire_ponderee_amont_m2(self, identifiant: str) -> float:
         """Surface active qui transite par les ouvrages situés en amont."""
@@ -1183,6 +1186,13 @@ class SimulationSysteme:
     hauteur_mm: float
     periode_retour: int
     resultats: List[Tuple[Ouvrage, simulation.ResultatSimulation]] = field(default_factory=list)
+    #: Ruissellement des bassins versants rejetés directement à l'exutoire [m³].
+    volume_direct_m3: float = 0.0
+
+    @property
+    def sans_ouvrage(self) -> bool:
+        """Projet sans bassin d'orage : tout part directement à l'exutoire."""
+        return not self.resultats
 
     @property
     def volume_stocke_m3(self) -> float:
@@ -1194,7 +1204,8 @@ class SimulationSysteme:
 
     @property
     def volume_ruissele_m3(self) -> float:
-        return sum(r.volume_ruissele_m3 for _, r in self.resultats)
+        """Tout le ruissellement de l'averse, bassins versants directs compris."""
+        return sum(r.volume_ruissele_m3 for _, r in self.resultats) + self.volume_direct_m3
 
     @property
     def temps_vidange_max_h(self) -> float:
@@ -1255,6 +1266,8 @@ def simuler(systeme: Systeme, duree_min: float, periode_retour: Optional[int] = 
                                  n_points=n_points, apport=apport, pas_actifs=pas_actifs,
                                  paliers=paliers)
         sortie.resultats.append((o, res))
+    sortie.volume_direct_m3 = sum(hydrogramme_versant(bv, hauteur, duree_min).volume_m3
+                                  for bv in systeme.versants_a_l_exutoire())
     return sortie
 
 
@@ -1271,6 +1284,12 @@ def duree_critique_systeme(systeme: Systeme, periode_retour: Optional[int] = Non
 
     systeme.synchroniser()
     rp = periode_retour or systeme.periode_retour
+    if not systeme.ouvrages:
+        # Rien à stocker ni à faire déborder : l'averse la plus défavorable est
+        # celle qui donne la plus forte pointe à l'exutoire.
+        from . import hydrogrammes
+
+        return hydrogrammes.pointe_exutoire(systeme, rp)[1]
     src = rainfall.SourcePluie(systeme.commune_ins, rp, systeme.source_pluie)
     durees = src.durees_de_balayage(hydro.DUREE_MIN, hydro.DUREE_MAX, hydro.PAS_DUREE)
     noeuds = systeme.noeuds()

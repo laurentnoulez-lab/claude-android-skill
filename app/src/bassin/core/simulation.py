@@ -74,6 +74,10 @@ class ResultatSimulation:
     #: bloc, chaque bassin versant étendu par son nom, ouvrages amont. Pour les
     #: graphiques : leur somme est le débit entrant des pas de calcul.
     composantes: List[Tuple[str, "Apport"]] = field(default_factory=list)
+    #: Composante par composante, le même débit tracé sans paliers : bloc de
+    #: pluie et hydrogrammes exacts des bassins versants étendus ; ``None``
+    #: pour l'apport des ouvrages amont, qui reste en paliers.
+    courbes_exactes: List[Optional[List[Tuple[float, float]]]] = field(default_factory=list)
 
     @property
     def volume_entrant_total_m3(self) -> float:
@@ -856,19 +860,25 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     res.q_entrant_ls = q_in
     res.q_amont_max_ls = max((q for _, _, q in amont_seul.segments), default=0.0)
     composantes: List[Tuple[str, Apport]] = []
+    exactes: List[Optional[List[Tuple[float, float]]]] = []
     if q_in > 0:
         composantes.append(("Ruissellement en bloc" if differes.segments
                             else "Ruissellement des bassins versants",
                             Apport([(0.0, duree_pluie_min, q_in)])))
+        exactes.append([(0.0, 0.0), (0.0, q_in), (duree_pluie_min, q_in),
+                        (duree_pluie_min, 0.0)])
     if differes.segments:
         from . import concentration
 
         for spec in projet.ruissellements_differes:
             composantes.append((spec.nom, concentration.hydrogramme(spec, hauteur_mm,
                                                                     duree_pluie_min, paliers)))
+            exactes.append(spec.courbe(hauteur_mm, duree_pluie_min))
     if amont_seul.segments:
         composantes.append(("Ouvrages amont", amont_seul))
+        exactes.append(None)
     res.composantes = composantes
+    res.courbes_exactes = exactes
 
     # Horizon : l'averse, puis la vidange estimée. Un ouvrage sans volume ne
     # retient rien : il n'a pas de vidange à attendre.

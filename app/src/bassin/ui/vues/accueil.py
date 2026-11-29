@@ -73,6 +73,24 @@ class VueAccueil(Vue):
         tous_encodes = bool(fiches) and len(encodes) == len(fiches)
         conformes = tous_encodes and all(
             f.statut in ("OK", "LIMITE") and f.resultat.conforme for f in fiches)
+        if not ouvrages:
+            # Projet sans bassin d'orage : sol, ouvrages et vérification n'ont
+            # pas d'objet — les débits se lisent à la Synthèse.
+            sans_objet = "sans objet : aucun bassin d'orage, rejet direct à l'exutoire"
+            return [
+                (ETAPES[0][0], ETAPES[0][1], identifie,
+                 f"{systeme.nom_projet} · {systeme.commune_nom}" if identifie
+                 else "donnez un nom au projet"),
+                (ETAPES[1][0], ETAPES[1][1], surfaces,
+                 theme.fr(f"{systeme.aire_ponderee_m2:.0f} m² actifs sur "
+                          f"{len(systeme.bassins_versants)} bassin(s) versant(s)") if surfaces
+                 else "aucune surface encodée"),
+                (ETAPES[2][0], ETAPES[2][1], surfaces, sans_objet),
+                (ETAPES[3][0], ETAPES[3][1], surfaces, sans_objet),
+                ("Lire les débits à l'exutoire", ETAPES[4][1], surfaces,
+                 "pointe maximale et pluie la plus défavorable"),
+                (ETAPES[5][0], ETAPES[5][1], False, "Excel, Word et PDF"),
+            ]
         return [
             (ETAPES[0][0], ETAPES[0][1], identifie,
              f"{systeme.nom_projet} · {systeme.commune_nom}" if identifie
@@ -126,12 +144,43 @@ class VueAccueil(Vue):
                 colors=["#0B2A6F", "#1D4ED8", "#0891B2"]),
         )
 
+    def _tuiles_sans_ouvrage(self) -> ft.Control:
+        """Projet sans bassin d'orage : surface, pointe à l'exutoire et sa pluie."""
+        from ...core import hydrogrammes as hg
+
+        systeme = self.etat.systeme
+        try:
+            pointe, duree = hg.pointe_exutoire(systeme)
+            src = rainfall.SourcePluie(systeme.commune_ins, systeme.periode_retour,
+                                       systeme.source_pluie)
+            hauteur = src.hauteur(duree)
+        except Exception:
+            pointe, duree, hauteur = 0.0, 0.0, 0.0
+        tuiles = [
+            theme.tuile(f"{systeme.aire_ponderee_m2:.0f}", "Surface active", "m²",
+                        theme.BLEU, ft.Icons.LANDSCAPE,
+                        f"{len(systeme.bassins_versants)} bassin(s) versant(s)"),
+            theme.tuile("0", "Bassins d'orage", "", theme.BLEU_FONCE, ft.Icons.WATER,
+                        "rejet direct à l'exutoire"),
+            theme.tuile(theme.fr(f"{pointe:.1f}") if pointe > 0 else "—",
+                        "Pointe maximale à l'exutoire", "l/s", theme.VERT, ft.Icons.FOREST,
+                        f"pluie de {hg.libelle_duree_precise(duree)}" if pointe > 0 else ""),
+            theme.tuile(theme.fr(f"{hauteur:.1f}") if pointe > 0 else "—",
+                        "Pluie la plus défavorable", "mm", theme.BLEU, ft.Icons.WATER_DROP_OUTLINED,
+                        f"T = {systeme.periode_retour} ans"),
+        ]
+        return ft.ResponsiveRow(
+            [ft.Container(t, col={"xs": 6, "md": 3}) for t in tuiles],
+            spacing=12, run_spacing=12)
+
     def _tuiles(self) -> ft.Control:
         systeme = self.etat.systeme
         fiches = self._fiches()
         cumul = sum(f.volume_minimal_m3 for f in fiches)
         defini = all(f.minimum_defini for f in fiches)
         encode = sum(f.volume_encode_m3 for f in fiches)
+        if not systeme.ouvrages:
+            return self._tuiles_sans_ouvrage()
         tuiles = [
             theme.tuile(f"{systeme.aire_ponderee_m2:.0f}", "Surface active", "m²",
                         theme.BLEU, ft.Icons.LANDSCAPE,

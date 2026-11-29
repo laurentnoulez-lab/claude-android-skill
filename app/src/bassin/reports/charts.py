@@ -236,7 +236,39 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
     éventuelle fait bondir le débit entrant.
     """
     suffixe = " [l/s]" if unites else ""
-    if getattr(sim, "avec_grands_bassins", False):
+    exactes = list(getattr(sim, "courbes_exactes", None) or [])
+    if getattr(sim, "avec_grands_bassins", False) and len(exactes) == len(sim.composantes):
+        # Bassins versants étendus : chaque hydrogramme est tracé exactement,
+        # sans les paliers du calcul (même pointe, mêmes volumes) ; le total
+        # entrant en est la somme exacte, apport amont compris.
+        from ..core.hydrogrammes import _somme_exacte
+
+        palette = [ORANGE, (14, 116, 144), (190, 24, 93), (77, 124, 15), (161, 98, 7),
+                   (71, 85, 105)]
+        fin = sim.pas[-1].t_min if sim.pas else 0.0
+        series = []
+        lisses, marches = [], []
+        n_bv = 0
+        for i, (nom, apport) in enumerate(sim.composantes):
+            if nom.startswith("Ruissellement ") and i == 0:
+                couleur = BLEU
+            elif nom == "Ouvrages amont" and i == len(sim.composantes) - 1 and sim.avec_amont:
+                couleur, nom = VIOLET, "Apport du bassin amont"
+            else:
+                couleur = palette[n_bv % len(palette)]
+                n_bv += 1
+            courbe = exactes[i]
+            if courbe is None:
+                marches.append(apport)
+                points = [(p.t_min, p.q_composantes[i]) for p in sim.pas]
+            else:
+                lisses.append(courbe)
+                points = _jusqu_a(courbe, fin)
+            series.append(Serie(f"{nom}{suffixe}", points, couleur))
+        series.append(Serie(f"Total entrant{suffixe}",
+                            _jusqu_a(_somme_exacte(lisses, marches), fin), BLEU_CLAIR,
+                            pointilles=True))
+    elif getattr(sim, "avec_grands_bassins", False):
         # Bassins versants étendus : chaque hydrogramme est tracé pour lui-même,
         # le total entrant en pointillés.
         palette = [ORANGE, (14, 116, 144), (190, 24, 93), (77, 124, 15), (161, 98, 7),
@@ -266,6 +298,10 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
                          [(p.t_min, p.q_entrant_ls) for p in sim.pas], BLEU_CLAIR,
                          pointilles=True),
         ]
+    elif len(exactes) == 1 and exactes[0] is not None and sim.pas:
+        # Une pluie en bloc : un créneau, fronts verticaux compris.
+        series = [Serie(f"Débit entrant{suffixe}", _jusqu_a(exactes[0], sim.pas[-1].t_min),
+                        BLEU)]
     else:
         series = [Serie(f"Débit entrant{suffixe}",
                                [(p.t_min, p.q_entrant_ls) for p in sim.pas], BLEU)]
@@ -274,6 +310,14 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
     series.append(Serie(f"Débordement{suffixe}",
                                [(p.t_min, p.q_debordement_ls) for p in sim.pas], ROUGE))
     return series
+
+
+def _jusqu_a(points, fin: float):
+    """Une courbe prolongée à zéro jusqu'à la fin de la simulation."""
+    points = list(points)
+    if points and points[-1][0] < fin:
+        points.append((fin, points[-1][1] if points[-1][1] == 0 else 0.0))
+    return points
 
 
 def format_nombre(v: float) -> str:

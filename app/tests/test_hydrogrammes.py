@@ -193,3 +193,84 @@ def _parcourir(controle, profondeur=0):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSystemeSansOuvrage(unittest.TestCase):
+    """Synthèse d'un projet sans bassin d'orage : pointe, pluie, volume, courbe."""
+
+    def setUp(self):
+        self.s = reseau.systeme_neuf()                 # Bütgenbach, T = 25 ans
+        bv = self.s.bassins_versants[0]
+        for x in bv.surfaces:
+            x.aire_m2 = 0.0
+        bv.surfaces.append(SurfaceIncidente("prairies", 0.8, 30000.0))      # 24 000 m²
+        bv.loi_concentration, bv.tc_min = "lineaire", 30.0
+        bv.retard_actif, bv.retard_min = True, 25.0
+        b2 = reseau.BassinVersant(id="bv2", nom="aval",
+                                  surfaces=[SurfaceIncidente("voirie", 0.9, 5000.0)])
+        self.s.bassins_versants.append(b2)
+        self.s.synchroniser()
+        for o in list(self.s.ouvrages):
+            self.s.ouvrages.remove(o)
+        bv.bassin_id = b2.bassin_id = reseau.VERS_EXUTOIRE
+        self.s.synchroniser()
+
+    def test_pluie_la_plus_defavorable_et_volume(self):
+        sim = reseau.simuler_evenement_critique(self.s)
+        # Rectangle : la pointe du grand bassin versant culmine pour D = t_c, et
+        # domine celle du petit (h(10) · 4 500 / 600).
+        self.assertEqual(sim.duree_min, 30.0)
+        q_grand = hauteur("63013", 25, 30.0) * 24000.0 / 1800.0
+        self.assertGreater(q_grand, hauteur("63013", 25, 10.0) * 4500.0 / 600.0)
+        self.assertAlmostEqual(hg.pointe_exutoire(self.s)[0], q_grand, places=6)
+        self.assertTrue(sim.sans_ouvrage)
+        self.assertAlmostEqual(sim.volume_ruissele_m3,
+                               hauteur("63013", 25, 30.0) * 28500.0 / 1000.0, places=6)
+
+    def test_ecran_de_synthese(self):
+        from test_ui import PageFactice, textes
+        from bassin.ui.state import EtatApplication
+        from bassin.ui.vues.synthese import VueSynthese
+
+        etat = EtatApplication()
+        etat.systeme = self.s
+        etat.invalider()
+        vue = VueSynthese(PageFactice(), etat)
+        vue.afficher()
+        sim = etat.simulation_systeme
+        controles = vue._resultats_simulation(sim)
+        lus = [t for c in controles for t in textes(c)] + textes(vue.corps)
+        self.assertTrue(any("Pointe à l'exutoire" in t for t in lus), lus)
+        self.assertTrue(any("pointe maximale à l'exutoire" in t.lower() for t in lus), lus)
+        self.assertFalse(any("Somme des pointes" in t for t in lus))
+        self.assertFalse(any("Ruisselé : 0,0" in t for t in lus))
+        # Courbe de l'exutoire : elle part de zéro, suit le créneau du petit
+        # bassin versant (aucune pente fictive depuis l'origine) et culmine à
+        # la pointe annoncée.
+        g = vue._graphique_exutoire(sim)
+        pts = g.series[0].points
+        self.assertEqual(pts[0], (0.0, 0.0))
+        q2 = hauteur("63013", 25, 30.0) * 4500.0 / 1800.0
+        for t in (1.0, 10.0, 20.0):                    # avant l'arrivée du grand BV
+            self.assertAlmostEqual(hg._lire(pts, t)[0], q2, places=6)
+        self.assertAlmostEqual(max(y for _, y in pts), hg.pointe_exutoire(self.s)[0], places=6)
+
+
+class TestSeriesDebitsLisses(unittest.TestCase):
+    def test_grand_bassin_versant_trace_exact(self):
+        from bassin.reports import charts
+
+        s = exemple.systeme_demonstration()
+        bv = s.bassins_versants[0]
+        bv.loi_concentration, bv.tc_min = "parabolique", 25.0
+        s.synchroniser()
+        sim = reseau.simuler(s, 20.0)
+        res = next(r for o, r in sim.resultats if bv.nom in [n for n, _ in r.composantes])
+        series = {x.nom: x for x in charts.series_debits(res)}
+        courbe = series[bv.nom].points
+        # Pointe exacte d'une pluie courte (d = 0,8) : Q₀ · (2d − d²).
+        q0 = hauteur("63013", 25, 20.0) * bv.aire_ponderee_m2 / (60.0 * 20.0)
+        self.assertAlmostEqual(max(y for _, y in courbe), q0 * (1.6 - 0.64), places=6)
+        # Le total entrant est la somme exacte des composantes.
+        total = max(y for _, y in series["Total entrant"].points)
+        self.assertGreaterEqual(total + 1e-9, max(y for _, y in courbe))

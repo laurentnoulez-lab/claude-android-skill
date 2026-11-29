@@ -13,7 +13,7 @@ from typing import List
 
 import flet as ft
 
-from ...core import hydro, rainfall, reseau as coeur
+from ...core import hydro, hydrogrammes as hg, rainfall, reseau as coeur
 from ...reports import charts, schema as schema_module
 from .. import graphiques, schema_flet, theme
 from ..schema_flet import indication_clic
@@ -74,8 +74,44 @@ class VueSynthese(Vue):
         )
 
     # ---------------------------------------------------------- vue d'ensemble
+    def _tuiles_sans_ouvrage(self) -> ft.Control:
+        """Projet sans bassin d'orage : surface, pointe à l'exutoire, pluie, volume."""
+        systeme = self.etat.systeme
+        sim = self.etat.simulation_systeme
+        pointe, duree = hg.pointe_exutoire(systeme)
+        routee = systeme.aire_ponderee_routee_m2
+        return ft.ResponsiveRow(
+            [
+                ft.Container(theme.tuile(
+                    theme.nombre(routee, 0), "Surface active du système", "m²",
+                    theme.ARDOISE, ft.Icons.LANDSCAPE,
+                    f"sur {theme.nombre(systeme.aire_routee_m2, 0)} m² incidents"),
+                    col={"xs": 12, "sm": 6, "md": 3}),
+                ft.Container(theme.tuile(
+                    theme.nombre(pointe, 1), "Pointe maximale à l'exutoire", "l/s",
+                    theme.VERT, ft.Icons.FOREST,
+                    f"pluie de {hg.libelle_duree_precise(duree)}, la plus défavorable"),
+                    col={"xs": 12, "sm": 6, "md": 3}),
+                ft.Container(theme.tuile(
+                    theme.nombre(sim.hauteur_mm, 1) if sim else "—",
+                    "Pluie la plus défavorable", "mm", theme.BLEU,
+                    ft.Icons.WATER_DROP_OUTLINED,
+                    (f"{hg.libelle_duree_precise(sim.duree_min)} · T = {sim.periode_retour} ans"
+                     if sim else "")),
+                    col={"xs": 12, "sm": 6, "md": 3}),
+                ft.Container(theme.tuile(
+                    theme.nombre(sim.volume_ruissele_m3, 1) if sim else "—",
+                    "Volume ruisselé", "m³", theme.ARDOISE, ft.Icons.SHOWER,
+                    "rejeté à l'exutoire pour cette pluie"),
+                    col={"xs": 12, "sm": 6, "md": 3}),
+            ],
+            spacing=12, run_spacing=12,
+        )
+
     def _tuiles(self) -> ft.Control:
         systeme = self.etat.systeme
+        if not systeme.ouvrages:
+            return self._tuiles_sans_ouvrage()
         fiches = self.etat.fiches
         sim = self.etat.simulation_systeme
         minimal = sum(f.volume_minimal_m3 for f in fiches)
@@ -174,7 +210,10 @@ class VueSynthese(Vue):
 
         return ft.Column(
             [
-                ft.Text("La durée critique n'est pas la même pour tous les ouvrages : un "
+                ft.Text("Projet sans bassin d'orage : la durée « la plus défavorable pour "
+                        "le système » est celle qui donne la plus forte pointe à l'exutoire."
+                        if not systeme.ouvrages else
+                        "La durée critique n'est pas la même pour tous les ouvrages : un "
                         "petit bassin versant imperméable culmine en quelques minutes, un "
                         "grand ensemble tamponné en plusieurs heures. La durée « la plus "
                         "défavorable pour le système » est celle qui met le plus de volume "
@@ -197,6 +236,9 @@ class VueSynthese(Vue):
 
     def _resultats_simulation(self, sim) -> List[ft.Control]:
         systeme = self.etat.systeme
+        exutoire = self._courbe_exutoire(sim)
+        if sim.sans_ouvrage:
+            return self._resultats_sans_ouvrage(sim, exutoire)
         lignes = []
         for ouvrage, res in sim.resultats:
             couleur, fond = theme.COULEURS_STATUT.get(res.statut, (theme.GRIS, theme.GRIS_CLAIR))
@@ -277,8 +319,48 @@ class VueSynthese(Vue):
                 "alerte"))
         return [entete, tableau] + avis + [
             graphiques.construire(self._graphique_niveaux(sim), 280),
-            graphiques.construire(self._graphique_exutoire(sim), 220),
+            graphiques.construire(self._graphique_exutoire(sim, exutoire), 220),
         ]
+
+    def _resultats_sans_ouvrage(self, sim, exutoire) -> List[ft.Control]:
+        """Sans bassin d'orage : ni stockage ni débordement, seulement des débits."""
+        pointe = max((y for _, y in exutoire), default=0.0)
+        entete = ft.Row(
+            [
+                theme.etiquette(
+                    theme.fr(f"Averse : {sim.hauteur_mm:.1f} mm en "
+                             f"{hg.libelle_duree_precise(sim.duree_min)}"),
+                    theme.BLEU, theme.BLEU_CLAIR, ft.Icons.WATER_DROP_OUTLINED),
+                theme.etiquette(f"T = {sim.periode_retour} ans", theme.ARDOISE,
+                                theme.GRIS_CLAIR, ft.Icons.EVENT_REPEAT),
+                theme.etiquette(
+                    theme.fr(f"Ruisselé : {sim.volume_ruissele_m3:.1f} m³"), theme.GRIS,
+                    theme.GRIS_CLAIR, ft.Icons.SHOWER),
+                theme.etiquette(
+                    theme.fr(f"Pointe à l'exutoire : {pointe:.1f} l/s"), theme.VERT,
+                    theme.VERT_CLAIR, ft.Icons.FOREST),
+            ],
+            wrap=True, spacing=8, run_spacing=8,
+        )
+        return [
+            entete,
+            theme.message("Projet sans bassin d'orage : le ruissellement de chaque bassin "
+                          "versant rejoint directement l'exutoire, sans laminage ni "
+                          "stockage.", "info"),
+            graphiques.construire(self._graphique_exutoire(sim, exutoire), 240),
+        ]
+
+    def _courbe_exutoire(self, sim) -> List[tuple]:
+        """Débit à l'exutoire pour l'averse simulée, tracé sans paliers.
+
+        Même calcul que la fenêtre « Débits » de l'exutoire : hydrogrammes
+        exacts des bassins versants directs, rejets des ouvrages terminaux.
+        """
+        try:
+            res = hg.exutoire(self.etat.systeme, [sim.duree_min], sim.periode_retour)
+            return list(res.courbes[hg.DEBIT][0].points)
+        except Exception:
+            return []
 
     def _graphique_niveaux(self, sim) -> charts.Graphique:
         """Le remplissage de chaque ouvrage sur le même axe de temps."""
@@ -298,15 +380,16 @@ class VueSynthese(Vue):
         )
         return g
 
-    def _graphique_exutoire(self, sim) -> charts.Graphique:
-        """Ce que le réseau rejette réellement au milieu naturel."""
-        apport = coeur.debit_a_l_exutoire_ls(self.etat.systeme, sim.hauteur_mm, sim.duree_min)
-        points = [(0.0, apport.debit_ls(0.0))]
-        for t0, t1, q in apport.segments:
-            points.append((t0, q))
-            points.append((t1, q))
-        if not apport.segments:
-            points.append((sim.duree_min, 0.0))
+    def _graphique_exutoire(self, sim, points=None) -> charts.Graphique:
+        """Ce que le réseau rejette réellement au milieu naturel.
+
+        Les points venaient des paliers de calcul, reliés sans repasser par
+        zéro : une pente fictive partait de l'origine jusqu'à l'arrivée de
+        l'eau, et la courbe montait en escalier. Elle est désormais exacte."""
+        if points is None:
+            points = self._courbe_exutoire(sim)
+        if not points:
+            points = [(0.0, 0.0), (sim.duree_min, 0.0)]
         return charts.Graphique(
             titre="Débit rejeté à l'exutoire",
             axe_x="Temps [min]",
@@ -335,5 +418,7 @@ class VueSynthese(Vue):
         if self.etat.systeme.aire_ponderee_m2 > 0:
             blocs.append(theme.section("Simulation du système complet", self._simulateur(),
                                        ft.Icons.SCIENCE,
-                                       "Tous les ouvrages pour la même averse"))
+                                       "Tous les ouvrages pour la même averse"
+                                       if self.etat.systeme.ouvrages else
+                                       "Tous les bassins versants pour la même averse"))
         return blocs

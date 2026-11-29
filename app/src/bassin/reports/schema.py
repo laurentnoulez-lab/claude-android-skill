@@ -395,8 +395,12 @@ def _notes(systeme, fiches, simulation_systeme) -> List[str]:
     notes.append(fr(f"Surface active totale : {systeme.aire_ponderee_m2:.0f} m² "
                     f"sur {systeme.aire_totale_m2:.0f} m² incidents "
                     f"(C moyen {systeme.coefficient_moyen:.3f})."))
-    notes.append(fr(f"Volume de temporisation encodé : {systeme.volume_total_m3:.1f} m³ "
-                    f"sur {len(systeme.ouvrages)} ouvrage(s)."))
+    if systeme.ouvrages:
+        notes.append(fr(f"Volume de temporisation encodé : {systeme.volume_total_m3:.1f} m³ "
+                        f"sur {len(systeme.ouvrages)} ouvrage(s)."))
+    else:
+        notes.append("Aucun bassin d'orage : chaque bassin versant se rejette directement à "
+                     "l'exutoire.")
     if fiches:
         sans_vidange = [f.nom for f in fiches if not f.minimum_defini]
         if sans_vidange:

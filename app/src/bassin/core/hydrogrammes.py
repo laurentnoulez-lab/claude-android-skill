@@ -409,6 +409,52 @@ def pointe_versant(systeme: reseau.Systeme, identifiant: str,
                         <= spec.k_duree_max_min + 1.0))
 
 
+def pointe_exutoire(systeme: reseau.Systeme,
+                    periode_retour: Optional[int] = None) -> Tuple[float, float]:
+    """Projet sans bassin d'orage : plus forte pointe à l'exutoire [l/s] et
+    durée de pluie qui la produit [min].
+
+    La pointe d'une durée est lue sur la somme des hydrogrammes exacts des
+    bassins versants, charnières comprises (décalages compris : leurs pointes
+    ne coïncident pas forcément). Au-delà de la plus longue durée « r + t_c » ou durée limite de
+    k, tous les bassins versants envoient ensemble k · i · S_active, qui ne fait
+    que décroître : la recherche s'arrête là. Pas de 0,5 min, puis 0,1 min
+    autour du meilleur.
+    """
+    systeme.synchroniser()
+    versants = systeme.versants_a_l_exutoire()
+    src = _source(systeme, periode_retour)
+    if not versants:
+        return 0.0, DUREE_POINTE_MIN
+    fin = DUREE_POINTE_MIN
+    for bv in versants:
+        spec = concentration.specification(bv)
+        if spec is not None:
+            fin = max(fin, spec.retard_min + (spec.tc_min if spec.etale else 0.0),
+                      spec.k_duree_max_min if spec.k < 1.0 else 0.0)
+    fin += 30.0
+
+    def pointe(d: float) -> float:
+        h = src.hauteur(d)
+        courbe = _somme_exacte([reseau.courbe_versant(bv, h, d, 24) for bv in versants], [])
+        return max(y for _, y in courbe)
+
+    def balayer(debut: float, arret: float, pas: float, meilleur):
+        n = int(round((arret - debut) / pas))
+        for i in range(n + 1):
+            d = round(debut + i * pas, 1)
+            if d < DUREE_POINTE_MIN:
+                continue
+            q = pointe(d)
+            if q > meilleur[0] * (1.0 + 1e-12):
+                meilleur = (q, d)
+        return meilleur
+
+    meilleur = balayer(DUREE_POINTE_MIN, fin, 0.5, (-1.0, DUREE_POINTE_MIN))
+    meilleur = balayer(meilleur[1] - 0.5, meilleur[1] + 0.5, PAS_POINTE_MIN, meilleur)
+    return meilleur
+
+
 def libelle_duree_precise(duree_min: float) -> str:
     """Comme :func:`libelle_duree`, mais au dixième de minute : « 17,1 min »,
     « 1 h 15,3 ». Une durée entière s'écrit comme d'habitude."""
