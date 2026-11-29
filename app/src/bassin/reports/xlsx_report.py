@@ -18,7 +18,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.workbook.defined_name import DefinedName
 
-from ..core import hydro as _hydro, rainfall
+from ..core import concentration, hydro as _hydro, rainfall, reseau
 from ..core.model import (
     LIBELLES_SCENARIOS,
     SCENARIO_DISPERSION,
@@ -295,6 +295,11 @@ def _classeur_sans_ouvrage(dossier: Dossier) -> Workbook:
                 "bassin d'orage. Valeurs calculées par l'application.")
     ws["A2"].font = Font(italic=True, color="475569")
     ligne = _tableau(ws, 4, synthese_versants(dossier), {})
+    for bv in s.bassins_versants:
+        for detail in concentration.details(bv):
+            c = ws.cell(row=ligne, column=1, value=f"« {bv.nom} » — {detail}")
+            c.font = Font(italic=True, color="9A3412")
+            ligne += 1
     ligne = _tableau(ws, ligne + 1, debits_sans_ouvrage(dossier), {})
     return wb
 
@@ -769,8 +774,10 @@ def _feuille_versants(wb: Workbook, dossier: Dossier) -> Tuple[
         debut = ligne
         for surface in versant.surfaces:
             ws.cell(row=ligne, column=1, value=versant.nom if ligne == debut else "")
-            ws.cell(row=ligne, column=2,
-                    value=(aval.nom if aval is not None else "non raccordé") if ligne == debut else "")
+            raccord = (aval.nom if aval is not None else
+                       "exutoire (direct)" if versant.bassin_id == reseau.VERS_EXUTOIRE
+                       else "non raccordé")
+            ws.cell(row=ligne, column=2, value=raccord if ligne == debut else "")
             ws.cell(row=ligne, column=3, value=surface.libelle)
             ws.cell(row=ligne, column=4, value=surface.coefficient).number_format = "0.00"
             ws.cell(row=ligne, column=5, value=surface.aire_m2).number_format = "0"
@@ -794,6 +801,12 @@ def _feuille_versants(wb: Workbook, dossier: Dossier) -> Tuple[
             ws.cell(row=ligne, column=5,
                     value=f"=SUM(E{debut}:E{ligne - 1})").number_format = "0"
             totaux[versant.id] = ligne
+            ligne += 1
+        # Options « grand bassin versant » : k, forme et t_c, décalage — de quoi
+        # relire l'hydrogramme sans rouvrir l'application.
+        for detail in concentration.details(versant):
+            c = ws.cell(row=ligne, column=3, value=f"Grand bassin versant — {detail}")
+            c.font = Font(italic=True, color="9A3412")
             ligne += 1
         ligne += 1
 
@@ -1624,7 +1637,9 @@ def _feuille_reseau(wb: Workbook, dossier: Dossier,
         aval = systeme.ouvrage(versant.bassin_id)
         r_total = (totaux_versants or {}).get(versant.id)
         ws.cell(row=ligne, column=1, value=versant.nom)
-        ws.cell(row=ligne, column=2, value=aval.nom if aval is not None else "non raccordé")
+        ws.cell(row=ligne, column=2, value=(
+            aval.nom if aval is not None else
+            "exutoire (direct)" if versant.bassin_id == reseau.VERS_EXUTOIRE else "non raccordé"))
         if r_total:
             src = _ref("Bassins versants")
             ws.cell(row=ligne, column=3, value=f"={src}!$E${r_total}").number_format = "0"

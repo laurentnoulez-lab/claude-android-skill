@@ -7,6 +7,7 @@ from typing import List, Sequence
 from ..core import hydro, rainfall
 from ..core.model import LIBELLES_SCENARIOS
 from ..core import rapport as mod_rapport
+from ..core import reseau as reseau_mod
 from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .docx_writer import Cellule, DocxBuilder
@@ -85,7 +86,6 @@ def _w_conclusion(doc, dossier, titre, sous_titre, reseau, chapitres):
         # La conclusion d'un rapport de réseau porte sur le réseau : résumer le
         # seul ouvrage courant laisserait croire que l'étude s'arrête à lui.
         systeme = dossier.systeme
-        cumul = sum(f.volume_minimal_m3 for f in dossier.fiches)
         encode = sum(f.volume_encode_m3 for f in dossier.fiches)
         doc.paragraphe(
             f"Pour la commune de {p.commune_nom} et une période de retour de "
@@ -94,7 +94,8 @@ def _w_conclusion(doc, dossier, titre, sous_titre, reseau, chapitres):
             f"{systeme.aire_ponderee_m2:.0f} m² de surface active, et "
             f"{len(systeme.ouvrages)} bassins d'orage."
         )
-        doc.paragraphe(f"Volume de temporisation minimal cumulé : {cumul:.1f} m³ "
+        doc.paragraphe(f"Volume de temporisation minimal cumulé : "
+                       f"{reseau_mod.volume_minimal_cumule_texte(dossier.fiches)} "
                        f"(encodé : {encode:.1f} m³).", puce=True)
         for sous in chapitres:
             r = sous.resultat_principal
@@ -194,9 +195,10 @@ def _section_reseau(doc, dossier, titre=None, sous_titre=None,
     schema = mod_schema.construire(systeme, dossier.fiches, dossier.simulation_systeme)
     doc.paragraphe(schema.sous_titre, gras=True)
     sous_titre("Raccordements")
-    doc.paragraphe("Un bassin versant se raccorde à un seul bassin d'orage ; un bassin d'orage "
-                   "se déverse dans un autre bassin ou à l'exutoire. Les collecteurs sont "
-                   "supposés véhiculer tout le débit et les temps de parcours sont négligés.")
+    doc.paragraphe("Un bassin versant se rejette dans un bassin d'orage ou directement à "
+                   "l'exutoire ; un bassin d'orage se déverse dans un autre bassin ou à "
+                   "l'exutoire. Les collecteurs sont supposés véhiculer tout le débit ; les "
+                   "temps de parcours sont négligés, sauf décalage encodé par bassin versant.")
     for ligne in mod_schema.arbre_texte(systeme, dossier.fiches):
         doc.paragraphe(ligne, taille=17)
     for note in schema.notes:
@@ -632,12 +634,12 @@ def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
     )
 
     if dossier.reseau_multiple and dossier.fiches:
-        cumul = sum(f.volume_minimal_m3 for f in dossier.fiches)
         encode_total = sum(f.volume_encode_m3 for f in dossier.fiches)
         vidange = max((f.resultat.temps_vidange_h for f in dossier.fiches), default=0.0)
         conforme = all(f.resultat.conforme for f in dossier.fiches)
         doc.encadre(
-            f"Volume minimal cumulé : {cumul:.1f} m³   |   "
+            f"Volume minimal cumulé : {reseau_mod.volume_minimal_cumule_texte(dossier.fiches)}"
+            "   |   "
             f"Volume encodé : {encode_total:.1f} m³   |   "
             f"Vidange la plus longue : {vidange:.1f} h",
             fond=BLEU if conforme else ROUGE,

@@ -210,6 +210,13 @@ def main(page: ft.Page) -> None:
             etat_enregistrement.update()
         except Exception:
             trace("enregistrement du projet impossible")
+        # Une seconde après la dernière frappe, l'entête retrouve son volume :
+        # il restait sur « … » tant qu'on ne changeait pas d'onglet.
+        try:
+            maj_entete()
+            resume.update()
+        except Exception:
+            trace("entête non recalculé")
 
     # L'enregistrement ne se faisait qu'au changement d'onglet : une saisie
     # suivie de la fermeture de l'application était perdue, alors que le pied

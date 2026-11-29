@@ -196,7 +196,7 @@ def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
     entete.append(
         ft.Row(
             [ft.Text(g.axe_y, size=11, color=theme.GRIS),
-             ft.Text(g.axe_x, size=11, color=theme.GRIS)],
+             ft.Text(charts.intitule_axe_x(g.axe_x), size=11, color=theme.GRIS)],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         )
     )

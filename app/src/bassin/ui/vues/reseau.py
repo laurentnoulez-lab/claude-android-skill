@@ -208,7 +208,7 @@ class VueReseau(Vue):
                 ft.ResponsiveRow(
                     [
                         ft.Container(theme.tuile(
-                            theme.nombre(fiche.volume_minimal_m3, 1),
+                            fiche.volume_minimal_texte,
                             "Volume minimal sans surverse", "m³", theme.BLEU, ft.Icons.WATER,
                             f"encodé : {theme.nombre(fiche.volume_encode_m3, 1)} m³"),
                             col={"xs": 12, "sm": 6, "md": 3}),
@@ -238,7 +238,7 @@ class VueReseau(Vue):
                         f"{fiche.apport_amont_m3:.1f} m³ restitués, pointe "
                         f"{fiche.q_amont_max_ls:.2f} l/s. Cet apport se poursuit après "
                         f"l'averse : il est intégré pas à pas, sans formule fermée."), "info"))
-            if not fiche.suffisant and fiche.volume_encode_m3 > 0:
+            if not fiche.suffisant and fiche.volume_encode_m3 > 0 and fiche.minimum_defini:
                 chiffres.append(theme.message(
                     theme.fr(f"Ce bassin surverse : {fiche.volume_encode_m3:.1f} m³ encodés "
                              f"pour {fiche.volume_minimal_m3:.1f} m³ nécessaires."), "erreur"))
@@ -257,11 +257,14 @@ class VueReseau(Vue):
                                 ft.Icon(ft.Icons.WATER_DAMAGE, color=couleur, size=20),
                                 ft.Column(
                                     [
-                                        ft.Text(ouvrage.nom or "Bassin d'orage sans nom",
-                                                size=15, weight=ft.FontWeight.W_700,
-                                                no_wrap=False),
-                                        ft.Text(self._resume(ouvrage), size=11.5,
-                                                color=theme.GRIS, no_wrap=False),
+                                        # Titre et résumé suivent la saisie (nom
+                                        # tapé, volumes recalculés).
+                                        self.texte_derive(
+                                            lambda o=ouvrage: o.nom or "Bassin d'orage sans nom",
+                                            size=15, weight=ft.FontWeight.W_700, no_wrap=False),
+                                        self.texte_derive(
+                                            lambda o=ouvrage: self._resume(o), size=11.5,
+                                            color=theme.GRIS, no_wrap=False),
                                     ],
                                     spacing=0, expand=True, tight=True,
                                 ),
@@ -308,7 +311,7 @@ class VueReseau(Vue):
                              on_change=maj_note),
                 ft.Divider(height=14),
             ] + chiffres
-            if fiche is not None:
+            if fiche is not None and fiche.minimum_defini:
                 contenu.append(ft.Row(
                     [
                         theme.bouton_secondaire(
@@ -355,7 +358,7 @@ class VueReseau(Vue):
                 ft.DataCell(ft.Text(aval.nom if aval is not None else "exutoire", size=12)),
                 ft.DataCell(ft.Text(theme.nombre(fiche.aire_ponderee_propre_m2, 0), size=12)),
                 ft.DataCell(ft.Text(theme.nombre(fiche.aire_ponderee_amont_m2, 0), size=12)),
-                ft.DataCell(ft.Text(theme.nombre(fiche.volume_minimal_m3, 1), size=12)),
+                ft.DataCell(ft.Text(fiche.volume_minimal_texte, size=12)),
                 ft.DataCell(ft.Text(theme.nombre(fiche.volume_encode_m3, 1), size=12)),
                 ft.DataCell(ft.Text(res.duree_critique_hm if res.dimensionnable else "—", size=12)),
                 ft.DataCell(ft.Text(res.temps_vidange_hm, size=12,
@@ -412,6 +415,7 @@ class VueReseau(Vue):
         systeme = self.etat.systeme
         fiches = self.etat.fiches
         total_min = sum(f.volume_minimal_m3 for f in fiches)
+        defini = all(f.minimum_defini for f in fiches)
         insuffisants = [f for f in fiches if not f.suffisant and f.volume_encode_m3 > 0]
         blocs: List[ft.Control] = [
             ft.Row(
@@ -421,10 +425,13 @@ class VueReseau(Vue):
                     theme.etiquette(
                         f"Volume encodé {theme.nombre(systeme.volume_total_m3, 1)} m³",
                         theme.ARDOISE, theme.GRIS_CLAIR, ft.Icons.STACKED_LINE_CHART),
-                    theme.etiquette(f"Volume minimal cumulé {theme.nombre(total_min, 1)} m³",
-                                    theme.VERT if systeme.volume_total_m3 >= total_min
+                    theme.etiquette(f"Volume minimal cumulé {theme.nombre(total_min, 1)} m³"
+                                    if defini else
+                                    "Volume minimal cumulé sans objet : un ouvrage ne se vide pas",
+                                    theme.VERT if defini and systeme.volume_total_m3 >= total_min
                                     else theme.ROUGE,
-                                    theme.VERT_CLAIR if systeme.volume_total_m3 >= total_min
+                                    theme.VERT_CLAIR if defini
+                                    and systeme.volume_total_m3 >= total_min
                                     else theme.ROUGE_CLAIR, ft.Icons.RULE),
                 ],
                 wrap=True, spacing=8, run_spacing=8,

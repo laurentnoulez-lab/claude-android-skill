@@ -212,7 +212,8 @@ def _lignes_ouvrage(systeme, ouvrage, fiche, simulation_systeme) -> List[str]:
     bassin = etude.bassin
     lignes = [fr(f"Volume {bassin.volume_total_m3:.1f} m³")]
     if fiche is not None:
-        lignes.append(fr(f"minimum {fiche.volume_minimal_m3:.1f} m³"))
+        lignes.append(fr(f"minimum {fiche.volume_minimal_m3:.1f} m³") if fiche.minimum_defini
+                      else "minimum : sans objet (aucune vidange)")
         if fiche.resultat.duree_critique_min:
             lignes.append(fr(f"pluie critique {fiche.resultat.duree_critique_hm}"))
             lignes.append(fr(f"hauteur {fiche.resultat.hauteur_pluie_mm:.1f} mm"))
@@ -397,8 +398,14 @@ def _notes(systeme, fiches, simulation_systeme) -> List[str]:
     notes.append(fr(f"Volume de temporisation encodé : {systeme.volume_total_m3:.1f} m³ "
                     f"sur {len(systeme.ouvrages)} ouvrage(s)."))
     if fiches:
-        total = sum(f.volume_minimal_m3 for f in fiches)
-        notes.append(fr(f"Volume minimal cumulé pour éviter toute surverse : {total:.1f} m³."))
+        sans_vidange = [f.nom for f in fiches if not f.minimum_defini]
+        if sans_vidange:
+            notes.append("Volume minimal cumulé : sans objet — "
+                         + ", ".join(f"« {n} »" for n in sans_vidange)
+                         + " ne se vide pas (ni infiltration ni ajutage).")
+        else:
+            total = sum(f.volume_minimal_m3 for f in fiches)
+            notes.append(fr(f"Volume minimal cumulé pour éviter toute surverse : {total:.1f} m³."))
     if simulation_systeme is not None:
         notes.append(fr(
             f"Averse la plus défavorable du système : {simulation_systeme.hauteur_mm:.1f} mm "
@@ -419,7 +426,8 @@ def arbre_texte(systeme, fiches=None) -> List[str]:
         bassin = ouvrage.etude.bassin
         detail = f"{bassin.volume_total_m3:.1f} m³"
         if fiche is not None:
-            detail += f" (minimum {fiche.volume_minimal_m3:.1f} m³)"
+            detail += (f" (minimum {fiche.volume_minimal_m3:.1f} m³)" if fiche.minimum_defini
+                       else " (minimum sans objet : aucune vidange)")
         lignes.append(fr(f"{marge}+-- {ouvrage.nom} : {detail}"))
         for bv in systeme.versants_de(ouvrage.id):
             lignes.append(fr(f"{marge}    |   bassin versant « {bv.nom} » : "

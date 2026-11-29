@@ -15,11 +15,17 @@ Pour chaque durée de pluie demandée — celles des tableaux QDF, ou une durée
 libre — on calcule la courbe correspondante, avec la pluie de projet du GTI
 (commune, période de retour et source du projet). Les calculs sont ceux du
 moteur : rien n'est recalculé autrement qu'à l'écran « Bassin réel ».
+
+Les courbes sont tracées sans paliers : Q(t) d'un bassin versant est évalué
+exactement, charnières comprises (la pointe affichée est la pointe exacte) ;
+celles d'un bassin d'orage passent par le milieu de pas de calcul fins, et
+gardent verticaux les fronts réels (début et fin de la pluie).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from bisect import bisect_left
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from . import concentration, rainfall, reseau, simulation
@@ -103,17 +109,123 @@ def cle_versant(identifiant: str) -> str:
     return PREFIXE_VERSANT + identifiant
 
 
-def _paliers(apport: simulation.Apport) -> List[Tuple[float, float]]:
-    """Un débit en paliers, tracé tel quel : marches verticales comprises."""
-    points: List[Tuple[float, float]] = [(0.0, 0.0)]
-    t_prec = 0.0
-    for t0, t1, q in apport.segments:
-        if t0 > t_prec + 1e-9:
-            points += [(t_prec, 0.0), (t0, 0.0)]
-        points += [(t0, q), (t1, q)]
-        t_prec = t1
-    points.append((t_prec, 0.0))
-    return points
+Points = List[Tuple[float, float]]
+
+
+def _lire(points: Points, t: float) -> Tuple[float, float]:
+    """Valeurs à gauche et à droite de t d'une courbe tracée point par point.
+
+    Deux points au même instant forment une marche verticale : la valeur à
+    gauche est celle du premier, la valeur à droite celle du second. Entre deux
+    points, la courbe est le segment qui les joint ; hors de la courbe, 0."""
+    if not points or t < points[0][0] - 1e-9 or t > points[-1][0] + 1e-9:
+        return 0.0, 0.0
+    i = bisect_left(points, (t - 1e-9, float("-inf")))
+    j = i
+    while j < len(points) and points[j][0] <= t + 1e-9:
+        j += 1
+    if j > i:
+        return points[i][1], points[j - 1][1]
+    (t0, y0), (t1, y1) = points[i - 1], points[i]
+    y = y0 + (y1 - y0) * (t - t0) / (t1 - t0) if t1 > t0 else y1
+    return y, y
+
+
+def _somme_exacte(courbes: Sequence[Points], marches: Sequence[simulation.Apport]) -> Points:
+    """Somme exacte de courbes point par point et de débits en paliers.
+
+    Chaque instant où l'une des composantes change d'allure est un sommet de
+    la somme ; entre deux sommets, toutes sont affines ou constantes : la
+    ligne brisée obtenue est donc la somme exacte, marches comprises."""
+    instants = {0.0}
+    for c in courbes:
+        instants.update(t for t, _ in c)
+    for a in marches:
+        instants.update(a.bornes())
+    sortie: Points = []
+    for t in sorted(instants):
+        if sortie and t - sortie[-1][0] <= 1e-9:
+            continue
+        gauche = droite = 0.0
+        for c in courbes:
+            g, d = _lire(c, t)
+            gauche += g
+            droite += d
+        for a in marches:
+            gauche += a.debit_ls(t - 1e-6) if t > 1e-6 else 0.0
+            droite += a.debit_ls(t)
+        if t == 0.0:
+            gauche = 0.0
+        sortie.append((t, gauche))
+        if abs(droite - gauche) > 1e-9 * max(abs(gauche), abs(droite), 1.0):
+            sortie.append((t, droite))
+    return sortie
+
+
+def _alleger(points: Points, tolerance_relative: float = 0.002) -> Points:
+    """Retire les points superflus d'un tracé (Ramer-Douglas-Peucker, écart
+    vertical), sans jamais toucher au maximum : la courbe reste à moins de
+    0,2 % de sa pointe de la courbe complète, et bien plus légère à afficher."""
+    if len(points) <= 3:
+        return list(points)
+    pointe = max(abs(y) for _, y in points)
+    if pointe <= 0:
+        return [points[0], points[-1]]
+    tol = tolerance_relative * pointe
+    garder = [False] * len(points)
+    garder[0] = garder[-1] = True
+    # Le maximum est un sommet imposé : la courbe est simplifiée de part et
+    # d'autre, chaque moitié par rapport à des cordes qui y aboutissent.
+    sommet = max(range(len(points)), key=lambda k: points[k][1])
+    garder[sommet] = True
+    pile = [(0, sommet), (sommet, len(points) - 1)]
+    while pile:
+        i, j = pile.pop()
+        (t0, y0), (t1, y1) = points[i], points[j]
+        pire, ecart = -1, tol
+        for k in range(i + 1, j):
+            t, y = points[k]
+            ref = y0 + (y1 - y0) * (t - t0) / (t1 - t0) if t1 > t0 else y0
+            e = abs(y - ref)
+            if e > ecart:
+                pire, ecart = k, e
+        if pire >= 0:
+            garder[pire] = True
+            pile += [(i, pire), (pire, j)]
+    return [p for p, g in zip(points, garder) if g]
+
+
+def _milieux(pas: List[simulation.PasSimulation], valeur, fronts=()) -> Points:
+    """Une grandeur moyenne sur chaque pas de calcul, tracée en ligne continue.
+
+    La courbe passe par le milieu de chaque pas — les pas sont fins pendant
+    l'arrivée de l'eau : elle est lisse — sauf aux ``fronts`` (début et fin de
+    la pluie…), où la grandeur saute vraiment : elle y reste verticale. L'aire
+    sous la courbe est alors celle des pas, à la largeur près des pas voisins
+    de largeurs inégales."""
+    if len(pas) < 2:
+        return [(0.0, 0.0)]
+
+    def front(t: float) -> bool:
+        return any(abs(t - f) <= 1e-9 for f in fronts)
+
+    points: Points = [(pas[0].t_min, 0.0)]
+    for avant, apres in zip(pas, pas[1:]):
+        if apres.t_min <= avant.t_min:
+            continue
+        v = valeur(avant, apres)
+        if front(avant.t_min):
+            points.append((avant.t_min, v))
+        points.append(((avant.t_min + apres.t_min) / 2.0, v))
+        if front(apres.t_min):
+            points.append((apres.t_min, v))
+    points.append((pas[-1].t_min, 0.0))
+    return _alleger(points)
+
+
+#: Pas de calcul, au moins, pendant l'arrivée de l'eau dans un bassin d'orage
+#: (pluie et apports différés) : de quoi tracer des courbes lisses.
+PAS_ACTIFS = 150
 
 
 def _prolonger(courbes: List[Courbe], valeur_finale: Optional[float] = 0.0) -> None:
@@ -141,21 +253,11 @@ def versant(systeme: reseau.Systeme, identifiant: str, durees: Sequence[float],
     courbes: List[Courbe] = []
     for d in durees:
         h = src.hauteur(d)
-        apport = reseau.hydrogramme_versant(bv, h, d, concentration.PALIERS_AFFICHAGE)
-        courbes.append(Courbe(d, h, _paliers(apport)))
-        sortie.volumes_m3[d] = apport.volume_m3
+        courbes.append(Courbe(d, h, reseau.courbe_versant(bv, h, d)))
+        sortie.volumes_m3[d] = reseau.hydrogramme_versant(bv, h, d).volume_m3
     _prolonger(courbes)
     sortie.courbes[DEBIT] = courbes
     return sortie
-
-
-def _en_paliers(pas: List[simulation.PasSimulation], valeur) -> List[Tuple[float, float]]:
-    """Une grandeur moyenne sur chaque pas de calcul, tracée en paliers."""
-    points: List[Tuple[float, float]] = []
-    for avant, apres in zip(pas, pas[1:]):
-        v = valeur(avant, apres)
-        points += [(avant.t_min, v), (apres.t_min, v)]
-    return points
 
 
 def ouvrage(systeme: reseau.Systeme, identifiant: str, durees: Sequence[float],
@@ -170,20 +272,43 @@ def ouvrage(systeme: reseau.Systeme, identifiant: str, durees: Sequence[float],
     sortie = Hydrogrammes(identifiant, OUVRAGE, o.nom if o else "?",
                           periode_retour or systeme.periode_retour)
     par_grandeur: Dict[str, List[Courbe]] = {ENTREE: [], SORTIE: [], REMPLISSAGE: [], VOLUME: []}
+    if o is None:
+        sortie.courbes = par_grandeur
+        return sortie
+    noeud = systeme.noeuds()[o.id]
     for d in durees:
+        # Deux simulations : celle du moteur, pour le volume — le même, au
+        # dernier chiffre, qu'à l'écran « Bassin réel » —, et une plus fine
+        # pour tracer des débits lisses (bassins versants étendus découpés en
+        # 200 paliers par rampe, pas fins pendant l'arrivée de l'eau).
         sim = reseau.simuler(systeme, d, periode_retour, n_points=POINTS_SIMULATION)
         res = next((r for ouv, r in sim.resultats if ouv.id == identifiant), None)
         if res is None or not res.pas:
             continue
         h = sim.hauteur_mm
-        pas = res.pas
-        par_grandeur[ENTREE].append(Courbe(d, h, _en_paliers(pas, lambda a, b: b.q_entrant_ls)))
-        par_grandeur[SORTIE].append(Courbe(d, h, _en_paliers(
-            pas, lambda a, b: b.q_sortant_ls + b.q_debordement_ls)))
-        par_grandeur[REMPLISSAGE].append(Courbe(d, h, _en_paliers(
+        fine = reseau.simuler(systeme, d, periode_retour, n_points=POINTS_SIMULATION,
+                              pas_actifs=PAS_ACTIFS, paliers=concentration.PALIERS_AFFICHAGE)
+        res_fin = next((r for ouv, r in fine.resultats if ouv.id == identifiant), res)
+        pas = res_fin.pas
+        # Entrée exacte, point par point : ruissellement en bloc, bassins
+        # versants étendus (sans paliers) et restitution des ouvrages amont.
+        bloc = ([(0.0, 0.0), (0.0, res.q_entrant_ls), (float(d), res.q_entrant_ls),
+                 (float(d), 0.0)] if res.q_entrant_ls > 0 else [])
+        lisses = [bloc] + [s.courbe(h, d) for s in o.etude.ruissellements_differes]
+        amont = reseau.apport_amont(noeud, h, d)
+        par_grandeur[ENTREE].append(Courbe(d, h, _somme_exacte(
+            [c for c in lisses if c], [amont] if amont.segments else [])))
+        # Fronts de l'entrée : début et fin de la pluie, marches de l'apport
+        # amont. Ils restent verticaux ; ailleurs la courbe passe par le milieu
+        # de chaque pas de calcul.
+        fronts = {0.0, float(d)} | set(amont.bornes())
+        par_grandeur[SORTIE].append(Courbe(d, h, _milieux(
+            pas, lambda a, b: b.q_sortant_ls + b.q_debordement_ls, fronts)))
+        par_grandeur[REMPLISSAGE].append(Courbe(d, h, _milieux(
             pas, lambda a, b: ((b.volume_m3 - a.volume_m3) * 1000.0 / ((b.t_min - a.t_min) * 60.0)
-                               if b.t_min > a.t_min else 0.0))))
-        par_grandeur[VOLUME].append(Courbe(d, h, [(p.t_min, p.volume_m3) for p in pas]))
+                               if b.t_min > a.t_min else 0.0), fronts)))
+        par_grandeur[VOLUME].append(Courbe(d, h, _alleger([(p.t_min, p.volume_m3)
+                                                           for p in res.pas])))
     for cle, courbes in par_grandeur.items():
         _prolonger(courbes, None if cle == VOLUME else 0.0)
     sortie.courbes = par_grandeur
@@ -198,9 +323,12 @@ def exutoire(systeme: reseau.Systeme, durees: Sequence[float],
     courbes: List[Courbe] = []
     for d in durees:
         h = src.hauteur(d)
-        apport = reseau.debit_a_l_exutoire_ls(systeme, h, d, concentration.PALIERS_AFFICHAGE)
-        courbes.append(Courbe(d, h, _paliers(apport)))
-        sortie.volumes_m3[d] = apport.volume_m3
+        # Ce que rejettent les ouvrages terminaux (en paliers, issus de leur
+        # simulation), plus les bassins versants raccordés directement (exacts).
+        ouvrages = reseau.sorties_des_ouvrages_terminaux(systeme, h, d)
+        directs = [reseau.courbe_versant(bv, h, d) for bv in systeme.versants_a_l_exutoire()]
+        courbes.append(Courbe(d, h, _somme_exacte(directs, ouvrages)))
+        sortie.volumes_m3[d] = reseau.debit_a_l_exutoire_ls(systeme, h, d).volume_m3
     _prolonger(courbes)
     sortie.courbes[DEBIT] = courbes
     return sortie

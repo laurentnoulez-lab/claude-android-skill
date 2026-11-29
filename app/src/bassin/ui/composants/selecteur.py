@@ -96,7 +96,8 @@ def barre_ouvrage(vue) -> ft.Control:
         couleur, fond = theme.COULEURS_STATUT.get(fiche.statut, (theme.GRIS, theme.GRIS_CLAIR))
         etiquettes.append(theme.etiquette(
             theme.fr(f"{fiche.volume_encode_m3:.1f} m³ encodés / "
-                     f"{fiche.volume_minimal_m3:.1f} m³ requis"),
+                     + (f"{fiche.volume_minimal_m3:.1f} m³ requis" if fiche.minimum_defini
+                        else "aucune vidange")),
             couleur, fond, ft.Icons.WATER))
         # Le volume n'est pas la seule grandeur à porter cette dualité : le
         # débit d'ajutage et la surface infiltrante l'ont aussi, et c'est ce

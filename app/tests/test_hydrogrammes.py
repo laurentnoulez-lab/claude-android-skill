@@ -23,6 +23,19 @@ def _integrale(points):
     return sum((t1 - t0) * (y0 + y1) / 2.0 for (t0, y0), (t1, y1) in zip(points, points[1:]))
 
 
+def _integrale_jusqu_a(points, t_fin):
+    """Aire sous une ligne brisée de 0 à t_fin [unité · min]."""
+    aire = 0.0
+    for (t0, y0), (t1, y1) in zip(points, points[1:]):
+        if t0 >= t_fin:
+            break
+        if t1 > t_fin:
+            y1 = y0 + (y1 - y0) * (t_fin - t0) / (t1 - t0)
+            t1 = t_fin
+        aire += (t1 - t0) * (y0 + y1) / 2.0
+    return aire
+
+
 def _un_versant(aire=6000.0, c=0.9):
     s = reseau.systeme_neuf()
     bv = s.bassins_versants[0]
@@ -72,14 +85,22 @@ class TestOuvrage(unittest.TestCase):
             rempl = res.courbes[hg.REMPLISSAGE][0].points
             volume = res.courbes[hg.VOLUME][0].points
             with self.subTest(ouvrage=o.nom):
-                # Remplissage = entrée − sortie, à chaque palier.
-                for (t, qe), (_, qs), (_, qr) in zip(entree, sortie, rempl):
-                    self.assertAlmostEqual(qr, qe - qs, delta=1e-6 + 1e-6 * abs(qe))
-                # Le volume est l'intégrale du remplissage.
+                # Le volume accumulé est l'intégrale du remplissage, et celle
+                # de l'entrée moins la sortie : les courbes sont lisses (tracé
+                # exact pour l'entrée, milieux des pas fins pour le reste), on
+                # admet donc 0,5 %.
                 vmax = max(v for _, v in volume)
                 t_max = max(volume, key=lambda p: p[1])[0]
-                cumul = _integrale([p for p in rempl if p[0] <= t_max]) * 60.0 / 1000.0
-                self.assertAlmostEqual(cumul, vmax, delta=vmax * 1e-6 + 1e-6)
+                cumul = _integrale_jusqu_a(rempl, t_max) * 60.0 / 1000.0
+                self.assertAlmostEqual(cumul, vmax, delta=vmax * 5e-3 + 1e-6)
+                bilan = (_integrale_jusqu_a(entree, t_max)
+                         - _integrale_jusqu_a(sortie, t_max)) * 60.0 / 1000.0
+                self.assertAlmostEqual(bilan, vmax, delta=vmax * 5e-3 + 1e-6)
+                # Toute l'eau qui entre finit par ressortir ou par rester stockée.
+                fin = volume[-1]
+                entre = _integrale(entree) * 60.0 / 1000.0
+                sorti = _integrale_jusqu_a(sortie, fin[0]) * 60.0 / 1000.0
+                self.assertAlmostEqual(entre, sorti + fin[1], delta=entre * 5e-3 + 1e-6)
 
     def test_meme_volume_que_la_simulation_du_reseau(self):
         sim = reseau.simuler(self.s, 120.0, n_points=hg.POINTS_SIMULATION)

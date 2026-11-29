@@ -33,8 +33,12 @@ class VueVersants(Vue):
         #: Bassin versant déplié ; les autres restent repliés pour rester lisibles.
         self._ouvert = None
         self._totaux = {}
-        #: Bassins versants dont le volet « grand bassin versant » est déplié.
+        #: Bassins versants dont le volet « grand bassin versant » est déplié…
         self._options = set()
+        #: … ou replié à la demande alors que des options y sont actives.
+        self._replies = set()
+        #: Bassins versants dont les équations de Q(t) sont affichées.
+        self._equations = set()
 
     # ------------------------------------------------------------- surfaces
     def _ligne_surface(self, versant: BassinVersant, index: int,
@@ -238,9 +242,10 @@ class VueVersants(Vue):
                                 ft.Icon(ft.Icons.LANDSCAPE, color=theme.BLEU, size=20),
                                 ft.Column(
                                     [
-                                        ft.Text(versant.nom or "Bassin versant sans nom",
-                                                size=15, weight=ft.FontWeight.W_700,
-                                                no_wrap=False),
+                                        # Le titre suit aussi le nom tapé.
+                                        self.texte_derive(
+                                            lambda v=versant: v.nom or "Bassin versant sans nom",
+                                            size=15, weight=ft.FontWeight.W_700, no_wrap=False),
                                         # Dérivé : il doit suivre la saisie des
                                         # surfaces sans qu'on retrace les champs.
                                         self.texte_derive(
@@ -314,17 +319,40 @@ class VueVersants(Vue):
     # ------------------------------------------------- grand bassin versant
     def _panneau_grand_bassin(self, versant: BassinVersant) -> ft.Control:
         """Inégale répartition, temps de concentration et décalage : replié tant
-        que l'utilisateur ne l'ouvre pas, et rien n'y est actif par défaut."""
-        etat = self.etat
-        ouvert = versant.id in self._options or versant.grand_bassin
+        que l'utilisateur ne l'ouvre pas, et rien n'y est actif par défaut.
 
-        def changer(attribut: str, valeur, reconstruire: bool = True) -> None:
+        Le panneau se reconstruit seul quand on y change une option : refaire
+        tout l'écran à chaque bascule le rendait lent dès quelques bassins
+        versants."""
+        boite = ft.Container()
+        boite.data = ([], [])
+        self._remplir_grand_bassin(versant, boite)
+        return boite
+
+    def _remplir_grand_bassin(self, versant: BassinVersant, boite: ft.Container) -> None:
+        # Les textes et blocs dérivés de l'ancien contenu ne sont plus affichés.
+        anciens_d, anciens_b = (set(map(id, x)) for x in boite.data)
+        if anciens_d or anciens_b:
+            self._derives = [x for x in self._derives if id(x) not in anciens_d]
+            self._blocs = [x for x in self._blocs if id(x) not in anciens_b]
+        n_d, n_b = len(self._derives), len(self._blocs)
+        boite.content = self._contenu_grand_bassin(
+            versant, lambda: self._reconstruire_grand_bassin(versant, boite))
+        boite.data = (self._derives[n_d:], self._blocs[n_b:])
+
+    def _reconstruire_grand_bassin(self, versant: BassinVersant, boite: ft.Container) -> None:
+        self._remplir_grand_bassin(versant, boite)
+        self.maj_resultats()
+
+    def _contenu_grand_bassin(self, versant: BassinVersant, reconstruire) -> ft.Control:
+        etat = self.etat
+        ouvert = (versant.id in self._options
+                  or (versant.grand_bassin and versant.id not in self._replies))
+
+        def changer(attribut: str, valeur) -> None:
             setattr(versant, attribut, valeur)
             etat.invalider()
-            if reconstruire:
-                self.rafraichir()
-            else:
-                self.maj_resultats()
+            reconstruire()
 
         def nombre_(attribut: str, mini: float = 0.0):
             def maj(v: float) -> None:
@@ -335,9 +363,11 @@ class VueVersants(Vue):
         def basculer(_=None) -> None:
             if ouvert:
                 self._options.discard(versant.id)
+                self._replies.add(versant.id)
             else:
                 self._options.add(versant.id)
-            self.rafraichir()
+                self._replies.discard(versant.id)
+            reconstruire()
 
         def resume() -> str:
             lignes = concentration.details(versant)
@@ -399,6 +429,35 @@ class VueVersants(Vue):
                 lambda e: changer("loi_concentration", e.control.value),
                 col={"xs": 12, "md": 8})], spacing=12),
         ]
+        if loi != concentration.LOI_AUCUNE:
+            bloc_tc.append(self.texte_derive(
+                lambda: ("Méthode des isochrones, vitesse d'écoulement uniforme : au temps τ, "
+                         "contribue la surface située à moins de (τ / t_c) · L de l'exutoire. "
+                         f"Loi retenue : {concentration.expression_a(versant.rho_forme)}, "
+                         "avec u = τ / t_c."),
+                size=11.5, color=theme.GRIS, no_wrap=False))
+        if loi == concentration.LOI_TRAPEZE:
+            bloc_tc.append(ft.ResponsiveRow([
+                theme.champ_nombre("Largeur à l'exutoire b₀", versant.largeur_exutoire_m,
+                                   nombre_("largeur_exutoire_m"), "m", "en travers, à l'aval",
+                                   decimales=0, col=colonne, on_valide=self.maj_resultats,
+                                   domaine="largeur_exutoire_m"),
+                theme.champ_nombre("Largeur à l'amont b₁", versant.largeur_amont_m,
+                                   nombre_("largeur_amont_m"), "m", "en travers, à l'amont",
+                                   decimales=0, col=colonne, on_valide=self.maj_resultats,
+                                   domaine="largeur_amont_m"),
+                theme.champ_nombre("Longueur du bassin versant L", versant.longueur_bv_m,
+                                   nombre_("longueur_bv_m"), "m",
+                                   "de l'exutoire à l'amont (contrôle)", decimales=0,
+                                   col=colonne, on_valide=self.maj_resultats,
+                                   domaine="longueur_bv_m"),
+            ], spacing=12, run_spacing=12))
+            bloc_tc.append(self.texte_derive(lambda: self._texte_trapeze(versant), size=12.5,
+                                             weight=ft.FontWeight.W_600, color=theme.BLEU,
+                                             no_wrap=False))
+            bloc_tc.append(self.bloc_derive(lambda: ft.Column(
+                [theme.message(m, "alerte") for m in concentration.avertissements_forme(versant)],
+                spacing=6)))
         if loi != concentration.LOI_AUCUNE:
             ligne = [theme.selecteur(
                 "Temps de concentration t_c", "calcule" if versant.tc_calcule else "direct",
@@ -475,29 +534,92 @@ class VueVersants(Vue):
                          "Décalage nul : l'option est sans effet tant qu'il n'est pas encodé."),
                 size=12.5, weight=ft.FontWeight.W_600, color=theme.BLEU))
 
-        # Le schéma suit le choix de l'utilisateur dès qu'il est fait : avant que
-        # t_c ou r soient encodés, il montre déjà la forme qu'ils prendront.
-        loi_dessin = loi
         conseils = self.bloc_derive(lambda: ft.Column(
-            [theme.message(m, "alerte") for m in concentration.avertissements(versant)],
+            [theme.message(m, "alerte") for m in concentration.avertissements_k(versant)],
             spacing=6))
-        return ft.Column(
-            [
-                entete,
-                ft.Text("Pour les bassins versants de surface importante ou éloignés du bassin "
-                        "d'orage. Le volume ruisselé reste k · h · S_active : seule sa "
-                        "répartition dans le temps change. Ces options ne concernent que ce "
-                        "bassin versant.", size=12, color=theme.GRIS),
-                *bloc_k,
-                conseils,
-                ft.Divider(height=8),
-                *bloc_tc,
-                ft.Divider(height=8),
-                *bloc_r,
-                schema_versant.schema(loi_dessin, versant.retard_actif),
-            ],
-            spacing=10,
-        )
+        # Le schéma suit le choix de l'utilisateur dès qu'il est fait — avant que
+        # t_c ou r soient encodés, il montre déjà la forme qu'ils prendront — et
+        # les largeurs du trapèze à mesure qu'on les tape.
+        dessin = self.bloc_derive(lambda: schema_versant.schema(
+            loi, versant.retard_actif, versant.rho_forme))
+
+        voir_equations = versant.id in self._equations
+
+        def basculer_equations(_=None) -> None:
+            if voir_equations:
+                self._equations.discard(versant.id)
+            else:
+                self._equations.add(versant.id)
+            reconstruire()
+
+        controles: List[ft.Control] = [
+            entete,
+            ft.Text("Pour les bassins versants de surface importante ou éloignés du bassin "
+                    "d'orage. Le volume ruisselé reste k · h · S_active : seule sa "
+                    "répartition dans le temps change. Ces options ne concernent que ce "
+                    "bassin versant.", size=12, color=theme.GRIS),
+            *bloc_k,
+            conseils,
+            ft.Divider(height=8),
+            *bloc_tc,
+            ft.Divider(height=8),
+            *bloc_r,
+            dessin,
+            ft.Row([ft.TextButton(
+                "Masquer les équations de Q(t)" if voir_equations
+                else "Équations de Q(t)",
+                icon=ft.Icons.FUNCTIONS, on_click=basculer_equations,
+                tooltip="Débit envoyé en fonction du temps, phase par phase")]),
+        ]
+        if voir_equations:
+            controles.append(self.bloc_derive(lambda: self._bloc_equations(versant)))
+        return ft.Column(controles, spacing=10)
+
+    @staticmethod
+    def _texte_trapeze(versant: BassinVersant) -> str:
+        b0, b1 = versant.largeur_exutoire_m, versant.largeur_amont_m
+        if b0 + b1 <= 0:
+            return ("Encodez les largeurs b₀ et b₁ : sans elles, la forme rectangulaire "
+                    "(a = u) est retenue.")
+        rho = versant.rho_forme
+        texte = (f"ρ = b₀ / (b₀ + b₁) = {theme.nombre(rho, 3)} → "
+                 f"{concentration.expression_a(rho)}")
+        if versant.longueur_bv_m > 0:
+            texte += (f" · contrôle : (b₀ + b₁) / 2 · L = "
+                      f"{theme.nombre(versant.surface_trapeze_m2, 0)} m² pour "
+                      f"{theme.nombre(versant.aire_totale_m2, 0)} m² encodés")
+        return texte
+
+    @staticmethod
+    def _bloc_equations(versant: BassinVersant) -> ft.Control:
+        """Q(t) par morceaux, avec les valeurs du bassin versant."""
+        eq = concentration.equations(versant)
+
+        def phase(intervalle: str, nom: str, expression: str) -> ft.Control:
+            spans = []
+            if nom:
+                spans.append(ft.TextSpan(f"{nom} ", ft.TextStyle(weight=ft.FontWeight.W_700)))
+            spans += [ft.TextSpan(f"{intervalle} :  ", ft.TextStyle(color=theme.GRIS)),
+                      ft.TextSpan(expression)]
+            return ft.Text(spans=spans, size=12.5, selectable=True, no_wrap=False)
+
+        lignes: List[ft.Control] = [
+            ft.Text("Pluie de projet en bloc, de durée D et d'intensité constante "
+                    "i(D) = h(D) / D ; t en min depuis le début de la pluie. Le débit envoyé "
+                    "vaut Q(t) = Q₀ · [a(u) − a(u − d)], fonction définie par morceaux :",
+                    size=12.5, no_wrap=False),
+            *[ft.Text(d, size=12, color=theme.ARDOISE, selectable=True, no_wrap=False)
+              for d in eq.donnees],
+        ]
+        for titre, phases, notes in eq.cas:
+            lignes.append(ft.Text(titre, size=13, weight=ft.FontWeight.W_700,
+                                  color=theme.BLEU))
+            lignes += [phase(*p) for p in phases]
+            lignes += [ft.Text(n, size=12, italic=True, no_wrap=False) for n in notes]
+        lignes += [ft.Text(n, size=11.5, color=theme.GRIS, no_wrap=False) for n in eq.notes]
+        return ft.Container(ft.Column(lignes, spacing=4), padding=12, border_radius=10,
+                            bgcolor=ft.Colors.SURFACE,
+                            border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT))
 
     # ------------------------------------------------------------- rendu
     def _ajouter_versant(self, _=None) -> None:

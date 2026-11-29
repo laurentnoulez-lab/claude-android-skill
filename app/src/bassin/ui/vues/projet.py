@@ -340,7 +340,12 @@ class VueProjet(Vue):
             run_spacing=12,
         )
 
-        avertissements: List[ft.Control] = []
+        avertissements: List[ft.Control] = [ft.Text(
+            "Montana : i = a · t^(−b), coefficients du GTI sur trois plages de durées — "
+            "formule continue, qui permet de chercher la durée critique minute par minute. "
+            "Tables QDF : hauteurs du GTI pour 19 durées (10 min à 30 j), restituées telles "
+            "quelles à ces durées ; entre deux d'entre elles, l'application interpole en "
+            "échelle log-log.", size=11.5, color=theme.GRIS, no_wrap=False)]
         if systeme.periode_retour < 25:
             avertissements.append(theme.message(
                 "Le GTI recommande une période de retour d'au moins 25 ans pour le "

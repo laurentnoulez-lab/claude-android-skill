@@ -303,7 +303,7 @@ class TestRapports(unittest.TestCase):
         xml = zipfile.ZipFile(self.docx).read("word/document.xml").decode()
         texte = re.sub("<[^>]+>", "", xml)
         self.assertIn("Bassins versants étendus", texte)
-        self.assertIn("Concentration parabolique : t_c = 30,0 min", texte)
+        self.assertIn("Concentration parabolique (élargissement vers l'amont) : t_c = 30,0 min", texte)
         self.assertIn("Décalage : r = 10,0 min", texte)
 
     def test_classeur_series_et_graphiques(self):

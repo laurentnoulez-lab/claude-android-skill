@@ -244,6 +244,20 @@ def _grille(duree_pluie_min: float, horizon_min: float, n_points: int) -> List[f
     return noeuds
 
 
+def _affiner(noeuds: List[float], fin_min: float, pas_min: float) -> List[float]:
+    """Redécoupe en pas d'au plus ``pas_min`` les intervalles situés avant
+    ``fin_min``, sans déplacer aucun nœud existant."""
+    if pas_min <= 0 or not noeuds:
+        return noeuds
+    sortie = [noeuds[0]]
+    for t0, t1 in zip(noeuds, noeuds[1:]):
+        if t0 < fin_min - 1e-9 and t1 - t0 > pas_min * (1.0 + 1e-9):
+            n = int(-(-(t1 - t0) // pas_min))
+            sortie += [t0 + (t1 - t0) * i / n for i in range(1, n)]
+        sortie.append(t1)
+    return sortie
+
+
 def _debits_sortants(v: float, q_in_ls: float, q_inf_ls: float, q_aj_ls: float,
                      v_sous: float) -> Tuple[float, float]:
     """Débits (infiltration, ajutage) [l/s] pour un volume stocké donné.
@@ -779,7 +793,9 @@ def volume_requis_m3(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_mi
 def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: float,
             n_points: int = 400, marge_vidange: float = 1.25,
             apport: Optional[Apport] = None,
-            debits: Optional[Tuple[float, float]] = None) -> ResultatSimulation:
+            debits: Optional[Tuple[float, float]] = None,
+            pas_actifs: Optional[int] = None,
+            paliers: Optional[int] = None) -> ResultatSimulation:
     """Simulation du remplissage puis de la vidange du bassin.
 
     Hypothèses : pluie de projet à intensité constante (bloc), infiltration
@@ -787,6 +803,12 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     débit constant dès que le niveau dépasse l'axe de l'orifice. L'intégration
     est exacte entre les seuils, si bien que le volume maximal coïncide avec le
     volume annoncé par le dimensionnement.
+
+    ``pas_actifs`` découpe en autant de pas au moins la période où l'eau
+    arrive (pluie, apports différés), pour un tracé lisse. L'intégration étant
+    exacte, les volumes n'en dépendent pas : seule la finesse des courbes change.
+    ``paliers`` affine de même les hydrogrammes des bassins versants étendus
+    (chaque palier porte le débit moyen exact de son intervalle).
     """
     # ``debits`` permet de balayer un scénario de dimensionnement dont les débits
     # ne sont pas ceux de l'ouvrage encodé.
@@ -814,7 +836,14 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     # Les bassins versants étendus arrivent par leur propre hydrogramme : on les
     # ajoute à l'apport des ouvrages amont, et seule la surface qui ruisselle
     # d'un bloc reste dans le débit direct. Sans eux, rien ne change.
-    differes = ruissellement_differe(projet, hauteur_mm, duree_pluie_min)
+    if paliers is None:
+        differes = ruissellement_differe(projet, hauteur_mm, duree_pluie_min)
+    else:
+        from . import concentration
+
+        differes = somme_apports([concentration.hydrogramme(s, hauteur_mm, duree_pluie_min,
+                                                            paliers)
+                                  for s in projet.ruissellements_differes])
     amont_seul = apport
     if differes.segments:
         apport = somme_apports([amont_seul, differes])
@@ -836,7 +865,7 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
 
         for spec in projet.ruissellements_differes:
             composantes.append((spec.nom, concentration.hydrogramme(spec, hauteur_mm,
-                                                                    duree_pluie_min)))
+                                                                    duree_pluie_min, paliers)))
     if amont_seul.segments:
         composantes.append(("Ouvrages amont", amont_seul))
     res.composantes = composantes
@@ -857,6 +886,9 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     # entrant ne serait pas constant sur l'intervalle intégré.
     if apport.segments:
         noeuds = sorted(set(noeuds) | {b for b in apport.bornes() if 0 < b < horizon})
+    if pas_actifs:
+        fin_active = min(max(duree_pluie_min, apport.fin_min), horizon)
+        noeuds = _affiner(noeuds, fin_active, fin_active / pas_actifs)
     v = 0.0
     v_max = 0.0
     t_vmax = 0.0

@@ -7,6 +7,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..core import hydro, rainfall
 from ..core import rapport as mod_rapport
+from ..core import reseau as reseau_mod
 from ..core.model import LIBELLES_SCENARIOS
 from ..formats import duree_h
 from . import charts, schema as mod_schema
@@ -90,8 +91,9 @@ def dessiner_graphique(pdf: Pdf, graphique: charts.Graphique, hauteur: float = 1
     pdf.ligne(x0, y1, x1, y1, GRIS, 0.6)
 
     pdf._texte_brut(x0 - 38, y0 - 2, graphique.axe_y, 6.5, GRIS)
-    largeur_axe = largeur_texte(graphique.axe_x, 6.5)
-    pdf._texte_brut(x1 - largeur_axe, y1 + 20, graphique.axe_x, 6.5, GRIS)
+    titre_x = charts.intitule_axe_x(graphique.axe_x)
+    largeur_axe = largeur_texte(titre_x, 6.5)
+    pdf._texte_brut(x1 - largeur_axe, y1 + 20, titre_x, 6.5, GRIS)
 
     # La légende se replie dès qu'elle atteint le libellé de l'axe : sur la
     # première ligne elle doit lui laisser la place, sur les suivantes elle
@@ -397,7 +399,6 @@ def _conclusion(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
         # La conclusion d'un rapport de réseau porte sur le réseau : résumer le
         # seul ouvrage courant laisserait croire que l'étude s'arrête à lui.
         systeme = dossier.systeme
-        cumul = sum(f.volume_minimal_m3 for f in dossier.fiches)
         encode = sum(f.volume_encode_m3 for f in dossier.fiches)
         pdf.texte(
             f"Pour la commune de {p.commune_nom} et une période de retour de "
@@ -406,7 +407,8 @@ def _conclusion(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
             f"{systeme.aire_ponderee_m2:.0f} m² de surface active, et "
             f"{len(systeme.ouvrages)} bassins d'orage."
         )
-        pdf.puce(f"Volume de temporisation minimal cumulé : {cumul:.1f} m³ "
+        pdf.puce(f"Volume de temporisation minimal cumulé : "
+                 f"{reseau_mod.volume_minimal_cumule_texte(dossier.fiches)} "
                  f"(encodé : {encode:.1f} m³).")
         for sous in chapitres:
             r = sous.resultat_principal
@@ -906,12 +908,12 @@ def _identification(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
         fonds={(i, 0): BLEU_PALE for i in range(5)} | {(i, 2): BLEU_PALE for i in range(5)},
     )
     if dossier.reseau_multiple and dossier.fiches:
-        cumul = sum(f.volume_minimal_m3 for f in dossier.fiches)
         encode_total = sum(f.volume_encode_m3 for f in dossier.fiches)
         vidange = max((f.resultat.temps_vidange_h for f in dossier.fiches), default=0.0)
         conforme = all(f.resultat.conforme for f in dossier.fiches)
         pdf.encadre(
-            f"Volume minimal cumulé : {cumul:.1f} m³    |    "
+            f"Volume minimal cumulé : {reseau_mod.volume_minimal_cumule_texte(dossier.fiches)}"
+            "    |    "
             f"Volume encodé : {encode_total:.1f} m³    |    "
             f"Vidange la plus longue : {vidange:.1f} h",
             fond=BLEU_PALE if conforme else ROUGE_PALE,

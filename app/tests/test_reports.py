@@ -213,7 +213,7 @@ class TestMinimumNulDansLesLivrables(unittest.TestCase):
         phrase = self.dossier.phrase_minimum(0.0, 1, "m²", "Surface d'infiltration minimale",
                                              "l'ajutage")
         self.assertIn("aucun complément", phrase)
-        self.assertIn("l'ajutage seul vidange", phrase)
+        self.assertIn("l'ajutage suffit à vidanger", phrase)
         self.assertNotIn("0,0 m²", phrase)
 
         # Un minimum réel garde sa valeur.

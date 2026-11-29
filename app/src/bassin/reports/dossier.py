@@ -186,8 +186,12 @@ class Dossier:
         if valeur is None:
             return f"{libelle} : sans objet pour le scénario retenu."
         if valeur <= 0:
-            return (f"{libelle} : aucun complément nécessaire — {autre_organe} seul vidange "
-                    f"en {res.temps_vidange_hm}, soit moins que les {delai} admises.")
+            # Le temps du scénario est celui des deux organes ensemble : on ne
+            # l'attribue pas à l'un d'eux seul (« l'ajutage seul vidange en
+            # 9 h 10 » était faux — 9 h 57 sur le cas d'essai).
+            return (f"{libelle} : aucun complément nécessaire — {autre_organe} suffit à "
+                    f"vidanger en moins des {delai} admises (vidange du scénario : "
+                    f"{res.temps_vidange_hm}).")
         return (f"{libelle} pour un temps de vidange de {delai} : "
                 f"{valeur:.{decimales}f} {unite}.")
 
@@ -368,15 +372,25 @@ def synthese_scenarios(dossier: Dossier) -> List[List[str]]:
 #: Méthode des bassins versants étendus, telle que les rapports l'énoncent.
 METHODE_GRANDS_BASSINS = (
     "Le ruissellement de ces bassins versants n'arrive pas d'un bloc au bassin d'orage. "
-    "Leur débit vaut Q(t) = k · i · S_active · [a(t - r) - a(t - r - D)], où D est la "
-    "durée de la pluie, r le décalage d'arrivée (bassin versant éloigné, conduite "
-    "d'amenée) et a(t) la part de la surface qui contribue au temps t : a = t / t_c pour "
-    "un bassin rectangulaire uniforme, a = (t / t_c)² pour un bassin qui s'élargit vers "
-    "l'amont, a = 1 sans loi de concentration. Le coefficient d'inégale répartition k "
-    "(Gaudin : k = S^-0,0625, S surface totale du bassin versant en ha) ne s'applique "
-    "qu'aux pluies dont la durée ne dépasse pas la limite indiquée. Le volume ruisselé "
-    "vaut k · h · S_active ; le volume à stocker résulte de l'intégration de cet "
-    "hydrogramme, ajouté au ruissellement des autres bassins versants.")
+    "Pour la pluie de projet en bloc, de durée D et d'intensité constante i = h / D, leur "
+    "débit vaut Q(t) = Q₀ · [a((t − r) / t_c) − a((t − r − D) / t_c)], avec "
+    "Q₀ = k · i · S_active, r le décalage d'arrivée (bassin versant éloigné, conduite "
+    "d'amenée) et a(u) la part de la surface qui contribue (méthode des isochrones, vitesse "
+    "d'écoulement uniforme) : a = 0 pour u ≤ 0, a = 1 pour u ≥ 1 et, entre les deux, "
+    "a(u) = 2ρ·u + (1 − 2ρ)·u², avec ρ = b₀ / (b₀ + b₁), b₀ et b₁ étant les largeurs du "
+    "bassin versant à l'exutoire et à l'amont : a = u pour un bassin rectangulaire "
+    "(ρ = ½), a = u² pour un bassin qui s'élargit vers l'amont (ρ = 0), a = 2u − u² pour "
+    "un bassin qui se rétrécit vers l'amont (ρ = 1). "
+    "Si D > t_c : montée Q₀ · a((t − r) / t_c) de r à r + t_c, palier Q₀ jusqu'à r + D, "
+    "décrue Q₀ · [1 − a((t − r − D) / t_c)] jusqu'à r + D + t_c. Si D ≤ t_c : montée "
+    "jusqu'à r + D, phase intermédiaire jusqu'à r + t_c (débit affine en t, constant et "
+    "égal à Q₀ · D / t_c pour le bassin rectangulaire), puis décrue jusqu'à r + t_c + D ; "
+    "la pointe n'atteint alors que Q₀ · max(a(d), 1 − a(1 − d)), d = D / t_c. Sans loi de "
+    "concentration, Q = Q₀ de r à r + D. Le coefficient d'inégale répartition k (Gaudin : "
+    "k = S^-0,0625, S surface totale du bassin versant en ha) ne s'applique qu'aux pluies "
+    "dont la durée ne dépasse pas la limite indiquée. Le volume ruisselé vaut "
+    "k · h · S_active quelle que soit la forme ; le volume à stocker résulte de "
+    "l'intégration de cet hydrogramme, ajouté au ruissellement des autres bassins versants.")
 
 
 def grands_bassins(dossier: "Dossier") -> List[Tuple[str, List[str]]]:
@@ -483,7 +497,7 @@ def synthese_reseau(dossier: Dossier) -> List[List[str]]:
              else f"vers {aval.nom}"),
             f"{fiche.aire_ponderee_propre_m2:.0f}",
             f"{fiche.aire_ponderee_amont_m2:.0f}",
-            f"{fiche.volume_minimal_m3:.1f}",
+            f"{fiche.volume_minimal_m3:.1f}" if fiche.minimum_defini else "—",
             f"{fiche.volume_encode_m3:.1f}",
             res.duree_critique_hm,
             res.temps_vidange_hm if res.temps_vidange_h != float("inf") else "-",

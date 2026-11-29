@@ -169,8 +169,10 @@ class VueDimensionnement(Vue):
             appliquer_b=maj_ajutage_specifique,
             aide_a=("calculé sur la surface raccordée" if p.ajutage_suit_la_surface
                     else "orifice calibré · valeur imposée"),
-            aide_b=f"rapporté aux {p.aire_raccordee_m2:.0f} m² raccordés"
-                   f" · maximum GTI : 5 l/s/ha",
+            aide_b=(f"rapporté aux {p.aire_raccordee_m2:.0f} m² raccordés"
+                    + (" (bassins versants amont compris)"
+                       if p.aire_raccordee_m2 > p.aire_totale_m2 + 0.5 else "")
+                    + " · maximum GTI : 5 l/s/ha"),
             indisponible_b="encodez d'abord les surfaces incidentes",
             decimales_a=3, decimales_b=2, domaine="debit_ajutage_ls",
             col_a={"xs": 12, "sm": 6, "md": 3}, col_b={"xs": 12, "sm": 6, "md": 3},

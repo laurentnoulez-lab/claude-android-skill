@@ -55,6 +55,10 @@ _BASE = {
 _SUBST = {
     "œ": "oe", "Œ": "OE", "≤": "<=", "≥": ">=", "→": "->", "–": "-", "—": "-",
     "’": "'", "‘": "'", "“": '"', "”": '"', "…": "...", "×": "x", " ": " ",
+    # Notations des équations (grands bassins versants) : hors WinAnsi, elles
+    # sortaient en « ? » dans le PDF.
+    "−": "-", "ρ": "rho", "τ": "tau", "₀": "0", "₁": "1", "≈": "~", "√": "racine de ",
+    "∞": "infini", "Σ": "somme", "Δ": "delta ", "⁻": "-",
 }
 
 Couleur = Tuple[float, float, float]

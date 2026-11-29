@@ -9,7 +9,7 @@ d'amenée. L'hydrogramme est tracé avec les mêmes formules que le moteur.
 
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import flet as ft
 import flet.canvas as cv
@@ -33,42 +33,60 @@ def _texte(x: float, y: float, texte: str, couleur: str = theme.GRIS,
                                              weight=ft.FontWeight.W_700 if gras else None))
 
 
-def _plan(loi: str, retard: bool) -> List[cv.Shape]:
-    """Le bassin versant vu en plan, exutoire à droite."""
+def _plan(loi: str, retard: bool, rho: float) -> List[cv.Shape]:
+    """Le bassin versant vu en plan, exutoire à droite.
+
+    Largeur b₀ à l'exutoire (x = 118), b₁ à l'amont (x = 14), dans le rapport
+    ρ = b₀ / (b₀ + b₁) du moteur : rectangle, triangles ou trapèze.
+    """
     bleu, clair = theme.BLEU, "#93c5fd"
     formes: List[cv.Shape] = []
-    sortie_x = 118.0
-    if loi == concentration.LOI_LINEAIRE:
+    sortie_x, amont_x, axe = 118.0, 14.0, 70.0
+    if loi == concentration.LOI_AUCUNE:
+        formes.append(cv.Oval(52, 44, 66, 52, paint=_trait(clair, plein=True)))
+        formes.append(cv.Oval(52, 44, 66, 52, paint=_trait(bleu)))
+        formes.append(_texte(46, 104, "ruissellement immédiat"))
+    elif abs(rho - 0.5) < 1e-9:
         formes.append(cv.Rect(14, 42, 104, 56, border_radius=4, paint=_trait(clair, plein=True)))
         formes.append(cv.Rect(14, 42, 104, 56, border_radius=4, paint=_trait(bleu)))
         for x in (40, 66, 92):
             formes.append(cv.Line(x, 44, x, 96, paint=_trait(bleu, 1, pointilles=True)))
         formes.append(_texte(14, 104, "isochrones également espacées"))
-    elif loi == concentration.LOI_PARABOLIQUE:
-        # Étroit à l'exutoire, large à l'amont : la surface comprise entre deux
-        # isochrones grandit en remontant — d'où une montée en (t/tc)².
-        contour = [cv.Path.MoveTo(118, 70), cv.Path.LineTo(14, 22), cv.Path.LineTo(14, 118),
+    else:
+        # Demi-largeurs à l'exutoire et à l'amont, la plus grande valant 48.
+        plus_grande = max(rho, 1.0 - rho)
+        h0, h1 = 48.0 * rho / plus_grande, 48.0 * (1.0 - rho) / plus_grande
+        contour = [cv.Path.MoveTo(sortie_x, axe - h0), cv.Path.LineTo(amont_x, axe - h1),
+                   cv.Path.LineTo(amont_x, axe + h1), cv.Path.LineTo(sortie_x, axe + h0),
                    cv.Path.Close()]
         formes.append(cv.Path(contour, paint=_trait(clair, plein=True)))
         formes.append(cv.Path(contour, paint=_trait(bleu)))
+        # Isochrones également espacées : la surface comprise entre deux
+        # d'entre elles suit la largeur — d'où la courbure de la montée.
         for x in (40, 66, 92):
-            demi = (118 - x) / 104 * 48
-            formes.append(cv.Line(x, 70 - demi, x, 70 + demi,
-                                  paint=_trait(bleu, 1, pointilles=True)))
-        formes.append(_texte(14, 124, "s'élargit vers l'amont"))
-    else:
-        formes.append(cv.Oval(52, 44, 66, 52, paint=_trait(clair, plein=True)))
-        formes.append(cv.Oval(52, 44, 66, 52, paint=_trait(bleu)))
-        formes.append(_texte(46, 104, "ruissellement immédiat"))
+            demi = h0 + (h1 - h0) * (sortie_x - x) / (sortie_x - amont_x)
+            if demi > 0.5:
+                formes.append(cv.Line(x, axe - demi, x, axe + demi,
+                                      paint=_trait(bleu, 1, pointilles=True)))
+        if rho < 0.5:
+            legende = "s'élargit vers l'amont"
+        else:
+            legende = "se rétrécit vers l'amont"
+        formes.append(_texte(14, 124, legende))
+        if loi == concentration.LOI_TRAPEZE:
+            # Largeurs repérées à chaque bout : b₁ à gauche du bord amont, b₀
+            # juste en deçà du bord aval (la conduite et ses libellés sont à droite).
+            formes.append(_texte(0, axe - 7, "b₁", bleu, 10, True))
+            formes.append(_texte(sortie_x - 15, axe - 7, "b₀", theme.ARDOISE, 10, True))
     formes.append(_texte(18 if loi != "aucune" else 70, 8, "BV", bleu, 11, True))
-    # Exutoire, conduite éventuelle, bassin d'orage.
+    # Exutoire, conduite éventuelle, bassin d'orage : le tout tient dans le cadre.
     if retard:
-        formes.append(cv.Line(sortie_x, 70, 196, 70, paint=_trait(theme.ARDOISE, 3)))
-        formes.append(_texte(132, 52, "conduite", theme.ARDOISE))
-        formes.append(_texte(130, 76, "décalage r", theme.ARDOISE))
-        bassin_x = 196.0
+        formes.append(cv.Line(sortie_x, axe, 180, axe, paint=_trait(theme.ARDOISE, 3)))
+        formes.append(_texte(126, 52, "conduite", theme.ARDOISE))
+        formes.append(_texte(124, 76, "décalage r", theme.ARDOISE))
+        bassin_x = 180.0
     else:
-        formes.append(cv.Line(sortie_x, 70, 150, 70, paint=_trait(theme.ARDOISE, 3)))
+        formes.append(cv.Line(sortie_x, axe, 150, axe, paint=_trait(theme.ARDOISE, 3)))
         bassin_x = 150.0
     formes.append(cv.Rect(bassin_x, 56, 22, 28, border_radius=3,
                           paint=_trait(theme.VERT, plein=True)))
@@ -76,7 +94,7 @@ def _plan(loi: str, retard: bool) -> List[cv.Shape]:
     return formes
 
 
-def _hydrogramme(loi: str, retard: bool) -> List[cv.Shape]:
+def _hydrogramme(loi: str, retard: bool, rho: float) -> List[cv.Shape]:
     """Allure du débit pour une pluie de durée D = 2·t_c (mêmes lois que le moteur)."""
     x0 = 12.0
     largeur, haut, bas = LARGEUR_HYDRO - x0 - 8, 22.0, 116.0
@@ -102,8 +120,8 @@ def _hydrogramme(loi: str, retard: bool) -> List[cv.Shape]:
     n = 80
     for i in range(n + 1):
         t = fin * i / n
-        a = (concentration.fraction_contributive(loi, t - r, tc)
-             - concentration.fraction_contributive(loi, t - r - duree, tc))
+        a = (concentration.fraction_contributive(loi, t - r, tc, rho)
+             - concentration.fraction_contributive(loi, t - r - duree, tc, rho))
         points.append((px(t), bas - a * (bas - haut - 14)))
     chemin = [cv.Path.MoveTo(*points[0])] + [cv.Path.LineTo(x, y) for x, y in points[1:]]
     formes.append(cv.Path(chemin + [cv.Path.LineTo(points[-1][0], bas),
@@ -127,9 +145,12 @@ def _cadre(formes: List[cv.Shape], largeur: int, legende: str) -> ft.Control:
         border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT))
 
 
-def schema(loi: str, retard: bool) -> ft.Control:
+def schema(loi: str, retard: bool, rho: Optional[float] = None) -> ft.Control:
     """Plan du bassin versant et allure de son hydrogramme, côte à côte (ou
     l'un sous l'autre sur un écran étroit)."""
-    return ft.Row([_cadre(_plan(loi, retard), LARGEUR_PLAN, "Le bassin versant, vu en plan"),
-                   _cadre(_hydrogramme(loi, retard), LARGEUR_HYDRO, "Allure du débit envoyé")],
+    if rho is None:
+        rho = concentration.RHO_LOIS.get(loi, 0.5)
+    return ft.Row([_cadre(_plan(loi, retard, rho), LARGEUR_PLAN, "Le bassin versant, vu en plan"),
+                   _cadre(_hydrogramme(loi, retard, rho), LARGEUR_HYDRO,
+                          "Allure du débit envoyé")],
                   wrap=True, spacing=10, run_spacing=10)

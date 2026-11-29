@@ -23,15 +23,25 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
 * **Coefficient d'inégale répartition de la pluie k** : formule de Gaudin
   k = S^-0,0625 (S = surface totale du bassin versant en ha, k = 1 jusqu'à 1 ha) ou
   valeur encodée, appliqué jusqu'à une durée de pluie choisie (60 min par défaut).
-* **Temps de concentration**, trois lois de surface contributive a(t) :
-  * **décalage** r — bassin versant éloigné ou relié par une conduite d'amenée :
-    toute la surface contribue, mais r minutes plus tard (r encodé, ou L / V de la
-    conduite) ;
-  * **linéaire** a = t / t_c — bassin rectangulaire uniforme ;
-  * **parabolique** a = (t / t_c)² — bassin qui s'élargit vers l'amont.
+* **Temps de concentration** — méthode des isochrones, vitesse d'écoulement uniforme
+  (u = t / t_c) ; surface contributive a(u) selon la forme du bassin versant :
+  * **linéaire** a = u — bassin rectangulaire uniforme ;
+  * **parabolique** a = u² — bassin (triangle) qui s'élargit vers l'amont ;
+  * **parabolique, rétrécissement** a = 2u − u² — bassin (triangle) qui se rétrécit
+    vers l'amont ;
+  * **trapèze** a = 2ρ·u + (1 − 2ρ)·u², ρ = b₀ / (b₀ + b₁), largeurs b₀ à l'exutoire et
+    b₁ à l'amont encodées, longueur L encodée pour contrôler la surface
+    ((b₀ + b₁)/2 · L comparé à la surface encodée, alerte au-delà de 10 %). Les trois
+    lois précédentes en sont des cas particuliers (ρ = ½, 0 et 1), retrouvés au bit près.
 
-  Le décalage se combine à la loi linéaire ou parabolique. t_c est **forcé** (encodé)
-  ou **calculé** : t_c = t_ev + L / V, avec le détail du calcul affiché.
+  Un **décalage** r (bassin versant éloigné, conduite d'amenée : r encodé, ou L / V)
+  se combine à n'importe quelle loi. t_c est **forcé** (encodé) ou **calculé** :
+  t_c = t_ev + L / V, avec le détail du calcul affiché.
+* **Équations de Q(t)** par morceaux, affichées à la demande (bouton « Équations de
+  Q(t) » du volet) avec les valeurs du bassin versant : cas D > t_c (montée, palier,
+  décrue) et D ≤ t_c (montée, phase intermédiaire, décrue), et pointe d'une pluie
+  courte Q₀ · max(a(d), 1 − a(1 − d)), d = D / t_c. Vérifiées contre une sommation
+  indépendante par bandes (`tests/test_formes.py`).
 * Un **schéma** montre, pour les réglages choisis, la forme du bassin versant et
   l'allure de l'hydrogramme qu'il envoie.
 * Repères du cours ISILL affichés à la saisie (t_ev ≈ 5 min en urbain, 5 à 15 min en
@@ -53,7 +63,11 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
   les durées de pluie des tableaux QDF ou l'on en ajoute une : chaque durée ajoute sa
   courbe. Bassin versant : débit envoyé au bassin ; bassin d'orage : débit d'entrée, de
   sortie, de remplissage et volume accumulé ; exutoire : débit rejeté. Un tableau donne,
-  pour chaque durée, la pluie, le maximum et l'instant où il est atteint.
+  pour chaque durée, la pluie, le maximum et l'instant où il est atteint. Les courbes
+  sont **lisses** : Q(t) d'un bassin versant est évalué exactement (charnières
+  comprises, la pointe affichée est la pointe exacte) ; celles d'un bassin d'orage
+  passent par des pas de calcul fins et gardent verticaux les fronts réels. Le volume
+  accumulé reste celui du moteur, identique à l'écran « Bassin réel ».
 * **Graphiques** : débits entrants (décomposés par bassin versant étendu et par
   ouvrage amont), débits sortants, débordement et volume stocké en fonction du temps —
   à l'écran (Bassin réel), dans les dossiers PDF et Word, et dans le classeur Excel

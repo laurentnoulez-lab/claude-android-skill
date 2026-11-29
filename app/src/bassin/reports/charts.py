@@ -325,6 +325,15 @@ REPERES_TEMPS_LOG = (1, 5, 10, 30, 60, 180, 360, 720, 1440, 4320, 10080, 43200, 
 REPERES_TEMPS_LOG_ALLEGES = (1, 10, 60, 360, 1440, 10080, 43200)
 
 
+def intitule_axe_x(axe_x: str) -> str:
+    """Titre affiché de l'abscisse. Un axe de temps est gradué en min, h ou j,
+    chaque graduation portant son unité : « Temps [min] » sous des graduations
+    « 2h », « 4h » se contredisait. L'unité entre crochets tombe donc."""
+    if axe_est_temporel(axe_x):
+        return axe_x.partition("[")[0].strip()
+    return axe_x
+
+
 def graduations_x(graphique: "Graphique", xmin: float, xmax: float,
                   n: int = 6) -> Tuple[List[float], List[str]]:
     """Graduations et libellés de l'axe des abscisses, pour l'écran comme les rapports.

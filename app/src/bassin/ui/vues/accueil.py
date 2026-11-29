@@ -130,6 +130,7 @@ class VueAccueil(Vue):
         systeme = self.etat.systeme
         fiches = self._fiches()
         cumul = sum(f.volume_minimal_m3 for f in fiches)
+        defini = all(f.minimum_defini for f in fiches)
         encode = sum(f.volume_encode_m3 for f in fiches)
         tuiles = [
             theme.tuile(f"{systeme.aire_ponderee_m2:.0f}", "Surface active", "m²",
@@ -138,8 +139,10 @@ class VueAccueil(Vue):
             theme.tuile(str(len(systeme.ouvrages)), "Bassins d'orage", "",
                         theme.BLEU_FONCE, ft.Icons.WATER,
                         "raccordés en réseau" if len(systeme.ouvrages) > 1 else "ouvrage unique"),
-            theme.tuile(f"{cumul:.1f}" if fiches else "—", "Volume minimal cumulé", "m³",
-                        theme.VERT, ft.Icons.STRAIGHTEN, "sans surverse, pluie de projet"),
+            theme.tuile(theme.fr(f"{cumul:.1f}") if fiches and defini else "—",
+                        "Volume minimal cumulé", "m³", theme.VERT, ft.Icons.STRAIGHTEN,
+                        "sans surverse, pluie de projet" if defini
+                        else "sans objet : un ouvrage ne se vide pas"),
             theme.tuile(f"{encode:.1f}" if encode > 0 else "—", "Volume encodé", "m³",
                         theme.VERT if encode + 1e-6 >= cumul and encode > 0 else theme.ORANGE,
                         ft.Icons.INVENTORY_2, "ouvrages tels que construits"),
@@ -204,7 +207,7 @@ class VueAccueil(Vue):
                 cells=[
                     ft.DataCell(ft.Text(fiche.nom, size=12.5, weight=ft.FontWeight.W_600)),
                     ft.DataCell(theme.etiquette_statut(fiche.statut)),
-                    ft.DataCell(ft.Text(theme.fr(f"{fiche.volume_minimal_m3:.1f}"), size=12.5)),
+                    ft.DataCell(ft.Text(fiche.volume_minimal_texte, size=12.5)),
                     ft.DataCell(ft.Text(theme.fr(f"{fiche.volume_encode_m3:.1f}")
                                         if fiche.volume_encode_m3 > 0 else "—", size=12.5)),
                     ft.DataCell(ft.Text(res.duree_critique_hm if res.dimensionnable else "—", size=12.5)),

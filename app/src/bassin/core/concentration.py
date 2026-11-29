@@ -27,18 +27,33 @@ minute de pluie. Pour un bassin versant étendu, deux corrections s'imposent
   l'aval du bassin versant au bassin d'orage, par exemple — et ``a`` l'une des
   lois de forme :
 
-  ========================  ===================  ===============================
-  loi                       a(τ) pour τ ≤ t_c    forme du bassin versant
-  ========================  ===================  ===============================
-  aucune (bloc)             1                    ramassé, ou t_c négligeable
-  linéaire (loi 2)          τ / t_c              rectangulaire, uniforme
-  parabolique (loi 3)       (τ / t_c)²           s'élargissant vers l'amont
-  ========================  ===================  ===============================
+  ==========================  ====================  ==============================
+  loi                         a(u), u = τ/t_c ≤ 1   forme du bassin versant
+  ==========================  ====================  ==============================
+  aucune (bloc)               1                     ramassé, ou t_c négligeable
+  linéaire (loi 2)            u                     rectangulaire, uniforme
+  parabolique (loi 3)         u²                    triangle s'élargissant vers
+                                                    l'amont (pointe à l'exutoire)
+  parabolique, rétrécissement 2u − u²               triangle se rétrécissant vers
+                                                    l'amont (base à l'exutoire)
+  trapèze                     2ρu + (1 − 2ρ)u²      largeurs b₀ à l'exutoire, b₁ à
+                                                    l'amont, ρ = b₀ / (b₀ + b₁)
+  ==========================  ====================  ==============================
+
+  Toutes découlent de la méthode des isochrones (temps-surfaces) sous une même
+  hypothèse : l'eau progresse à vitesse uniforme le long du bassin versant, de
+  sorte que l'isochrone τ est la droite tracée en travers du bassin à la
+  distance x = u · L de l'exutoire. La surface contributive est celle comprise
+  entre l'exutoire et cette droite ; pour une largeur variant linéairement de
+  b₀ à b₁, elle vaut ``b₀·x + (b₁ − b₀)·x² / (2L)``, soit, rapportée à la
+  surface totale ``(b₀ + b₁)·L / 2``, la loi du trapèze ci-dessus. Le
+  rectangle (ρ = ½) et les deux triangles (ρ = 0 et ρ = 1) en sont des cas
+  particuliers ; les lois 2 et 3 du cours sont retrouvées exactement.
 
   La loi linéaire donne l'hydrogramme trapézoïdal du cours (base D + t_c) ; la
   loi parabolique celui d'un bassin en triangle, pointe à l'aval, dont la
-  largeur croît avec la distance à l'exutoire. Le décalage se combine à l'une
-  ou l'autre.
+  largeur croît avec la distance à l'exutoire. Le décalage se combine à
+  n'importe laquelle.
 
 Le volume ruisselé reste ``k · h · S_active`` : aucune loi ne crée ni ne perd
 d'eau, elle ne fait que l'étaler dans le temps. L'hydrogramme est rendu en
@@ -56,12 +71,62 @@ from typing import List, NamedTuple, Optional, Tuple
 LOI_AUCUNE = "aucune"
 LOI_LINEAIRE = "lineaire"
 LOI_PARABOLIQUE = "parabolique"
+LOI_RETRECISSEMENT = "retrecissement"
+LOI_TRAPEZE = "trapeze"
+#: Lois qui étalent l'hydrogramme (toutes sauf « aucune »).
+LOIS_DE_FORME = (LOI_LINEAIRE, LOI_PARABOLIQUE, LOI_RETRECISSEMENT, LOI_TRAPEZE)
 
 LIBELLES_LOIS = {
     LOI_AUCUNE: "Aucune — tout le bassin versant contribue dès le début",
     LOI_LINEAIRE: "Linéaire — bassin rectangulaire uniforme",
     LOI_PARABOLIQUE: "Parabolique — bassin s'élargissant vers l'amont",
+    LOI_RETRECISSEMENT: "Parabolique — bassin se rétrécissant vers l'amont",
+    LOI_TRAPEZE: "Trapèze — largeurs à l'exutoire et à l'amont encodées",
 }
+
+#: Méthode des isochrones, vitesse d'écoulement uniforme le long du bassin : la
+#: surface qui contribue au temps τ est celle située à moins de x = (τ/t_c)·L
+#: de l'exutoire. Pour un trapèze de largeur b₀ à l'exutoire et b₁ à l'amont,
+#: avec u = τ/t_c :
+#:     a(u) = [2·b₀·u + (b₁ − b₀)·u²] / (b₀ + b₁) = 2ρ·u + (1 − 2ρ)·u²,
+#: où ρ = b₀ / (b₀ + b₁). Rectangle (ρ = ½) : a = u ; triangle pointe à
+#: l'exutoire (ρ = 0) : a = u² ; triangle base à l'exutoire (ρ = 1) : a = 2u − u².
+RHO_LOIS = {LOI_LINEAIRE: 0.5, LOI_PARABOLIQUE: 0.0, LOI_RETRECISSEMENT: 1.0}
+
+
+NOMS_COURTS_LOIS = {
+    LOI_LINEAIRE: "linéaire",
+    LOI_PARABOLIQUE: "parabolique (élargissement vers l'amont)",
+    LOI_RETRECISSEMENT: "parabolique (rétrécissement vers l'amont)",
+    LOI_TRAPEZE: "trapèze",
+}
+
+
+def expression_a(rho: float) -> str:
+    """a(u) en clair, coefficients à la française."""
+    from ..formats import nombre
+
+    if abs(rho - 0.5) < 1e-9:
+        return "a(u) = u"
+    if abs(rho) < 1e-9:
+        return "a(u) = u²"
+    if abs(rho - 1.0) < 1e-9:
+        return "a(u) = 2u − u²"
+    c1, c2 = 2.0 * rho, 1.0 - 2.0 * rho
+    signe = "+" if c2 >= 0 else "−"
+    return f"a(u) = {nombre(c1, 3)}·u {signe} {nombre(abs(c2), 3)}·u²"
+
+
+def rho_trapeze(largeur_exutoire_m: float, largeur_amont_m: float) -> float:
+    """ρ = b₀ / (b₀ + b₁) ; un trapèze sans largeur redevient un rectangle."""
+    b0, b1 = max(largeur_exutoire_m, 0.0), max(largeur_amont_m, 0.0)
+    return b0 / (b0 + b1) if b0 + b1 > 0 else 0.5
+
+
+def _a(u: float, rho: float) -> float:
+    """a(u) pour 0 ≤ u ≤ 1, forme générale du trapèze."""
+    return 2.0 * rho * u + (1.0 - 2.0 * rho) * u * u
+
 
 #: Formules du coefficient d'inégale répartition.
 K_GAUDIN = "gaudin"
@@ -94,29 +159,31 @@ def k_gaudin(surface_totale_m2: float) -> float:
     return hectares ** -0.0625
 
 
-def fraction_contributive(loi: str, tau_min: float, tc_min: float) -> float:
+def fraction_contributive(loi: str, tau_min: float, tc_min: float,
+                          rho: Optional[float] = None) -> float:
     """Part de la surface qui contribue au débit, τ minutes après le début de la pluie."""
     if tau_min <= 0:
         return 0.0
     if loi == LOI_AUCUNE or tc_min <= 0 or tau_min >= tc_min:
         return 1.0
-    x = tau_min / tc_min
-    return x if loi == LOI_LINEAIRE else x * x
+    r = RHO_LOIS.get(loi, 0.5) if rho is None else rho
+    return _a(tau_min / tc_min, r)
 
 
-def _primitive(loi: str, tau_min: float, tc_min: float) -> float:
-    """∫₀^τ a(s) ds [min] — c'est elle qui donne les débits moyens exacts."""
+def _primitive(loi: str, tau_min: float, tc_min: float, rho: Optional[float] = None) -> float:
+    """∫₀^τ a(s) ds [min] — c'est elle qui donne les débits moyens exacts.
+
+    Pour u = τ/t_c ≤ 1 : t_c · [ρ·u² + (1 − 2ρ)·u³/3] ; au-delà, chaque minute
+    ajoute 1 (toute la surface contribue).
+    """
     if tau_min <= 0:
         return 0.0
     if loi == LOI_AUCUNE or tc_min <= 0:
         return tau_min
-    if loi == LOI_LINEAIRE:
-        if tau_min <= tc_min:
-            return tau_min * tau_min / (2.0 * tc_min)
-        return tau_min - tc_min / 2.0
-    if tau_min <= tc_min:
-        return tau_min ** 3 / (3.0 * tc_min * tc_min)
-    return tau_min - 2.0 * tc_min / 3.0
+    r = RHO_LOIS.get(loi, 0.5) if rho is None else rho
+    u = min(tau_min / tc_min, 1.0)
+    base = tc_min * (r * u * u + (1.0 - 2.0 * r) * u ** 3 / 3.0)
+    return base + max(tau_min - tc_min, 0.0)
 
 
 class Ruissellement(NamedTuple):
@@ -135,6 +202,8 @@ class Ruissellement(NamedTuple):
     tc_min: float = 0.0
     #: Décalage pur de l'arrivée de l'eau (loi 1) [min].
     retard_min: float = 0.0
+    #: ρ = b₀/(b₀ + b₁) de la forme (voir :data:`RHO_LOIS`) ; ½ par défaut.
+    rho: float = 0.5
 
     def k_pour(self, duree_pluie_min: float) -> float:
         """k ne vaut que pour les averses d'orage, jusqu'à la durée choisie."""
@@ -143,7 +212,50 @@ class Ruissellement(NamedTuple):
     @property
     def etale(self) -> bool:
         """L'hydrogramme a-t-il des rampes (loi de forme et t_c non nul) ?"""
-        return self.loi in (LOI_LINEAIRE, LOI_PARABOLIQUE) and self.tc_min > 0
+        return self.loi in LOIS_DE_FORME and self.tc_min > 0
+
+    def debit_ls(self, hauteur_mm: float, duree_pluie_min: float, t_min: float) -> float:
+        """Débit exact au temps t [l/s] : Q_max · [a((t − r)/t_c) − a((t − r − D)/t_c)]."""
+        if duree_pluie_min <= 0 or hauteur_mm <= 0:
+            return 0.0
+        q_max = (self.k_pour(duree_pluie_min) * hauteur_mm * self.aire_ponderee_m2
+                 / (duree_pluie_min * 60.0))
+        tau = t_min - self.retard_min
+        if not self.etale:
+            return q_max if 0.0 <= tau < duree_pluie_min else 0.0
+        return q_max * (fraction_contributive(self.loi, tau, self.tc_min, self.rho)
+                        - fraction_contributive(self.loi, tau - duree_pluie_min,
+                                                self.tc_min, self.rho))
+
+    def courbe(self, hauteur_mm: float, duree_pluie_min: float,
+               par_rampe: int = 48) -> List[Tuple[float, float]]:
+        """Q(t) exact, prêt à tracer [(t min, Q l/s)] : sans paliers, charnières
+        comprises — la pointe y figure donc exactement. Le bloc de pluie garde
+        ses deux fronts verticaux."""
+        d = float(duree_pluie_min)
+        if d <= 0 or hauteur_mm <= 0 or self.aire_ponderee_m2 <= 0:
+            return [(0.0, 0.0)]
+        r = max(self.retard_min, 0.0)
+        if not self.etale:
+            q = self.debit_ls(hauteur_mm, d, r)
+            debut = [(0.0, 0.0), (r, 0.0)] if r > 0 else [(0.0, 0.0)]
+            return debut + [(r, q), (r + d, q), (r + d, 0.0)]
+        points = [(t, self.debit_ls(hauteur_mm, d, t)) for t in self.instants(d, par_rampe)]
+        return ([(0.0, 0.0)] if r > 0 else []) + points
+
+    def instants(self, duree_pluie_min: float, par_rampe: int = 48) -> List[float]:
+        """Instants où tracer la courbe : charnières, et pas fins sur les rampes."""
+        r, d, tc = self.retard_min, duree_pluie_min, (self.tc_min if self.etale else 0.0)
+        bornes = sorted({r, r + tc, r + d, r + d + tc})
+        sortie: List[float] = [bornes[0]]
+        for t0, t1 in zip(bornes, bornes[1:]):
+            if t1 - t0 <= 1e-12:
+                continue
+            milieu = (t0 + t1) / 2.0
+            rampe = tc > 0 and ((r < milieu < r + tc) or (r + d < milieu < r + d + tc))
+            n = par_rampe if rampe else 1
+            sortie += [t0 + (t1 - t0) * i / n for i in range(1, n + 1)]
+        return sortie
 
 
 #: Paliers d'un hydrogramme **affiché** : le débit de pointe lu à l'écran ou
@@ -176,7 +288,8 @@ def _hydrogramme(spec: Ruissellement, hauteur_mm: float, duree_pluie_min: float,
 
     def cumul(t: float) -> float:
         # Débit cumulé depuis le début de la pluie, en l/s × min.
-        return q0 * (_primitive(loi, t - r, tc) - _primitive(loi, t - r - d, tc))
+        return q0 * (_primitive(loi, t - r, tc, spec.rho)
+                     - _primitive(loi, t - r - d, tc, spec.rho))
 
     bornes = sorted({r, r + tc, r + d, r + d + tc})
     instants: List[float] = [bornes[0]]
@@ -293,6 +406,7 @@ def specification(versant) -> Optional[Ruissellement]:
         loi=loi,
         tc_min=versant.tc_effectif_min if loi != LOI_AUCUNE else 0.0,
         retard_min=retard,
+        rho=versant.rho_forme,
     )
 
 
@@ -318,7 +432,10 @@ def details(versant) -> List[str]:
                       f"pluies de {nombre(max(versant.k_duree_max_min, 0.0), 0)} min au plus")
     tc = versant.tc_effectif_min
     if tc > 0:
-        loi = "linéaire" if versant.loi_concentration == LOI_LINEAIRE else "parabolique"
+        loi = NOMS_COURTS_LOIS.get(versant.loi_concentration, "linéaire")
+        if versant.loi_concentration == LOI_TRAPEZE:
+            loi += (f" (b₀ = {nombre(versant.largeur_exutoire_m, 0)} m à l'exutoire, "
+                    f"b₁ = {nombre(versant.largeur_amont_m, 0)} m à l'amont)")
         if versant.tc_calcule:
             v = versant.tc_vitesse_ms
             origine = (f"t_ev + L / V = {nombre(versant.tc_ev_min, 1)} + "
@@ -344,7 +461,12 @@ DUREE_ORAGE_MAX_MIN = 120.0
 
 
 def avertissements(versant) -> List[str]:
-    """Réglages admis mais contraires aux recommandations du cours ISILL.
+    """Réglages admis mais douteux : k (cours ISILL) puis forme du bassin versant."""
+    return avertissements_k(versant) + avertissements_forme(versant)
+
+
+def avertissements_k(versant) -> List[str]:
+    """Réglages de k admis mais contraires aux recommandations du cours ISILL.
 
     « Deuxième partie — Dimensionnement des collecteurs EP », §5 : le
     coefficient d'inégale répartition ne vaut que pour les averses d'orage
@@ -367,3 +489,180 @@ def avertissements(versant) -> List[str]:
                 "cours ISILL le réserve aux averses d'orage (durée ≤ 90 à 120 min) : les pluies "
                 "longues sont uniformes dans l'espace.")
     return messages
+
+
+def avertissements_forme(versant) -> List[str]:
+    """Trapèze sans largeurs, ou dont la surface contredit celle encodée."""
+    from ..formats import nombre
+
+    nom = versant.nom or versant.id
+    messages: List[str] = []
+    if versant.loi_concentration == LOI_TRAPEZE:
+        b0, b1 = versant.largeur_exutoire_m, versant.largeur_amont_m
+        if b0 + b1 <= 0:
+            messages.append(
+                f"« {nom} » : forme en trapèze sans largeurs encodées — la forme "
+                "rectangulaire (a = u) est retenue tant que b₀ et b₁ ne sont pas donnés.")
+        elif versant.longueur_bv_m > 0 and versant.aire_totale_m2 > 0:
+            s = versant.surface_trapeze_m2
+            ecart = s / versant.aire_totale_m2 - 1.0
+            if abs(ecart) > ECART_TRAPEZE_MAX:
+                messages.append(
+                    f"« {nom} » : le trapèze encodé couvre (b₀ + b₁) / 2 · L = "
+                    f"{nombre(s, 0)} m², soit un écart de {'+' if ecart > 0 else ''}"
+                    f"{nombre(100 * ecart, 0)} % par rapport à la "
+                    f"surface totale du bassin versant ({nombre(versant.aire_totale_m2, 0)} "
+                    "m²) : vérifiez les largeurs et la longueur.")
+    return messages
+
+
+#: Écart admis entre la surface du trapèze (b₀ + b₁)/2 · L et la surface
+#: encodée : au-delà, une largeur ou la longueur est probablement erronée.
+ECART_TRAPEZE_MAX = 0.10
+
+
+class Equations(NamedTuple):
+    """Q(t) d'un bassin versant, écrit par morceaux avec ses propres valeurs.
+
+    ``donnees`` : les grandeurs qui entrent dans les formules ; ``cas`` : pour
+    chaque cas de durée de pluie, son titre et ses phases (intervalle de
+    temps, nom de la phase, expression) ; ``notes`` : pointe et remarques.
+    """
+
+    donnees: List[str]
+    cas: List[Tuple[str, List[Tuple[str, str, str]], List[str]]]
+    notes: List[str]
+
+
+def equations(versant) -> Equations:
+    """Les équations du débit envoyé par un bassin versant, phase par phase.
+
+    Pour une pluie en bloc de durée D, d'intensité i = h/D :
+    ``Q(t) = Q₀ · [a((t − r)/t_c) − a((t − r − D)/t_c)]``, ``Q₀ = k · i · S_active``,
+    avec a nulle avant 0, égale à 1 après 1. On en tire, sans approximation :
+
+    * D > t_c : montée Q₀·a((t − r)/t_c) de r à r + t_c, palier Q₀ jusqu'à r + D,
+      décrue Q₀·[1 − a((t − r − D)/t_c)] jusqu'à r + D + t_c ;
+    * D ≤ t_c : montée jusqu'à r + D, phase intermédiaire jusqu'à r + t_c, où
+      ``Q = Q₀ · d · [2ρ + (1 − 2ρ)(2u − d)]`` (u = (t − r)/t_c, d = D/t_c) est
+      affine en t — constante pour le rectangle —, puis décrue jusqu'à
+      r + t_c + D. La pointe est à l'une des bornes de la phase intermédiaire :
+      ``Q₀ · max(a(d), 1 − a(1 − d))``.
+    """
+    from ..formats import nombre
+
+    def n(x: float) -> str:
+        return nombre(x, 1)
+
+    k = versant.k_applique
+    r = versant.retard_effectif_min
+    tc = versant.tc_effectif_min
+    loi = versant.loi_concentration if tc > 0 else LOI_AUCUNE
+    rho = versant.rho_forme
+
+    donnees = ["Q₀ = k · i(D) · S_active = k · h(D) · S_active / (60 · D)   "
+               "[l/s, avec h en mm, S en m², D en min]",
+               f"S_active = {nombre(versant.aire_ponderee_m2, 1)} m²"]
+    if versant.k_actif and k < 1.0:
+        donnees.append(f"k = {nombre(k, 3)} si D ≤ {nombre(max(versant.k_duree_max_min, 0.0), 0)}"
+                       " min, k = 1 au-delà")
+    else:
+        donnees.append("k = 1")
+    donnees.append("i(D) = h(D) / D : pluie de projet du GTI (commune, période de retour et "
+                   "source du projet), uniforme pendant toute la durée D")
+    if r > 0:
+        donnees.append(f"r = {n(r)} min (décalage)")
+
+    def plus(base: str, x: float) -> str:
+        # « r + D » écrit avec les valeurs : « 10,0 + D », « D » si r = 0.
+        return f"{n(x)} + {base}" if x > 0 else base
+
+    t_moins_r = f"(t − {n(r)})" if r > 0 else "t"
+    notes: List[str] = []
+    if loi == LOI_AUCUNE:
+        cas = [("Pluie de durée D (pas de loi de concentration)", [
+            (f"{n(r)} ≤ t < {plus('D', r)}", "bloc", "Q = Q₀"),
+            ("ailleurs", "", "Q = 0"),
+        ], ["Pointe : Q₀, pendant toute la pluie."])]
+        notes.append("Volume : V = Q₀ · 60 · D / 1000 = k · h · S_active / 1000 [m³].")
+        return Equations(donnees, cas, notes)
+
+    donnees.append(f"t_c = {n(tc)} min ; u = {t_moins_r} / {n(tc)} ; d = D / {n(tc)}")
+    donnees.append(f"{expression_a(rho)} pour 0 ≤ u ≤ 1 ; a(u) = 0 si u ≤ 0, a(u) = 1 si u ≥ 1"
+                   f" — forme {NOMS_COURTS_LOIS.get(loi, 'linéaire')}"
+                   + (f", ρ = {nombre(rho, 3)}" if loi == LOI_TRAPEZE else ""))
+    a_t = f"a({t_moins_r} / {n(tc)})"
+    a_t_d = (f"a((t − {n(r)} − D) / {n(tc)})" if r > 0 else f"a((t − D) / {n(tc)})")
+    decrue = f"Q = Q₀ · [1 − {a_t_d}]"
+
+    long_ = [
+        (f"t ≤ {n(r)}", "avant", "Q = 0"),
+        (f"{n(r)} ≤ t ≤ {n(r + tc)}", "montée", f"Q = Q₀ · {a_t}"),
+        (f"{n(r + tc)} ≤ t ≤ {plus('D', r)}", "palier", "Q = Q₀"),
+        (f"{plus('D', r)} ≤ t ≤ {plus('D', r + tc)}", "décrue", decrue),
+        (f"t ≥ {plus('D', r + tc)}", "après", "Q = 0"),
+    ]
+    c2 = 1.0 - 2.0 * rho
+    if abs(c2) < 1e-9:
+        milieu = "Q = Q₀ · d = Q₀ · D / t_c (constant)"
+        pointe = f"Pointe : Q₀ · D / {n(tc)}, constante de {plus('D', r)} à {n(r + tc)} min."
+    else:
+        signe = "croissant" if c2 > 0 else "décroissant"
+        if abs(rho) < 1e-9:
+            milieu = f"Q = Q₀ · d · (2u − d) ({signe})"
+        elif abs(rho - 1.0) < 1e-9:
+            milieu = f"Q = Q₀ · d · (2 − 2u + d) ({signe})"
+        else:
+            milieu = (f"Q = Q₀ · d · [{nombre(2 * rho, 3)} {'+' if c2 > 0 else '−'} "
+                      f"{nombre(abs(c2), 3)} · (2u − d)] ({signe})")
+        if c2 > 0:
+            pointe = (f"Pointe : Q₀ · [1 − a(1 − d)] = Q₀ · [{expression_pointe(rho)}], "
+                      f"atteinte à t = {n(r + tc)} min.")
+        else:
+            pointe = (f"Pointe : Q₀ · a(d) = Q₀ · [{expression_pointe(rho)}], "
+                      f"atteinte à t = {plus('D', r)} min.")
+    court = [
+        (f"t ≤ {n(r)}", "avant", "Q = 0"),
+        (f"{n(r)} ≤ t ≤ {plus('D', r)}", "montée", f"Q = Q₀ · {a_t}"),
+        (f"{plus('D', r)} ≤ t ≤ {n(r + tc)}", "intermédiaire",
+         f"Q = Q₀ · [{a_t} − {a_t_d}], soit {milieu}"),
+        (f"{n(r + tc)} ≤ t ≤ {plus('D', r + tc)}", "décrue", decrue),
+        (f"t ≥ {plus('D', r + tc)}", "après", "Q = 0"),
+    ]
+    cas = [
+        (f"Pluie plus longue que t_c (D > {n(tc)} min)", long_,
+         [f"Pointe : Q₀, de {n(r + tc)} à {plus('D', r)} min."]),
+        (f"Pluie au plus égale à t_c (D ≤ {n(tc)} min)", court, [pointe]),
+    ]
+    notes.append("Volume : V = Q₀ · 60 · D / 1000 = k · h · S_active / 1000 [m³], quelle que "
+                 "soit la forme.")
+    notes.append("Le moteur intègre ces fonctions par paliers dont chacun porte le débit moyen "
+                 "exact de son intervalle (primitive connue de a) : les volumes sont conservés.")
+    return Equations(donnees, cas, notes)
+
+
+def expression_pointe(rho: float) -> str:
+    """Pointe d'une pluie courte (D ≤ t_c), en fraction de Q₀, avec d = D/t_c.
+
+    max(a(d), 1 − a(1 − d)) = 2ρ·d + (1 − 2ρ)·(2d − d²) si ρ ≤ ½, a(d) sinon.
+    """
+    from ..formats import nombre
+
+    if abs(rho - 0.5) < 1e-9:
+        return "d"
+    if abs(rho) < 1e-9 or abs(rho - 1.0) < 1e-9:
+        return "2d − d²"
+    c1, c2 = 2.0 * rho, 1.0 - 2.0 * rho
+    if c2 > 0:
+        # 2ρd + (1 − 2ρ)(2d − d²) = (2 − 2ρ)·d − (1 − 2ρ)·d²
+        return f"{nombre(2 - c1, 3)}·d − {nombre(c2, 3)}·d²"
+    return f"{nombre(c1, 3)}·d − {nombre(-c2, 3)}·d²"
+
+
+def pointe_relative(rho: float, d: float) -> float:
+    """Q_max / Q₀ pour une pluie courte (d = D/t_c ≤ 1) ; 1 si d ≥ 1."""
+    if d >= 1.0:
+        return 1.0
+    if d <= 0.0:
+        return 0.0
+    return max(_a(d, rho), 1.0 - _a(1.0 - d, rho))

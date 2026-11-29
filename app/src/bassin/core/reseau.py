@@ -110,6 +110,11 @@ class BassinVersant:
     retard_calcule: bool = False
     retard_longueur_m: float = 0.0
     retard_vitesse_ms: float = 1.0
+    #: Loi « trapèze » : largeurs du bassin versant à l'exutoire (b₀) et à
+    #: l'amont (b₁), et sa longueur — qui ne sert qu'à contrôler la surface.
+    largeur_exutoire_m: float = 0.0
+    largeur_amont_m: float = 0.0
+    longueur_bv_m: float = 0.0
 
     @property
     def k_applique(self) -> float:
@@ -128,8 +133,7 @@ class BassinVersant:
         """Temps de concentration retenu [min] (0 sans loi de forme)."""
         from . import concentration
 
-        if self.loi_concentration not in (concentration.LOI_LINEAIRE,
-                                          concentration.LOI_PARABOLIQUE):
+        if self.loi_concentration not in concentration.LOIS_DE_FORME:
             return 0.0
         if self.tc_calcule:
             tc = concentration.tc_calcule_min(self.tc_ev_min, self.tc_longueur_m,
@@ -150,6 +154,21 @@ class BassinVersant:
         else:
             r = self.retard_min
         return r if r == r and 0 < r < float("inf") else 0.0
+
+    @property
+    def rho_forme(self) -> float:
+        """ρ = b₀/(b₀ + b₁) de la loi de forme (voir :mod:`bassin.core.concentration`)."""
+        from . import concentration
+
+        if self.loi_concentration == concentration.LOI_TRAPEZE:
+            return concentration.rho_trapeze(self.largeur_exutoire_m, self.largeur_amont_m)
+        return concentration.RHO_LOIS.get(self.loi_concentration, 0.5)
+
+    @property
+    def surface_trapeze_m2(self) -> float:
+        """(b₀ + b₁)/2 · L : à comparer à la surface encodée."""
+        return (max(self.largeur_exutoire_m, 0.0) + max(self.largeur_amont_m, 0.0)) / 2.0 \
+            * max(self.longueur_bv_m, 0.0)
 
     @property
     def grand_bassin(self) -> bool:
@@ -721,8 +740,9 @@ def _options_hors_domaine(versant: BassinVersant) -> List[str]:
         champs.append("k_duree_max_min")
         if versant.k_mode == "manuel":
             champs.append("k_manuel")
-    if versant.loi_concentration in (concentration.LOI_LINEAIRE,
-                                     concentration.LOI_PARABOLIQUE):
+    if versant.loi_concentration == concentration.LOI_TRAPEZE:
+        champs += ["largeur_exutoire_m", "largeur_amont_m", "longueur_bv_m"]
+    if versant.loi_concentration in concentration.LOIS_DE_FORME:
         champs += (["tc_ev_min", "tc_longueur_m", "tc_vitesse_ms"] if versant.tc_calcule
                    else ["tc_min"])
     if versant.retard_actif:
@@ -996,6 +1016,16 @@ def depuis_projet(projet: Projet) -> Systeme:
 # ---------------------------------------------------------------------------
 # Dimensionnement du réseau
 # ---------------------------------------------------------------------------
+def volume_minimal_cumule_texte(fiches) -> str:
+    """« 179.9 m³ » — ou « sans objet », quand un ouvrage ne se vide jamais et
+    qu'aucun volume n'y évite donc la surverse."""
+    sans_vidange = [f.nom for f in fiches if not f.minimum_defini]
+    if sans_vidange:
+        return ("sans objet (" + ", ".join(f"« {n} »" for n in sans_vidange)
+                + " ne se vide pas : ni infiltration ni ajutage)")
+    return f"{sum(f.volume_minimal_m3 for f in fiches):.1f} m³"
+
+
 @dataclass
 class FicheOuvrage:
     """Ce que le réseau a calculé pour un ouvrage."""
@@ -1016,6 +1046,20 @@ class FicheOuvrage:
     def volume_minimal_m3(self) -> float:
         """Volume minimal à mettre en œuvre pour éviter la surverse."""
         return self.resultat.volume_m3
+
+    @property
+    def minimum_defini(self) -> bool:
+        """Sans infiltration ni ajutage, l'ouvrage ne se vide jamais : aucun
+        volume, si grand soit-il, n'évite la surverse — le « minimum » calculé
+        n'est alors que la pluie la plus longue, et ne doit pas s'afficher."""
+        return self.resultat.debit_sortant_ls > 0
+
+    @property
+    def volume_minimal_texte(self) -> str:
+        """« 64,6 » ou « — » : le minimum tel qu'il s'affiche."""
+        from ..formats import nombre
+
+        return nombre(self.volume_minimal_m3, 1) if self.minimum_defini else "—"
 
     @property
     def volume_encode_m3(self) -> float:
@@ -1191,8 +1235,12 @@ class SimulationSysteme:
 
 
 def simuler(systeme: Systeme, duree_min: float, periode_retour: Optional[int] = None,
-            n_points: int = 400) -> SimulationSysteme:
-    """Simule une averse de durée donnée sur l'ensemble du réseau."""
+            n_points: int = 400, pas_actifs: Optional[int] = None,
+            paliers: Optional[int] = None) -> SimulationSysteme:
+    """Simule une averse de durée donnée sur l'ensemble du réseau.
+
+    ``pas_actifs`` et ``paliers`` : finesse du tracé pendant l'arrivée de
+    l'eau (voir :func:`simulation.simuler`), pour les courbes affichées."""
     from . import rainfall
 
     systeme.synchroniser()
@@ -1204,7 +1252,8 @@ def simuler(systeme: Systeme, duree_min: float, periode_retour: Optional[int] = 
     for o in systeme.ordre_amont_aval():
         apport = apport_amont(noeuds[o.id], hauteur, duree_min)
         res = simulation.simuler(o.etude, o.etude.bassin, hauteur, duree_min,
-                                 n_points=n_points, apport=apport)
+                                 n_points=n_points, apport=apport, pas_actifs=pas_actifs,
+                                 paliers=paliers)
         sortie.resultats.append((o, res))
     return sortie
 
@@ -1276,6 +1325,17 @@ def simuler_evenement_critique(systeme: Systeme, periode_retour: Optional[int] =
 def debit_a_l_exutoire_ls(systeme: Systeme, hauteur_mm: float, duree_min: float,
                           paliers: Optional[int] = None) -> Apport:
     """Hydrogramme rejeté au milieu naturel par les ouvrages terminaux."""
+    sorties = sorties_des_ouvrages_terminaux(systeme, hauteur_mm, duree_min)
+    # Bassins versants raccordés directement : leur ruissellement arrive tel
+    # quel — en bloc, ou étalé s'ils sont réglés en grand bassin versant.
+    for bv in systeme.versants_a_l_exutoire():
+        sorties.append(hydrogramme_versant(bv, hauteur_mm, duree_min, paliers))
+    return simulation.somme_apports([s for s in sorties if s.segments])
+
+
+def sorties_des_ouvrages_terminaux(systeme: Systeme, hauteur_mm: float,
+                                   duree_min: float) -> List[Apport]:
+    """Ce que chaque ouvrage terminal rejette au milieu naturel [l/s]."""
     systeme.synchroniser()
     noeuds = systeme.noeuds()
     sorties: List[Apport] = []
@@ -1291,11 +1351,21 @@ def debit_a_l_exutoire_ls(systeme: Systeme, hauteur_mm: float, duree_min: float,
             duree_min, entrant(noeud, hauteur_mm, duree_min),
             noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
             noeud.volume_total_m3, surverse_vers_aval=True))
-    # Bassins versants raccordés directement : leur ruissellement arrive tel
-    # quel — en bloc, ou étalé s'ils sont réglés en grand bassin versant.
-    for bv in systeme.versants_a_l_exutoire():
-        sorties.append(hydrogramme_versant(bv, hauteur_mm, duree_min, paliers))
-    return simulation.somme_apports([s for s in sorties if s.segments])
+    return [s for s in sorties if s.segments]
+
+
+def courbe_versant(bv: BassinVersant, hauteur_mm: float, duree_min: float,
+                   par_rampe: int = 48) -> List[Tuple[float, float]]:
+    """Débit envoyé par un bassin versant, point par point et sans paliers [l/s].
+
+    Valeurs exactes de Q(t) — pointe comprise, puisque les charnières font
+    partie des instants — pour tracer une courbe lisse. Le volume, lui, se lit
+    sur :func:`hydrogramme_versant`."""
+    spec = concentration.specification(bv)
+    if spec is None:
+        spec = concentration.Ruissellement(nom=bv.nom or bv.id,
+                                           aire_ponderee_m2=bv.aire_ponderee_m2)
+    return spec.courbe(hauteur_mm, duree_min, par_rampe)
 
 
 def hydrogramme_versant(bv: BassinVersant, hauteur_mm: float, duree_min: float,

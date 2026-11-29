@@ -190,6 +190,15 @@ DOMAINES: Dict[str, Domaine] = {
     "retard_longueur_m": Domaine(
         "Longueur de la conduite d'amenée", "m", mini=0.0, maxi=100000.0, decimales=0,
         raison="une longueur ne peut être négative"),
+    "largeur_exutoire_m": Domaine(
+        "Largeur du bassin versant à l'exutoire b₀", "m", mini=0.0, maxi=100000.0, decimales=0,
+        raison="une largeur ne peut pas être négative"),
+    "largeur_amont_m": Domaine(
+        "Largeur du bassin versant à l'amont b₁", "m", mini=0.0, maxi=100000.0, decimales=0,
+        raison="une largeur ne peut pas être négative"),
+    "longueur_bv_m": Domaine(
+        "Longueur du bassin versant", "m", mini=0.0, maxi=100000.0, decimales=0,
+        raison="une longueur ne peut pas être négative"),
     "retard_vitesse_ms": Domaine(
         "Vitesse dans la conduite d'amenée", "m/s", mini=0.0, maxi=10.0, mini_exclu=True,
         decimales=2,
@@ -342,7 +351,8 @@ def _assainir(porteur, champs: Tuple[str, ...], optionnels: Tuple[str, ...] = ()
 #: :mod:`bassin.core.concentration`).
 CHAMPS_GRAND_BASSIN = ("k_manuel", "k_duree_max_min", "tc_min", "tc_ev_min", "tc_longueur_m",
                        "tc_vitesse_ms", "retard_min", "retard_longueur_m",
-                       "retard_vitesse_ms")
+                       "retard_vitesse_ms", "largeur_exutoire_m", "largeur_amont_m",
+                       "longueur_bv_m")
 
 
 def _porteurs_versant(versant) -> List[str]:

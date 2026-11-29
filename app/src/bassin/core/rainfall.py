@@ -1,4 +1,4 @@
-"""Accès àux pluies statistiques du GTI (Guide Technique d'Infiltration, RW).
+"""Accès aux pluies statistiques du GTI (Guide Technique d'Infiltration, RW).
 
 Deux jeux de données sont embarqués dans l'application :
 
