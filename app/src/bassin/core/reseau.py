@@ -406,6 +406,7 @@ class Systeme:
                             "Ce lien est ignoré tant qu'il n'est pas corrigé.")
         for bv in self.bassins_versants:
             messages += _options_hors_domaine(bv)
+            messages += concentration.avertissements(bv)
         for bv in self.versants_orphelins():
             messages.append(f"Le bassin versant « {bv.nom} » n'est raccordé à aucun "
                             "bassin d'orage : son ruissellement n'est compté nulle part.")

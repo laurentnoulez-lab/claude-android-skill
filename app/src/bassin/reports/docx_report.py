@@ -10,7 +10,8 @@ from ..core import rapport as mod_rapport
 from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .docx_writer import Cellule, DocxBuilder
-from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, grands_bassins,
+from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS,
+                      avertissements_grands_bassins, grands_bassins,
                       synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
                       synthese_versants)
 
@@ -311,6 +312,8 @@ def _w_donnees(doc, dossier, titre, sous_titre, reseau=False, chapitres=()):
         doc.paragraphe(METHODE_GRANDS_BASSINS)
         for nom, lignes_bv in etendus:
             doc.paragraphe(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", puce=True)
+        for avis in avertissements_grands_bassins(dossier):
+            doc.paragraphe("Attention : " + avis, puce=True)
 
     sous_titre("Sol, exutoire et contraintes")
     doc.tableau(

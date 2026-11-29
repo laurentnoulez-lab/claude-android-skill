@@ -326,3 +326,35 @@ def details(versant) -> List[str]:
             origine = "valeur encodée"
         lignes.append(f"Décalage : r = {nombre(r, 1)} min ({origine})")
     return lignes
+
+
+#: Borne basse de k recommandée par le cours (Nonclercq : 0,75 ≤ k ≤ 1).
+K_MINIMUM_RECOMMANDE = 0.75
+#: Au-delà, la pluie n'est plus une averse d'orage (cours : 90 à 120 min).
+DUREE_ORAGE_MAX_MIN = 120.0
+
+
+def avertissements(versant) -> List[str]:
+    """Réglages admis mais contraires aux recommandations du cours ISILL.
+
+    « Deuxième partie — Dimensionnement des collecteurs EP », §5 : le
+    coefficient d'inégale répartition ne vaut que pour les averses d'orage
+    (durée ≤ 90 à 120 min), et ne doit pas descendre sous 0,75.
+    """
+    from ..formats import nombre
+
+    nom = versant.nom or versant.id
+    messages: List[str] = []
+    if versant.k_actif:
+        k = versant.k_applique
+        if k < K_MINIMUM_RECOMMANDE:
+            messages.append(
+                f"« {nom} » : k = {nombre(k, 3)} est inférieur à 0,75, borne basse recommandée "
+                "par le cours ISILL (0,75 ≤ k ≤ 1) : la réduction de pluie est probablement "
+                "excessive.")
+        if versant.k_duree_max_min > DUREE_ORAGE_MAX_MIN:
+            messages.append(
+                f"« {nom} » : k est appliqué jusqu'à {nombre(versant.k_duree_max_min, 0)} min. Le "
+                "cours ISILL le réserve aux averses d'orage (durée ≤ 90 à 120 min) : les pluies "
+                "longues sont uniformes dans l'espace.")
+    return messages

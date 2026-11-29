@@ -34,6 +34,14 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
   ou **calculé** : t_c = t_ev + L / V, avec le détail du calcul affiché.
 * Un **schéma** montre, pour les réglages choisis, la forme du bassin versant et
   l'allure de l'hydrogramme qu'il envoie.
+* Repères du cours ISILL affichés à la saisie (t_ev ≈ 5 min en urbain, 5 à 15 min en
+  semi-urbain ou rural ; V_ev = (1 à 1,5)·C·√p ; vitesse en collecteur 0,6 à 4,5 m/s) et
+  avertissements quand k descend sous 0,75 (borne de Nonclercq) ou s'applique au-delà
+  des averses d'orage (90 à 120 min). La formule de Gaudin reproduit le tableau du cours.
+* **Audit d'ingénieur** : 54 contrôles calculés à la main (pluies, quatre scénarios,
+  minima, ajutage, bassin réel, table QDF, réseau en cascade, grands bassins versants)
+  contre la fiche GTI officielle et le cours — écart maximal 0,04 %. Les cas essentiels
+  sont rejoués à chaque build (`tests/test_audit_ingenieur.py`).
 * Débit d'un bassin versant étendu : Q(t) = k · i · S_active · [a(t − r) − a(t − r − D)].
   Le volume ruisselé reste k · h · S_active ; le volume à stocker est obtenu par
   **intégration pas à pas** de cet hydrogramme (balayage des durées de pluie, affiné

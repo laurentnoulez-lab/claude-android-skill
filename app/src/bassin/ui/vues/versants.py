@@ -372,7 +372,8 @@ class VueVersants(Vue):
                     col=colonne, padding=ft.padding.only(top=10)))
             ligne.append(theme.champ_nombre(
                 "Appliqué jusqu'à une pluie de", versant.k_duree_max_min,
-                nombre_("k_duree_max_min"), "min", "au-delà, k = 1", decimales=0, col=colonne,
+                nombre_("k_duree_max_min"), "min", "averses d'orage : ≤ 90 à 120 min",
+                decimales=0, col=colonne,
                 on_valide=self.maj_resultats, domaine="k_duree_max_min"))
             bloc_k.append(ft.ResponsiveRow(ligne, spacing=12, run_spacing=12))
 
@@ -394,14 +395,17 @@ class VueVersants(Vue):
             if versant.tc_calcule:
                 petit = {"xs": 12, "sm": 4, "md": 3}
                 ligne += [
-                    theme.champ_nombre("t_ev", versant.tc_ev_min, nombre_("tc_ev_min"), "min",
-                                       "sur le versant", decimales=1, col=petit,
+                    theme.champ_nombre("Écoulement sur le versant t_ev", versant.tc_ev_min,
+                                       nombre_("tc_ev_min"), "min", "urbain ≈ 5 ; rural 5 à 15",
+                                       decimales=1, col=petit,
                                        on_valide=self.maj_resultats, domaine="tc_ev_min"),
-                    theme.champ_nombre("L", versant.tc_longueur_m, nombre_("tc_longueur_m"), "m",
-                                       "plus long trajet", decimales=0, col=petit,
+                    theme.champ_nombre("Longueur du collecteur L", versant.tc_longueur_m,
+                                       nombre_("tc_longueur_m"), "m", "du point le plus éloigné",
+                                       decimales=0, col=petit,
                                        on_valide=self.maj_resultats, domaine="tc_longueur_m"),
-                    theme.champ_nombre("V", versant.tc_vitesse_ms, nombre_("tc_vitesse_ms", 1e-3),
-                                       "m/s", "vitesse moyenne", decimales=2, col=petit,
+                    theme.champ_nombre("Vitesse dans le collecteur V", versant.tc_vitesse_ms,
+                                       nombre_("tc_vitesse_ms", 1e-3), "m/s",
+                                       "0,6 à 4,5 m/s", decimales=2, col=petit,
                                        on_valide=self.maj_resultats, domaine="tc_vitesse_ms"),
                 ]
             else:
@@ -409,6 +413,15 @@ class VueVersants(Vue):
                                                 "temps de concentration", decimales=1, col=colonne,
                                                 on_valide=self.maj_resultats, domaine="tc_min"))
             bloc_tc.append(ft.ResponsiveRow(ligne, spacing=12, run_spacing=12))
+            if versant.tc_calcule:
+                bloc_tc.append(ft.Text(
+                    "Repères du cours ISILL (Vitesses moyennes d'écoulement, §8.2 et §8.4) : "
+                    "t_c = t_ev + t_ec, temps sur le versant plus temps dans le collecteur "
+                    "(t_ec = L / V). Averses d'orage : t_ev ≈ 5 min en agglomération urbaine, "
+                    "5 à 15 min en semi-urbain ou rural ; terrains non bâtis, cultures, bois : "
+                    "V_ev = (1 à 1,5) · C · √p [m/s], p pente en %. Vitesse en collecteur : "
+                    "≥ 0,6 m/s (auto-curage), ≤ 4,5 m/s en béton préfabriqué.",
+                    size=11.5, color=theme.GRIS))
             bloc_tc.append(self.texte_derive(
                 lambda: (theme.fr(f"t_c retenu : {versant.tc_effectif_min:.1f} min")
                          if versant.tc_effectif_min > 0 else
@@ -433,7 +446,7 @@ class VueVersants(Vue):
                                        col=colonne, on_valide=self.maj_resultats,
                                        domaine="retard_longueur_m"),
                     theme.champ_nombre("Vitesse dans la conduite", versant.retard_vitesse_ms,
-                                       nombre_("retard_vitesse_ms", 1e-3), "m/s", "",
+                                       nombre_("retard_vitesse_ms", 1e-3), "m/s", "0,6 à 4,5 m/s",
                                        decimales=2, col=colonne, on_valide=self.maj_resultats,
                                        domaine="retard_vitesse_ms"),
                 ]
@@ -448,6 +461,9 @@ class VueVersants(Vue):
                 size=12.5, weight=ft.FontWeight.W_600, color=theme.BLEU))
 
         loi_dessin = loi if versant.tc_effectif_min > 0 else concentration.LOI_AUCUNE
+        conseils = self.bloc_derive(lambda: ft.Column(
+            [theme.message(m, "alerte") for m in concentration.avertissements(versant)],
+            spacing=6))
         return ft.Column(
             [
                 entete,
@@ -456,6 +472,7 @@ class VueVersants(Vue):
                         "répartition dans le temps change. Ces options ne concernent que ce "
                         "bassin versant.", size=12, color=theme.GRIS),
                 *bloc_k,
+                conseils,
                 ft.Divider(height=8),
                 *bloc_tc,
                 ft.Divider(height=8),

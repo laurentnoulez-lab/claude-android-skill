@@ -375,6 +375,15 @@ def grands_bassins(dossier: "Dossier") -> List[Tuple[str, List[str]]]:
             for bv in systeme.versants_de(dossier.ouvrage_courant.id) if bv.grand_bassin]
 
 
+def avertissements_grands_bassins(dossier: "Dossier") -> List[str]:
+    """Réglages contraires aux recommandations du cours, pour l'ouvrage décrit."""
+    systeme = dossier.systeme
+    if systeme is None or dossier.ouvrage_courant is None:
+        return []
+    return [m for bv in systeme.versants_de(dossier.ouvrage_courant.id)
+            for m in concentration.avertissements(bv)]
+
+
 def synthese_versants(dossier: Dossier) -> List[List[str]]:
     """Tableau des bassins versants du projet (entête + lignes)."""
     lignes = [["Bassin versant", "Raccordé à", "Surface [m²]", "C moyen",

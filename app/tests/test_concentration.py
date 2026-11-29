@@ -320,3 +320,25 @@ class TestRapports(unittest.TestCase):
         lignes = [c.value for n in wb.sheetnames if n.startswith("Scénarios")
                   for ligne in wb[n].iter_rows() for c in ligne if isinstance(c.value, str)]
         self.assertTrue(any("hydrogrammes des bassins versants compris" in v for v in lignes))
+
+
+class TestCours(unittest.TestCase):
+    """Valeurs du cours ISILL (« Deuxième partie — Dimensionnement des collecteurs EP »,
+    §5, tableau des coefficients d'inégale répartition, colonne Gaudin)."""
+
+    def test_gaudin_reproduit_le_tableau_du_cours(self):
+        for s_ha, k_cours in ((5, 0.90), (10, 0.86), (20, 0.83), (30, 0.81), (50, 0.78)):
+            self.assertAlmostEqual(concentration.k_gaudin(s_ha * 1e4), k_cours, delta=0.006,
+                                   msg=f"S = {s_ha} ha")
+
+    def test_avertissements_du_cours(self):
+        s, bv, _ = _systeme_un_versant()
+        bv.k_actif = True
+        self.assertEqual(concentration.avertissements(bv), [])
+        bv.k_mode, bv.k_manuel = "manuel", 0.70           # sous la borne de Nonclercq
+        bv.k_duree_max_min = 240.0                          # au-delà d'une averse d'orage
+        avis = concentration.avertissements(bv)
+        self.assertEqual(len(avis), 2)
+        self.assertTrue(any("0,75" in a for a in avis))
+        self.assertTrue(any("90 à 120 min" in a for a in avis))
+        self.assertTrue(set(avis) <= set(s.anomalies()))

@@ -10,7 +10,8 @@ from ..core import rapport as mod_rapport
 from ..core.model import LIBELLES_SCENARIOS
 from ..formats import duree_h
 from . import charts, schema as mod_schema
-from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, grands_bassins,
+from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS,
+                      avertissements_grands_bassins, grands_bassins,
                       synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
                       synthese_versants)
 from .pdf_writer import (
@@ -517,6 +518,8 @@ def _section_donnees(pdf, dossier, L, titre, sous_titre, reseau=False, chapitres
         pdf.texte(METHODE_GRANDS_BASSINS, 8.5, couleur=GRIS)
         for nom, lignes_bv in etendus:
             pdf.puce(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", 8.5)
+        for avis in avertissements_grands_bassins(dossier):
+            pdf.puce(avis, 8.5, couleur=ROUGE)
 
     sous_titre("Sol, exutoire et contraintes")
     pdf.tableau(
