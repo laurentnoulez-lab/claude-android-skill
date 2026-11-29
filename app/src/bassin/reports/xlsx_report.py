@@ -1076,6 +1076,11 @@ def _resultats_de(dossier: Dossier, ancrage: _Ancrage, fiche) -> Dict[str, objec
     """Les quatre scénarios de cet ouvrage, et non ceux de l'ouvrage courant."""
     if fiche is None or dossier.systeme is None:
         return dict(dossier.resultats)
+    # Les chapitres du dossier portent déjà les quatre scénarios de chaque
+    # ouvrage : les recalculer coûtait plusieurs secondes par feuille.
+    for sous in dossier.__dict__.get("_chapitres", ()):
+        if sous.fiche is not None and sous.fiche.ouvrage.id == fiche.ouvrage.id:
+            return dict(sous.resultats)
     etude = fiche.ouvrage.etude
     resultats = {}
     for scenario in ORDRE_SCENARIOS:

@@ -271,3 +271,52 @@ class TestInterface(unittest.TestCase):
         lignes = concentration.details(bv)
         self.assertEqual(lignes, ["Concentration linéaire : t_c = 15,0 min "
                                   "(t_ev + L / V = 5,0 + 900 / (1,50 × 60))"])
+
+
+class TestRapports(unittest.TestCase):
+    """Les trois rapports décrivent les bassins versants étendus et leurs hydrogrammes."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from bassin.ui.state import EtatApplication
+        from bassin.reports import docx_report, pdf_report, xlsx_report
+
+        etat = EtatApplication()
+        etat.systeme = exemple.systeme_demonstration()
+        bv = etat.systeme.bassins_versants[0]
+        bv.loi_concentration, bv.tc_min = "parabolique", 30.0
+        bv.retard_actif, bv.retard_min = True, 10.0
+        etat.systeme.synchroniser()
+        etat.invalider()
+        cls.nom_bv = bv.nom
+        cls.dossier = etat.dossier()
+        cls.rep = tempfile.mkdtemp()
+        cls.pdf = pdf_report.ecrire(cls.dossier, str(Path(cls.rep) / "r.pdf"))
+        cls.docx = docx_report.ecrire(cls.dossier, str(Path(cls.rep) / "r.docx"))
+        cls.xlsx = xlsx_report.ecrire(cls.dossier, str(Path(cls.rep) / "r.xlsx"))
+
+    def test_word_decrit_la_methode_et_les_options(self):
+        import re
+        import zipfile
+
+        xml = zipfile.ZipFile(self.docx).read("word/document.xml").decode()
+        texte = re.sub("<[^>]+>", "", xml)
+        self.assertIn("Bassins versants étendus", texte)
+        self.assertIn("Concentration parabolique : t_c = 30,0 min", texte)
+        self.assertIn("Décalage : r = 10,0 min", texte)
+
+    def test_classeur_series_et_graphiques(self):
+        import openpyxl
+
+        wb = openpyxl.load_workbook(self.xlsx)
+        feuilles = [n for n in wb.sheetnames if n.startswith("Simulation")]
+        self.assertTrue(feuilles)
+        entetes = [[c.value for c in wb[n][4]] for n in feuilles]
+        self.assertTrue(any(f"{self.nom_bv} [l/s]" in e for e in entetes))
+        for n in feuilles:
+            self.assertEqual(len(wb[n]._charts), 2)
+        # Le volume de l'ouvrage concerné vient du moteur, et le classeur le dit.
+        lignes = [c.value for n in wb.sheetnames if n.startswith("Scénarios")
+                  for ligne in wb[n].iter_rows() for c in ligne if isinstance(c.value, str)]
+        self.assertTrue(any("hydrogrammes des bassins versants compris" in v for v in lignes))

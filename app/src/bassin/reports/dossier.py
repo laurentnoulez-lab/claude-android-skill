@@ -136,6 +136,11 @@ class Dossier:
         """
         if self.systeme is None or not self.fiches:
             return [self]
+        # Le dossier est un instantané : ses chapitres se calculent une fois,
+        # même quand on en tire le PDF, le Word et le classeur.
+        deja = self.__dict__.get("_chapitres")
+        if deja is not None:
+            return list(deja)
         dossiers: List["Dossier"] = []
         for fiche in self.fiches:
             sous = construire(fiche.ouvrage.etude, fiche.ouvrage.scenario,
@@ -147,6 +152,7 @@ class Dossier:
             sous.simulation_systeme = self.simulation_systeme
             sous.fiche = fiche
             dossiers.append(sous)
+        self.__dict__["_chapitres"] = tuple(dossiers)
         return dossiers
 
     @property

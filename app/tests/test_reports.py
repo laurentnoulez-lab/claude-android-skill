@@ -139,7 +139,7 @@ class TestExcel(BaseRapport):
         self.assertEqual(
             wb.sheetnames,
             ["Projet", "Pluie de projet", "Scénarios", "Bassin - table QDF", "Ajutage",
-             "Pluies statistiques"],
+             "Simulation", "Pluies statistiques"],
         )
         noms = set(wb.defined_names)
         for attendu in ("S_ponderee", "Q_infiltration", "Q_ajutage", "V_bassin", "V_sous_ajutage"):

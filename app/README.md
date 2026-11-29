@@ -1,4 +1,4 @@
-# HydroBassin Pro 2.0 — dimensionnement de réseaux de bassins d'orage
+# HydroBassin Pro 3.0 — dimensionnement de réseaux de bassins d'orage
 
 Application de dimensionnement et de vérification de **réseaux de bassins d'orage** par la
 **méthode rationnelle**, à partir des **pluies statistiques du GTI** (Guide Technique
@@ -13,6 +13,41 @@ Livrables : **APK Android** et **installateur Windows**, à partir d'un code uni
 (Python + [Flet](https://flet.dev)).
 
 ![Icône](src/assets/icon.png)
+
+## Nouveautés de HydroBassin Pro 3.0
+
+Options **« grand bassin versant »**, réglées bassin versant par bassin versant (onglet
+Bassins versants, volet repliable « Grand bassin versant ») et **toutes désactivées par
+défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pro 2.0.
+
+* **Coefficient d'inégale répartition de la pluie k** : formule de Gaudin
+  k = S^-0,0625 (S = surface totale du bassin versant en ha, k = 1 jusqu'à 1 ha) ou
+  valeur encodée, appliqué jusqu'à une durée de pluie choisie (60 min par défaut).
+* **Temps de concentration**, trois lois de surface contributive a(t) :
+  * **décalage** r — bassin versant éloigné ou relié par une conduite d'amenée :
+    toute la surface contribue, mais r minutes plus tard (r encodé, ou L / V de la
+    conduite) ;
+  * **linéaire** a = t / t_c — bassin rectangulaire uniforme ;
+  * **parabolique** a = (t / t_c)² — bassin qui s'élargit vers l'amont.
+
+  Le décalage se combine à la loi linéaire ou parabolique. t_c est **forcé** (encodé)
+  ou **calculé** : t_c = t_ev + L / V, avec le détail du calcul affiché.
+* Un **schéma** montre, pour les réglages choisis, la forme du bassin versant et
+  l'allure de l'hydrogramme qu'il envoie.
+* Débit d'un bassin versant étendu : Q(t) = k · i · S_active · [a(t − r) − a(t − r − D)].
+  Le volume ruisselé reste k · h · S_active ; le volume à stocker est obtenu par
+  **intégration pas à pas** de cet hydrogramme (balayage des durées de pluie, affiné
+  autour du maximum et de la durée limite de k), validée contre un intégrateur
+  indépendant (écart ≤ 0,03 %).
+* **Graphiques** : débits entrants (décomposés par bassin versant étendu et par
+  ouvrage amont), débits sortants, débordement et volume stocké en fonction du temps —
+  à l'écran (Bassin réel), dans les dossiers PDF et Word, et dans le classeur Excel
+  (nouvel onglet « Simulation », séries et graphiques natifs).
+* Dossiers PDF et Word : section « Bassins versants étendus » (méthode et paramètres
+  retenus). Classeur : les volumes concernés viennent du moteur et sont signalés.
+* Génération des rapports nettement plus rapide (les chapitres par ouvrage ne sont
+  plus recalculés pour chaque format).
+* Logo marqué d'une pastille « 3 » pour le distinguer de Pro 2.0 sur le téléphone.
 
 ## Nouveautés de HydroBassin Pro 2.0
 
@@ -136,8 +171,8 @@ Les binaires sont produits par GitHub Actions (`Actions` → workflow → *Run w
 
 | Workflow | Livrable |
 |---|---|
-| `Build APK Android` | `HydroBassinPro-2.0.0.apk` |
-| `Build Windows` | `HydroBassinPro-Setup-2.0.0.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
+| `Build APK Android` | `HydroBassinPro3-3.0.0.apk` |
+| `Build Windows` | `HydroBassinPro3-Setup-3.0.0.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
 | `Captures d'interface` | copies d'écran de chaque onglet en formats téléphone, tablette et bureau (branche `ui-captures`) |
 
 ### Chaque version s'installe à côté des précédentes
@@ -145,13 +180,18 @@ Les binaires sont produits par GitHub Actions (`Actions` → workflow → *Run w
 Les versions sont des programmes distincts, pas des états du même : elles s'installent, se
 lancent et se désinstallent séparément, et chacune garde ses propres projets enregistrés.
 
-| | HydroBassin 2.0.0 | HydroBassin+ 3.0.0 | HydroBassin Pro 2.0 |
-|---|---|---|---|
-| Nom affiché | HydroBassin | HydroBassin+ | **HydroBassin Pro 2.0** |
-| Identifiant Android | `be.hydrobassin.hydrobassin` | `…hydrobassinplus` | `…hydrobassinpro` |
-| `AppId` Inno Setup | `7B5C1E44-…` | `F6730013-…` | `3C9A41D7-…` |
-| Dossier Windows | `…\HydroBassin` | `…\HydroBassinPlus` | `…\HydroBassinPro` |
-| Code source | branche `claude/storm-basin-sizing-app-4v53u1` | étiquette `hydrobassin-plus-3.0.0` | étiquette `hydrobassin-pro-2.0.0` |
+| | HydroBassin 2.0.0 | HydroBassin+ 3.0.0 | HydroBassin Pro 2.0 | HydroBassin Pro 3.0 |
+|---|---|---|---|---|
+| Nom affiché | HydroBassin | HydroBassin+ | HydroBassin Pro 2.0 | **HydroBassin Pro 3.0** |
+| Identifiant Android | `be.hydrobassin.hydrobassin` | `…hydrobassinplus` | `…hydrobassinpro` | `…hydrobassinpro3` |
+| `AppId` Inno Setup | `7B5C1E44-…` | `F6730013-…` | `3C9A41D7-…` | `0B6EDCD4-…` |
+| Dossier Windows | `…\HydroBassin` | `…\HydroBassinPlus` | `…\HydroBassinPro` | `…\HydroBassinPro3` |
+| Code source | branche `claude/storm-basin-sizing-app-4v53u1` | commit `2538ea1` | commit `14d051f` | branche `claude/hydrobassin-multi-basin-qt40v6` |
+
+Pour repartir d'une version précédente : `git checkout 2538ea1` (HydroBassin+ 3.0.0) ou
+`git checkout 14d051f` (HydroBassin Pro 2.0) sur la branche
+`claude/hydrobassin-multi-basin-qt40v6` ; HydroBassin 2.0.0 reste intacte sur sa propre
+branche.
 
 C'est l'identifiant, et lui seul, qui décide : à identifiant égal, Android propose une mise
 à jour et remplace l'application précédente. Un test (`tests/test_version.py`) refuse que
@@ -169,7 +209,7 @@ flet build apk        # Android
 flet build windows    # Windows (à lancer sur Windows, Visual Studio 2022 requis)
 
 # puis l'installeur (Inno Setup 6) :
-iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=2.0.0 \
+iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=3.0.0 \
      /DOutputDir=..\..\..\livrables packaging\windows\hydrobassin.iss
 ```
 

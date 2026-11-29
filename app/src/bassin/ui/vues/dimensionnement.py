@@ -366,6 +366,13 @@ class VueDimensionnement(Vue):
                     f"actifs en amont, restituant jusqu'à {restitue:.3f} l/s au fil de l'eau. "
                     f"Cet apport varie dans le temps et se poursuit après l'averse : le volume "
                     f"est obtenu par intégration exacte, et non par la formule fermée."), "info"))
+        if getattr(res, "grands_bassins", ()):
+            noms = ", ".join(f"« {n} »" for n in res.grands_bassins)
+            alertes.insert(0, theme.message(
+                f"Bassins versants étendus pris en compte : {noms} (inégale répartition, temps "
+                "de concentration ou décalage — onglet Bassins versants). Leur eau arrive étalée "
+                "dans le temps : le volume est obtenu par intégration pas à pas de leur "
+                "hydrogramme, et non par la formule fermée.", "info"))
 
         return [
             info_debits,

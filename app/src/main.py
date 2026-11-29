@@ -1,4 +1,4 @@
-"""HydroBassin Pro 2.0 — dimensionnement de réseaux de bassins d'orage.
+"""HydroBassin Pro 3.0 — dimensionnement de réseaux de bassins d'orage.
 
 Méthode rationnelle, pluies statistiques du GTI (Région wallonne). Point
 d'entrée de l'application Flet (Windows, Android, web).
