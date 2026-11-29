@@ -77,6 +77,15 @@ class VueReseau(Vue):
             self.notifier(f"« {ouvrage.nom} » est l'ouvrage étudié dans les autres onglets.",
                           "succes")
 
+        def dupliquer(_=None) -> None:
+            copie = etat.dupliquer_ouvrage(ouvrage.id)
+            if copie is None:
+                return
+            self.rafraichir()
+            self.notifier(
+                f"« {copie.nom} » créé : même sol, même géométrie, même raccordement aval. "
+                "Raccordez-lui un bassin versant pour étudier la variante.", "succes")
+
         def supprimer(_=None) -> None:
             nom = ouvrage.nom
             if not etat.supprimer_ouvrage(ouvrage.id):
@@ -245,6 +254,9 @@ class VueReseau(Vue):
                                     ft.Icons.EXPAND_LESS if ouvert else ft.Icons.EXPAND_MORE,
                                     tooltip="Replier" if ouvert else "Déplier",
                                     on_click=basculer),
+                                ft.IconButton(ft.Icons.CONTENT_COPY,
+                                              tooltip="Dupliquer cet ouvrage (variante)",
+                                              on_click=dupliquer),
                                 ft.IconButton(ft.Icons.DELETE_OUTLINE,
                                               tooltip="Supprimer cet ouvrage",
                                               on_click=supprimer),

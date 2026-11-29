@@ -110,6 +110,9 @@ class Pdf:
         self.pied: str = ""
         #: Images placées dans le document, dans l'ordre de leur première pose.
         self._images: List[Tuple[str, bytes, dict]] = []
+        #: Titres de premier niveau posés, avec la page où chacun est tombé :
+        #: c'est de là que le sommaire tire ses numéros de page.
+        self.titres: List[Tuple[str, int]] = []
         self.nouvelle_page()
 
     # -- structure ---------------------------------------------------------
@@ -266,6 +269,7 @@ class Pdf:
         self.besoin(46)
         self.y += 8
         self._texte_brut(self.marge, self.y + 12, texte, 12.5, BLEU, True, convertir=False)
+        self.titres.append((texte, self.numero))
         self.y += 17
         self.ligne(self.marge, self.y, self.largeur - self.marge, self.y, rgb(191, 219, 254), 1.0)
         self.y += 8

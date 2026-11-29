@@ -718,6 +718,52 @@ def versant_neuf(systeme: Systeme, nom: str = "", bassin_id: str = "") -> Bassin
     )
 
 
+def _nom_de_copie(nom: str, existants: Iterable[str]) -> str:
+    """« Bassin (copie) », puis « Bassin (copie 2) »… : jamais deux fois le même."""
+    pris = set(existants)
+    candidat = f"{nom} (copie)"
+    i = 2
+    while candidat in pris:
+        candidat = f"{nom} (copie {i})"
+        i += 1
+    return candidat
+
+
+def dupliquer_ouvrage(systeme: Systeme, identifiant: str) -> Optional[Ouvrage]:
+    """Copie un bassin d'orage pour en étudier une variante.
+
+    La copie reprend le sol, la géométrie, l'ajutage, le scénario et le
+    raccordement aval de l'original. Elle ne reprend **pas** ses bassins
+    versants : un bassin versant ne se raccorde qu'à un seul ouvrage, et les
+    détourner viderait l'original. La copie naît donc sans apport propre, à
+    raccorder par l'utilisateur.
+    """
+    import copy
+
+    original = systeme.ouvrage(identifiant)
+    if original is None:
+        return None
+    copie = copy.deepcopy(original)
+    copie.id = _identifiant("bo", (o.id for o in systeme.ouvrages))
+    copie.nom = _nom_de_copie(original.nom, (o.nom for o in systeme.ouvrages))
+    systeme.ouvrages.insert(systeme.ouvrages.index(original) + 1, copie)
+    return copie
+
+
+def dupliquer_versant(systeme: Systeme, identifiant: str) -> Optional[BassinVersant]:
+    """Copie un bassin versant, surfaces et raccordement compris."""
+    import copy
+
+    original = systeme.versant(identifiant)
+    if original is None:
+        return None
+    copie = copy.deepcopy(original)
+    copie.id = _identifiant("bv", (bv.id for bv in systeme.bassins_versants))
+    copie.nom = _nom_de_copie(original.nom, (bv.nom for bv in systeme.bassins_versants))
+    systeme.bassins_versants.insert(systeme.bassins_versants.index(original) + 1, copie)
+    return copie
+
+
 def systeme_neuf() -> Systeme:
     """Système par défaut : un bassin versant raccordé à un bassin d'orage."""
     systeme = Systeme()

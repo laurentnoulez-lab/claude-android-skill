@@ -1,4 +1,4 @@
-# HydroBassin+ — dimensionnement de réseaux de bassins d'orage
+# HydroBassin Pro 2.0 — dimensionnement de réseaux de bassins d'orage
 
 Application de dimensionnement et de vérification de **réseaux de bassins d'orage** par la
 **méthode rationnelle**, à partir des **pluies statistiques du GTI** (Guide Technique
@@ -13,6 +13,22 @@ Livrables : **APK Android** et **installateur Windows**, à partir d'un code uni
 (Python + [Flet](https://flet.dev)).
 
 ![Icône](src/assets/icon.png)
+
+## Nouveautés de HydroBassin Pro 2.0
+
+* **Tableau de bord d'accueil** : avancement de l'étude étape par étape, état de chaque
+  bassin d'orage, points d'attention, projets récents — chaque ligne ouvre l'écran
+  concerné. **Ctrl+H** y revient de partout.
+* **Annuler / Rétablir** (Ctrl+Z / Ctrl+Y, boutons dans l'entête) sur toutes les
+  modifications du projet ; les frappes rapprochées forment un seul geste.
+* **Projets récents** rouverts d'un clic, mémorisés sur le poste.
+* **Dupliquer** un bassin d'orage ou un bassin versant pour étudier une variante.
+* **Comparaison des périodes de retour** (10, 25, 50, 100 ans) dans l'onglet
+  Dimensionnement, reprise au dossier si on coche la rubrique.
+* Dossier PDF et Word : **sommaire** paginé, **logo et coordonnées du bureau d'études**
+  en tête (encodés une fois, pour tous les projets).
+* Nouveau logo, version et date affichées dans l'entête, le pied de fenêtre et la
+  fenêtre « À propos » (clic sur le logo).
 
 ## Ce que fait l'application
 
@@ -120,29 +136,29 @@ Les binaires sont produits par GitHub Actions (`Actions` → workflow → *Run w
 
 | Workflow | Livrable |
 |---|---|
-| `Build APK Android` | `HydroBassinPlus-3.0.0.apk` |
-| `Build Windows` | `HydroBassinPlus-Setup-3.0.0.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
+| `Build APK Android` | `HydroBassinPro-2.0.0.apk` |
+| `Build Windows` | `HydroBassinPro-Setup-2.0.0.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
 | `Captures d'interface` | copies d'écran de chaque onglet en formats téléphone, tablette et bureau (branche `ui-captures`) |
 
-### HydroBassin+ s'installe à côté de la 2.0.0
+### Chaque version s'installe à côté des précédentes
 
-Les deux versions sont deux programmes distincts, pas deux états du même : elles
-s'installent, se lancent et se désinstallent séparément, et chacune garde ses propres
-projets enregistrés.
+Les versions sont des programmes distincts, pas des états du même : elles s'installent, se
+lancent et se désinstallent séparément, et chacune garde ses propres projets enregistrés.
 
-| | HydroBassin 2.0.0 | HydroBassin+ 3.0.0 |
-|---|---|---|
-| Nom affiché | HydroBassin | **HydroBassin+** |
-| Identifiant Android | `be.hydrobassin.hydrobassin` | `be.hydrobassin.hydrobassinplus` |
-| `AppId` Inno Setup | `7B5C1E44-…` | `F6730013-…` |
-| Dossier Windows | `…\HydroBassin` | `…\HydroBassinPlus` |
+| | HydroBassin 2.0.0 | HydroBassin+ 3.0.0 | HydroBassin Pro 2.0 |
+|---|---|---|---|
+| Nom affiché | HydroBassin | HydroBassin+ | **HydroBassin Pro 2.0** |
+| Identifiant Android | `be.hydrobassin.hydrobassin` | `…hydrobassinplus` | `…hydrobassinpro` |
+| `AppId` Inno Setup | `7B5C1E44-…` | `F6730013-…` | `3C9A41D7-…` |
+| Dossier Windows | `…\HydroBassin` | `…\HydroBassinPlus` | `…\HydroBassinPro` |
+| Code source | branche `claude/storm-basin-sizing-app-4v53u1` | étiquette `hydrobassin-plus-3.0.0` | étiquette `hydrobassin-pro-2.0.0` |
 
 C'est l'identifiant, et lui seul, qui décide : à identifiant égal, Android propose une mise
 à jour et remplace l'application précédente. Un test (`tests/test_version.py`) refuse que
-celui de la 2.0.0 réapparaisse.
+ceux des versions précédentes réapparaissent.
 
-Pour passer un projet de l'une à l'autre : « Exporter le projet » dans la 2.0.0, puis
-« Importer un projet » dans HydroBassin+, qui relit les enregistrements des versions
+Pour passer un projet de l'une à l'autre : « Exporter le projet » dans l'ancienne, puis
+« Importer un projet » dans la nouvelle, qui relit les enregistrements des versions
 antérieures.
 
 En local (Flutter 3.29.x requis, installé automatiquement par flet si absent) :
@@ -153,7 +169,7 @@ flet build apk        # Android
 flet build windows    # Windows (à lancer sur Windows, Visual Studio 2022 requis)
 
 # puis l'installeur (Inno Setup 6) :
-iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=3.0.0 \
+iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=2.0.0 \
      /DOutputDir=..\..\..\livrables packaging\windows\hydrobassin.iss
 ```
 

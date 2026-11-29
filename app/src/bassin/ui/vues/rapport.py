@@ -212,6 +212,112 @@ class VueRapport(Vue):
                 )
         return blocs
 
+    # ------------------------------------------------------- bureau d'études
+    #: Au-delà, le logo alourdit chaque dossier sans rien y gagner à l'impression.
+    TAILLE_LOGO_MAX = 1024 * 1024
+
+    def ranger_logo(self, chemin: str) -> bool:
+        """Contrôle le fichier choisi et l'enregistre comme logo du bureau d'études."""
+        import base64
+
+        from ...reports import images as mod_images
+
+        try:
+            if os.path.getsize(chemin) > self.TAILLE_LOGO_MAX:
+                self.notifier("Logo de plus de 1 Mo : réduisez-le avant de l'ajouter.", "alerte")
+                return False
+            with open(chemin, "rb") as fh:
+                octets = fh.read()
+        except OSError as exc:
+            self.notifier(f"Lecture impossible : {exc}", "erreur")
+            return False
+        decrite = mod_images.lire(octets)
+        if decrite is None or decrite.canaux not in (1, 3):
+            self.notifier("Format non repris : le logo doit être un PNG ou un JPEG en couleurs "
+                          "ou en niveaux de gris.", "alerte")
+            return False
+        self.etat.definir_bureau(logo_base64=base64.b64encode(octets).decode("ascii"))
+        return True
+
+    def _choisir_logo(self, _=None) -> None:
+        if getattr(self, "_selecteur_logo", None) is None:
+            def _resultat(e: ft.FilePickerResultEvent) -> None:
+                fichiers = getattr(e, "files", None) or []
+                chemin = getattr(fichiers[0], "path", None) if fichiers else None
+                if not chemin:
+                    return
+                if not os.path.exists(chemin):
+                    self.notifier("Ce sélecteur ne donne pas accès au fichier choisi ; copiez "
+                                  "le logo dans le dossier des livrables et réessayez.", "alerte")
+                    return
+                if self.ranger_logo(chemin):
+                    self.rafraichir()
+
+            self._selecteur_logo = ft.FilePicker(on_result=_resultat)
+            self.page.overlay.append(self._selecteur_logo)
+            self.page.update()
+        try:
+            self._selecteur_logo.pick_files(dialog_title="Choisir le logo du bureau d'études",
+                                            allow_multiple=False,
+                                            allowed_extensions=["png", "jpg", "jpeg"])
+        except Exception as exc:
+            self.notifier(f"Le sélecteur de fichiers n'est pas disponible ici ({exc}).", "alerte")
+
+    def _section_bureau(self) -> ft.Control:
+        """Identité du bureau d'études, reprise en tête du PDF et du Word.
+
+        Réglage du poste, pas du projet : encodé une fois, il suit tous les
+        dossiers et ne voyage pas dans le fichier remis à un confrère.
+        """
+        bureau = self.etat.bureau
+
+        def maj(champ: str):
+            def _f(e: ft.ControlEvent) -> None:
+                self.etat.definir_bureau(**{champ: e.control.value or ""})
+            return _f
+
+        def retirer(_=None) -> None:
+            self.etat.definir_bureau(logo_base64="")
+            self.rafraichir()
+
+        logo = bureau.get("logo_base64", "")
+        apercu: ft.Control
+        if logo:
+            apercu = ft.Image(src_base64=logo, height=64, fit=ft.ImageFit.CONTAIN)
+        else:
+            apercu = ft.Container(
+                ft.Icon(ft.Icons.BUSINESS, color=theme.GRIS, size=28),
+                width=64, height=64, border_radius=12, alignment=ft.alignment.center,
+                border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT))
+        boutons = [theme.bouton_secondaire("Choisir un logo…", ft.Icons.ADD_PHOTO_ALTERNATE,
+                                           self._choisir_logo)]
+        if logo:
+            boutons.append(theme.bouton_secondaire("Retirer", ft.Icons.DELETE_OUTLINE, retirer))
+        contenu = ft.ResponsiveRow(
+            [
+                ft.Container(
+                    ft.Column([apercu, ft.Row(boutons, spacing=8, wrap=True)], spacing=10),
+                    col={"xs": 12, "md": 4}),
+                ft.Container(
+                    ft.Column(
+                        [
+                            ft.TextField(label="Nom du bureau d'études", value=bureau.get("nom", ""),
+                                         dense=True, border_radius=10, on_change=maj("nom")),
+                            ft.TextField(label="Coordonnées (une ligne par mention)",
+                                         value=bureau.get("coordonnees", ""), multiline=True,
+                                         min_lines=2, max_lines=5, dense=True, border_radius=10,
+                                         on_change=maj("coordonnees"),
+                                         hint_text="Adresse\nTéléphone\nCourriel"),
+                        ],
+                        spacing=10),
+                    col={"xs": 12, "md": 8}),
+            ],
+            spacing=14, run_spacing=14)
+        return theme.section(
+            "Bureau d'études", contenu, ft.Icons.BUSINESS,
+            "Logo et coordonnées repris en tête du PDF et du Word. Enregistrés sur ce poste, "
+            "pour tous vos projets.")
+
     def construire(self) -> List[ft.Control]:
         etat = self.etat
         p = etat.projet
@@ -287,6 +393,7 @@ class VueRapport(Vue):
         return [
             self.bloc_derive(lambda: barre_ouvrage(self)),
             theme.section("Récapitulatif du dossier", recap, ft.Icons.FACT_CHECK),
+            self._section_bureau(),
             theme.section(
                 "Composition du dossier",
                 self.editeur.carte(),

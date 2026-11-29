@@ -3,16 +3,16 @@
 ;   iscc /DSourceDir=... /DExeName=... /DMaVersion=... /DOutputDir=... hydrobassin.iss
 
 ; Nom affiche (menu Demarrer, Panneau de configuration) et nom de fichier.
-; Le « + » ne passe pas partout : les chemins et le nom de l'installeur
+; L'espace ne passe pas partout : les chemins et le nom de l'installeur
 ; utilisent NomFichier, l'affichage utilise MonApp.
 #ifndef MonApp
-  #define MonApp "HydroBassin+"
+  #define MonApp "HydroBassin Pro 2.0"
 #endif
 #ifndef NomFichier
-  #define NomFichier "HydroBassinPlus"
+  #define NomFichier "HydroBassinPro"
 #endif
 #ifndef MaVersion
-  #define MaVersion "3.0.0"
+  #define MaVersion "2.0.0"
 #endif
 #ifndef ExeName
   #define ExeName "HydroBassin.exe"
@@ -25,18 +25,18 @@
 #endif
 
 [Setup]
-; GUID propre a HydroBassin+ : la 2.0.0 garde 7B5C1E44-..., si bien que les
+; GUID propre a HydroBassin Pro 2.0 : les versions precedentes gardent le leur, si bien que les
 ; deux versions s'installent et se desinstallent independamment.
-AppId={{F6730013-F45E-4180-AEFB-00F8DB4A0405}
+AppId={{3C9A41D7-5B82-4E6F-9D15-7A20C4E8B6F1}
 AppName={#MonApp}
 AppVersion={#MaVersion}
-AppVerName={#MonApp} {#MaVersion}
+AppVerName={#MonApp} ({#MaVersion})
 AppPublisher=HydroBassin
 AppComments=Dimensionnement de bassins d'orage - methode rationnelle, pluies GTI
 DefaultDirName={autopf}\{#NomFichier}
 DefaultGroupName={#MonApp}
 DisableProgramGroupPage=yes
-UninstallDisplayName={#MonApp} {#MaVersion}
+UninstallDisplayName={#MonApp}
 UninstallDisplayIcon={app}\{#ExeName}
 OutputDir={#OutputDir}
 OutputBaseFilename={#NomFichier}-Setup-{#MaVersion}

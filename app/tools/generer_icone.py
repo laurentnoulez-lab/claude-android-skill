@@ -13,87 +13,103 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 from bassin.reports.charts import Canevas  # noqa: E402
 
-BLEU_FONCE = (23, 58, 160)
-BLEU = (37, 99, 235)
-BLEU_CIEL = (96, 165, 250)
+MARINE = (11, 42, 111)
+BLEU = (29, 78, 216)
+CYAN = (6, 182, 212)
+EAU_HAUT = (207, 250, 254)
+EAU_BAS = (103, 232, 249)
 BLANC = (255, 255, 255)
-SABLE = (226, 232, 240)
 
 
 def melange(a, b, f):
+    f = max(0.0, min(1.0, f))
     return tuple(int(round(a[i] + (b[i] - a[i]) * f)) for i in range(3))
 
 
-def dessiner(taille: int, echelle: int = 4, fond: bool = True) -> Canevas:
-    """Bassin d'orage stylisé : cuvette, eau, goutte de pluie."""
-    n = taille * echelle
-    c = Canevas(n, n, BLANC)
-    r = n * 0.22  # rayon des coins
+def _fond(u: float, v: float):
+    """Dégradé diagonal marine → bleu → cyan (u, v dans [0, 1])."""
+    f = (u + v) / 2.0
+    return melange(MARINE, BLEU, f / 0.55) if f < 0.55 else melange(BLEU, CYAN, (f - 0.55) / 0.45)
 
-    for y in range(n):
-        for x in range(n):
-            if fond:
-                dx = min(x, n - 1 - x)
-                dy = min(y, n - 1 - y)
-                dans = True
-                if dx < r and dy < r:
-                    dans = (r - dx) ** 2 + (r - dy) ** 2 <= r * r
-                if not dans:
-                    continue
-                couleur = melange(BLEU_FONCE, BLEU_CIEL, (x + y) / (2.0 * n))
-                c.point(x, y, couleur)
 
-    # Cuvette du bassin (deux talus + fond d'eau)
-    haut = n * 0.56
-    bas = n * 0.80
-    largeur_haut = n * 0.72
-    largeur_bas = n * 0.34
-    niveau = n * 0.66
-    for y in range(int(haut), int(bas)):
-        f = (y - haut) / (bas - haut)
-        demi = (largeur_haut + (largeur_bas - largeur_haut) * f) / 2.0
-        x0, x1 = int(n / 2 - demi), int(n / 2 + demi)
-        for x in range(x0, x1):
-            if y >= niveau:
-                c.point(x, y, melange(BLEU_CIEL, BLANC, 0.25 * (1 - f)))
+def _dans_le_carre(u: float, v: float, rayon: float = 0.23) -> bool:
+    dx, dy = min(u, 1 - u), min(v, 1 - v)
+    if dx < rayon and dy < rayon:
+        return (rayon - dx) ** 2 + (rayon - dy) ** 2 <= rayon * rayon
+    return True
+
+
+def _demi_largeur(v: float, haut: float, bas: float, large: float, etroit: float) -> float:
+    f = (v - haut) / (bas - haut)
+    return large + (etroit - large) * f
+
+
+def _couleur(u: float, v: float, fond: bool):
+    """Couleur du logo au point (u, v), ou ``None`` hors du carré arrondi.
+
+    Le dessin : la coupe d'un bassin d'orage — une cuvette blanche ouverte vers
+    le haut —, son plan d'eau ondulé, et la goutte qui y tombe.
+    """
+    if fond and not _dans_le_carre(u, v):
+        return None
+    couleur = _fond(u, v) if fond else BLANC
+
+    # Cuvette : trapèze extérieur moins trapèze intérieur, ouverte en haut.
+    haut, bas, epaisseur = 0.50, 0.82, 0.052
+    if haut <= v <= bas:
+        dehors = _demi_largeur(v, haut, bas, 0.365, 0.235)
+        dedans = dehors - epaisseur
+        ecart = abs(u - 0.5)
+        if ecart <= dehors:
+            if ecart > dedans or v > bas - epaisseur:
+                couleur = BLANC
             else:
-                c.point(x, y, melange(BLANC, SABLE, 0.15))
+                niveau = 0.635 + 0.011 * math.sin(2 * math.pi * (u - 0.5) / 0.21)
+                if v >= niveau:
+                    couleur = melange(EAU_HAUT, EAU_BAS, (v - niveau) / (bas - niveau))
+    # Margelles : la paroi se prolonge à l'horizontale, comme un terrain fini.
+    if haut <= v <= haut + epaisseur * 0.85 and 0.365 - epaisseur <= abs(u - 0.5) <= 0.43:
+        couleur = BLANC
 
-    # Berges
-    for y in range(int(haut), int(bas)):
-        f = (y - haut) / (bas - haut)
-        demi = (largeur_haut + (largeur_bas - largeur_haut) * f) / 2.0
-        for e in range(int(n * 0.018)):
-            c.point(int(n / 2 - demi) - e, y, BLANC)
-            c.point(int(n / 2 + demi) + e, y, BLANC)
+    # Goutte : un disque et sa pointe, au-dessus du plan d'eau.
+    cx, cy, r = 0.5, 0.345, 0.092
+    dx, dy = u - cx, v - cy
+    if dy >= 0:
+        dans = dx * dx + dy * dy <= r * r
+    else:
+        pointe = 2.05 * r
+        dans = -dy <= pointe and abs(dx) <= r * (1 - (-dy / pointe) ** 1.35)
+    if dans:
+        couleur = BLANC
+    return couleur
 
-    # Goutte de pluie centrale
-    cx, cy, rg = n / 2.0, n * 0.36, n * 0.13
-    for y in range(int(cy - rg * 2.2), int(cy + rg * 1.4)):
-        for x in range(int(cx - rg * 1.3), int(cx + rg * 1.3)):
-            dx, dy = x - cx, y - cy
-            if dy >= 0:
-                dans = dx * dx + dy * dy <= rg * rg
-            else:
-                largeur = rg * (1 + dy / (rg * 2.2))
-                dans = abs(dx) <= max(largeur, 0)
-            if dans:
-                c.point(x, y, BLANC)
 
-    # Réduction (anti-crénelage par moyenne)
+def dessiner(taille: int, echelle: int = 3, fond: bool = True) -> Canevas:
+    """Logo de HydroBassin Pro 2.0, lissé par sur-échantillonnage."""
     sortie = Canevas(taille, taille, BLANC)
+    k = echelle * echelle
+    n = float(taille * echelle)
     for y in range(taille):
         for x in range(taille):
             r_ = v_ = b_ = 0
-            for dy in range(echelle):
-                for dx in range(echelle):
-                    i = (((y * echelle + dy) * n) + (x * echelle + dx)) * 3
-                    r_ += c.px[i]
-                    v_ += c.px[i + 1]
-                    b_ += c.px[i + 2]
-            k = echelle * echelle
+            for sy in range(echelle):
+                for sx in range(echelle):
+                    c = _couleur((x * echelle + sx + 0.5) / n, (y * echelle + sy + 0.5) / n, fond)
+                    c = c or BLANC
+                    r_ += c[0]
+                    v_ += c[1]
+                    b_ += c[2]
             sortie.point(x, y, (r_ // k, v_ // k, b_ // k))
     return sortie
+
+
+def ico(png_256: bytes) -> bytes:
+    """Fichier .ico à une image : l'en-tête du format, puis le PNG tel quel."""
+    import struct
+
+    entete = struct.pack("<HHH", 0, 1, 1)
+    entree = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 24, len(png_256), 6 + 16)
+    return entete + entree + png_256
 
 
 def main() -> None:
@@ -104,6 +120,10 @@ def main() -> None:
         with open(chemin, "wb") as fh:
             fh.write(dessiner(taille).png())
         print("écrit :", chemin)
+    chemin = os.path.join(base, "icon.ico")
+    with open(chemin, "wb") as fh:
+        fh.write(ico(dessiner(256).png()))
+    print("écrit :", chemin)
 
 
 if __name__ == "__main__":

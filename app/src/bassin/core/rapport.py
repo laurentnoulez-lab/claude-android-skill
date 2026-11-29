@@ -30,17 +30,25 @@ PORTEE_OUVRAGE = "ouvrage"
 
 RUBRIQUES_ORIGINE: Tuple[Tuple[str, str, str], ...] = (
     ("identification", "Bandeau d'identification", PORTEE_DOCUMENT),
+    ("sommaire", "Sommaire", PORTEE_DOCUMENT),
     ("versants", "Données d'entrée du projet", PORTEE_DOCUMENT),
     ("reseau", "Synthèse du réseau", PORTEE_DOCUMENT),
     ("donnees", "Données d'entrée de l'ouvrage", PORTEE_OUVRAGE),
     ("pluie", "Pluie de projet", PORTEE_DOCUMENT),
     ("scenarios", "Comparaison des scénarios", PORTEE_OUVRAGE),
+    ("comparaison", "Comparaison des périodes de retour", PORTEE_OUVRAGE),
     ("verification", "Vérification de l'ouvrage encodé", PORTEE_OUVRAGE),
     ("qdf", "Pluies absorbées sans débordement", PORTEE_OUVRAGE),
     ("ajutage", "Dimensionnement de l'ajutage", PORTEE_OUVRAGE),
     ("conclusion", "Conclusion", PORTEE_DOCUMENT),
     ("signature", "Cartouche de signature", PORTEE_DOCUMENT),
 )
+
+#: Rubriques d'origine que le dossier n'écrit que si on les coche. La
+#: comparaison des périodes de retour refait le dimensionnement quatre fois :
+#: une analyse de variante, utile à la demande, qui n'a pas à alourdir chaque
+#: dossier ni à modifier ceux qui étaient déjà composés.
+INACTIVES_PAR_DEFAUT = frozenset({"comparaison"})
 
 LIBELLES_ORIGINE: Dict[str, str] = {cle: libelle for cle, libelle, _p in RUBRIQUES_ORIGINE}
 PORTEES_ORIGINE: Dict[str, str] = {cle: portee for cle, _l, portee in RUBRIQUES_ORIGINE}
@@ -150,7 +158,7 @@ class PlanRapport:
         for rubrique in self.rubriques:
             if rubrique.cle == cle:
                 return rubrique.active
-        return True
+        return cle not in INACTIVES_PAR_DEFAUT
 
     def rubrique(self, cle: str) -> Optional[Rubrique]:
         for rubrique in self.rubriques:
@@ -279,9 +287,10 @@ class PlanRapport:
                     if position is not None:
                         break
             self.rubriques.insert(len(self.rubriques) if position is None else position,
-                                  Rubrique(cle=cle))
+                                  Rubrique(cle=cle, active=cle not in INACTIVES_PAR_DEFAUT))
 
 
 def plan_par_defaut() -> PlanRapport:
     """Le plan d'origine : toutes les rubriques, dans l'ordre historique."""
-    return PlanRapport(rubriques=[Rubrique(cle=cle) for cle, _l, _p in RUBRIQUES_ORIGINE])
+    return PlanRapport(rubriques=[Rubrique(cle=cle, active=cle not in INACTIVES_PAR_DEFAUT)
+                                  for cle, _l, _p in RUBRIQUES_ORIGINE])

@@ -389,7 +389,80 @@ class VueDimensionnement(Vue):
                 ft.Icons.INSIGHTS,
                 "V(t) = h(t) × S_pondérée / 1000 − Q_sortie × t × 60 / 1000",
             ),
+            self._comparaison(),
         ]
+
+    def _comparaison(self) -> ft.Control:
+        """Le même ouvrage sous d'autres périodes de retour, sur demande.
+
+        Quatre dimensionnements du réseau entier : trop pour être refaits à
+        chaque frappe, d'où l'interrupteur. Le tableau se reprend au dossier en
+        cochant la rubrique du même nom dans l'onglet Rapport.
+        """
+        from ...core import comparaison
+
+        def basculer(e: ft.ControlEvent) -> None:
+            self.comparaison_demandee = bool(e.control.value)
+            self.maj_resultats()
+
+        def reprendre(e: ft.ControlEvent) -> None:
+            rubrique = self.etat.systeme.plan_rapport.rubrique("comparaison")
+            if rubrique is not None:
+                rubrique.active = bool(e.control.value)
+                self.etat.invalider()
+
+        demandee = getattr(self, "comparaison_demandee", False)
+        contenu: List[ft.Control] = [
+            ft.Switch(label="Comparer les périodes de retour (10, 25, 50, 100 ans)",
+                      value=demandee, on_change=basculer)]
+        if demandee:
+            try:
+                lignes = comparaison.comparer_systeme(self.etat.systeme, self.etat.ouvrage.id)
+            except Exception:
+                lignes = []
+            if not lignes:
+                contenu.append(theme.message(
+                    "La comparaison n'a pas pu être établie : complétez d'abord les surfaces "
+                    "et l'exutoire de l'ouvrage.", "alerte"))
+            else:
+                rangs = []
+                for ligne in lignes:
+                    if ligne.tient is None:
+                        verdict = theme.etiquette("non encodé", theme.GRIS, theme.GRIS_CLAIR)
+                    elif ligne.tient:
+                        verdict = theme.etiquette("suffit", theme.VERT, theme.VERT_CLAIR,
+                                                  ft.Icons.CHECK_CIRCLE)
+                    else:
+                        verdict = theme.etiquette("insuffisant", theme.ROUGE, theme.ROUGE_CLAIR,
+                                                  ft.Icons.ERROR)
+                    gras = ft.FontWeight.W_700 if ligne.de_projet else None
+                    rangs.append(ft.DataRow(
+                        cells=[
+                            ft.DataCell(ft.Text(f"{ligne.periode_retour} ans"
+                                                + (" · projet" if ligne.de_projet else ""),
+                                                size=12.5, weight=gras)),
+                            ft.DataCell(ft.Text(theme.fr(f"{ligne.volume_m3:.1f}"), size=12.5,
+                                                weight=gras)),
+                            ft.DataCell(ft.Text(ligne.duree_critique_hm, size=12.5)),
+                            ft.DataCell(ft.Text(ligne.temps_vidange_hm, size=12.5,
+                                                color=None if ligne.conforme else theme.ROUGE)),
+                            ft.DataCell(verdict),
+                        ],
+                        selected=ligne.de_projet,
+                    ))
+                contenu.append(theme.tableau_defilant(ft.DataTable(
+                    columns=theme.entete_tableau(["Période de retour", "Volume minimal [m³]",
+                                                  "Pluie critique", "Vidange", "Ouvrage encodé"]),
+                    rows=rangs, column_spacing=22, heading_row_height=38,
+                    data_row_max_height=40, show_checkbox_column=False)))
+                rubrique = self.etat.systeme.plan_rapport.rubrique("comparaison")
+                contenu.append(ft.Checkbox(
+                    label="Reprendre ce tableau dans le dossier PDF et Word",
+                    value=bool(rubrique and rubrique.active), on_change=reprendre))
+        return theme.section(
+            "Comparaison des périodes de retour", ft.Column(contenu, spacing=10),
+            ft.Icons.STACKED_LINE_CHART,
+            "Tout le réseau est recalculé sous chaque pluie, toutes choses égales par ailleurs")
 
     def construire(self) -> List[ft.Control]:
         self.zone.controls = self.resultats()

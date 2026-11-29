@@ -164,6 +164,14 @@ class VueVersants(Vue):
             etat.invalider()
             self.rafraichir()
 
+        def dupliquer(_=None) -> None:
+            copie = etat.dupliquer_versant(versant.id)
+            if copie is None:
+                return
+            self.rafraichir()
+            self.notifier(f"« {copie.nom} » créé, avec les mêmes surfaces et le même "
+                          "raccordement.", "succes")
+
         def supprimer(_=None) -> None:
             if not etat.supprimer_versant(versant.id):
                 self.notifier("Un projet garde au moins un bassin versant.", "alerte")
@@ -245,6 +253,9 @@ class VueVersants(Vue):
                                     ft.Icons.EXPAND_LESS if ouvert else ft.Icons.EXPAND_MORE,
                                     tooltip="Replier" if ouvert else "Déplier",
                                     on_click=basculer),
+                                ft.IconButton(ft.Icons.CONTENT_COPY,
+                                              tooltip="Dupliquer ce bassin versant",
+                                              on_click=dupliquer),
                                 ft.IconButton(ft.Icons.DELETE_OUTLINE,
                                               tooltip="Supprimer ce bassin versant",
                                               on_click=supprimer),

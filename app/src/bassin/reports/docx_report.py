@@ -550,10 +550,57 @@ def _w_ajutage(doc, dossier, titre, sous_titre):
 
 
 
+def _w_entete_bureau(doc, dossier) -> None:
+    """Logo et coordonnées du bureau d'études, en tête du dossier."""
+    logo = dossier.logo_bureau()
+    lignes = dossier.lignes_bureau()
+    if logo:
+        from . import images as mod_images
+
+        decrit = mod_images.lire(logo)
+        if decrit is not None:
+            hauteur = 1.6
+            largeur = min(hauteur * decrit.largeur / max(decrit.hauteur, 1), 7.0)
+            doc.image(logo, largeur_cm=largeur)
+    if lignes:
+        doc.paragraphe(lignes[0], gras=True, taille=20, alignement="center")
+        if lignes[1:]:
+            doc.paragraphe(" · ".join(lignes[1:6]), taille=16, couleur="475569",
+                           alignement="center")
+
+
+def _w_sommaire(doc, dossier, titre, sous_titre, reseau, chapitres):
+    doc.sommaire()
+
+
+def _w_comparaison(doc, dossier, titre, sous_titre):
+    """Le même ouvrage sous d'autres périodes de retour."""
+    lignes = dossier.comparaison_periodes()
+    if not lignes:
+        return
+    titre("Comparaison des périodes de retour")
+    doc.paragraphe("Le réseau est recalculé pour chaque période de retour, toutes choses égales "
+                   "par ailleurs : même sol, mêmes surfaces, mêmes débits de sortie.",
+                   taille=18, couleur="475569")
+    tableau = [["Période de retour", "Volume minimal [m³]", "Pluie critique",
+                "Vidange", "Ouvrage encodé"]]
+    for ligne in lignes:
+        verdict = ("non encodé" if ligne.tient is None
+                   else ("suffit" if ligne.tient else "insuffisant"))
+        tableau.append([
+            f"{ligne.periode_retour} ans" + (" (projet)" if ligne.de_projet else ""),
+            f"{ligne.volume_m3:.1f}", ligne.duree_critique_hm, ligne.temps_vidange_hm, verdict])
+    doc.tableau(tableau, largeurs=[4.2, 3.4, 3.0, 2.6, 2.8])
+    if lignes[0].volume_encode_m3 > 0:
+        doc.paragraphe(f"Volume encodé de l'ouvrage : {lignes[0].volume_encode_m3:.1f} m³.",
+                       taille=18, couleur="475569")
+
+
 def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
     """Titre du document, tableau d'identification et bandeau de résultat."""
     p = dossier.projet
     res = dossier.resultat_principal
+    _w_entete_bureau(doc, dossier)
     doc.titre_principal(
         "Dimensionnement d'un réseau de bassins d'orage" if dossier.reseau_multiple
         else "Dimensionnement d'un bassin d'orage",
@@ -594,6 +641,7 @@ def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
 #: Quelle fonction écrit quelle rubrique d'origine.
 ECRIVAINS_DOCUMENT = {
     "identification": _w_identification,
+    "sommaire": _w_sommaire,
     "versants": _w_versants,
     "reseau": lambda doc, dossier, titre, sous_titre, reseau, chapitres: (
         _section_reseau(doc, dossier, titre, sous_titre) if reseau else None),
@@ -605,6 +653,7 @@ ECRIVAINS_DOCUMENT = {
 ECRIVAINS_OUVRAGE = {
     "donnees": _w_donnees,
     "scenarios": _w_scenarios,
+    "comparaison": _w_comparaison,
     "verification": _w_verification,
     "qdf": _w_qdf,
     "ajutage": _w_ajutage,

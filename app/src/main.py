@@ -1,4 +1,4 @@
-"""HydroBassin+ — dimensionnement de réseaux de bassins d'orage.
+"""HydroBassin Pro 2.0 — dimensionnement de réseaux de bassins d'orage.
 
 Méthode rationnelle, pluies statistiques du GTI (Région wallonne). Point
 d'entrée de l'application Flet (Windows, Android, web).
@@ -19,11 +19,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import flet as ft  # noqa: E402
 
-from bassin import __app_name__, __version__  # noqa: E402
+from bassin import __app_name__, __date__, __version__  # noqa: E402
 from bassin.core import exemple, rainfall  # noqa: E402
 from bassin.core.model import LIBELLES_SCENARIOS  # noqa: E402
 from bassin.ui import fenetres, theme  # noqa: E402
-from bassin.ui.state import CLE_STOCKAGE, EtatApplication  # noqa: E402
+from bassin.ui.state import CLE_PREFERENCES, CLE_STOCKAGE, EtatApplication  # noqa: E402
+from bassin.ui.vues.accueil import VueAccueil  # noqa: E402
 from bassin.ui.vues.ajutage import VueAjutage  # noqa: E402
 from bassin.ui.vues.bassin import VueBassin  # noqa: E402
 from bassin.ui.vues.dimensionnement import VueDimensionnement  # noqa: E402
@@ -141,6 +142,9 @@ def main(page: ft.Page) -> None:
         sauvegarde = lire_stockage(CLE_STOCKAGE)
         if sauvegarde:
             etat.charger_json(sauvegarde)
+        # Réglages du poste : projets récents, identité du bureau d'études.
+        etat.charger_preferences(lire_stockage(CLE_PREFERENCES))
+        etat.sur_preferences = lambda: ecrire_stockage(CLE_PREFERENCES, etat.preferences)
 
     etat = etat_partage(reprendre)
     _PARTAGE["fenetres"] += 1
@@ -160,11 +164,21 @@ def main(page: ft.Page) -> None:
         VueSynthese(page, etat),
         VuePluies(page, etat),
         VueRapport(page, etat),
+        VueAccueil(page, etat),
     ]
-    index = {"courant": 0}
+    # L'accueil s'ajoute en fin de liste pour que les sections gardent leur
+    # numéro — celui des liens directs « /vue/N » et des raccourcis Ctrl+1 à
+    # Ctrl+0 —, mais il vient en tête de la navigation, où on l'attend.
+    ACCUEIL = len(vues) - 1
+    ordre = [ACCUEIL] + list(range(ACCUEIL))
+    index = {"courant": ACCUEIL}
     page_prete = {"oui": False}
 
     zone = ft.Column(spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
+    bascule = ft.AnimatedSwitcher(
+        content=ft.Container(), transition=ft.AnimatedSwitcherTransition.FADE,
+        duration=180, reverse_duration=90,
+        switch_in_curve=ft.AnimationCurve.EASE_OUT, switch_out_curve=ft.AnimationCurve.EASE_IN)
     marge = {"valeur": ft.padding.symmetric(18, 22)}
 
     # ------------------------------------------------------------------ entête
@@ -192,14 +206,28 @@ def main(page: ft.Page) -> None:
 
     def entete_apres_saisie() -> None:
         maj_entete(calculer=False)
-        for controle in (titre_page, resume):
+        maj_historique()
+        for controle in (titre_page, resume, bouton_annuler, bouton_retablir):
             try:
                 controle.update()
             except Exception:
                 pass
 
+    etat_enregistrement = ft.Text("", size=11, color=theme.GRIS, max_lines=1,
+                                  overflow=ft.TextOverflow.ELLIPSIS)
+
     def sauvegarder() -> None:
         ecrire_stockage(CLE_STOCKAGE, etat.to_json())
+        if stockage["actif"]:
+            import datetime
+
+            etat_enregistrement.value = ("Projet enregistré automatiquement à "
+                                         + datetime.datetime.now().strftime("%H:%M"))
+
+    def maj_historique() -> None:
+        """Les boutons Annuler / Rétablir ne s'allument que s'ils ont quelque chose à faire."""
+        bouton_annuler.disabled = not etat.peut_annuler
+        bouton_retablir.disabled = not etat.peut_retablir
 
     def afficher(i: int) -> None:
         index["courant"] = i
@@ -226,9 +254,13 @@ def main(page: ft.Page) -> None:
                 ],
                 spacing=12,
             )
-        zone.controls = [ft.Container(contenu, padding=marge["valeur"])]
-        rail.selected_index = i
-        tiroir.selected_index = i
+        # Le fondu rend le changement de section lisible : l'œil suit ce qui
+        # entre au lieu de subir un remplacement sec.
+        bascule.content = ft.Container(contenu, padding=marge["valeur"])
+        zone.controls = [bascule]
+        rail.selected_index = ordre.index(i)
+        tiroir.selected_index = ordre.index(i)
+        maj_historique()
         # Rien ici ne doit empêcher l'affichage : une erreur de calcul dans le
         # résumé laissait auparavant l'écran entièrement vide, sans message.
         try:
@@ -258,7 +290,7 @@ def main(page: ft.Page) -> None:
 
     def choisir_dans_le_tiroir(e: ft.ControlEvent) -> None:
         page.close(tiroir)
-        afficher(e.control.selected_index)
+        afficher(ordre[e.control.selected_index])
 
     def basculer_theme(_=None) -> None:
         clair = page.theme_mode == ft.ThemeMode.LIGHT
@@ -266,18 +298,53 @@ def main(page: ft.Page) -> None:
         ecrire_stockage("hydrobassin.sombre", clair)
         page.update()
 
+    def annuler(_=None) -> None:
+        if etat.annuler():
+            afficher(index["courant"])
+
+    def retablir(_=None) -> None:
+        if etat.retablir():
+            afficher(index["courant"])
+
+    def a_propos(_=None) -> None:
+        """Ce qu'est ce programme, sa version et sa date."""
+        fenetre = ft.AlertDialog(
+            title=ft.Row([ft.Image(src="icon.png", width=40, height=40, border_radius=10),
+                          ft.Text(__app_name__, weight=ft.FontWeight.W_800)], spacing=12),
+            content=ft.Column(
+                [
+                    ft.Text(f"Version {__version__} du {__date__}", size=13,
+                            weight=ft.FontWeight.W_600),
+                    ft.Text("Dimensionnement et vérification de réseaux de bassins d'orage "
+                            "par la méthode rationnelle.", size=12.5),
+                    ft.Text(f"Pluies statistiques du GTI, édition {rainfall.MILLESIME_GTI} "
+                            "(Région wallonne).", size=12.5),
+                    ft.Text("Ce programme s'installe à côté des versions précédentes : "
+                            "il ne les remplace pas et ne touche pas à leurs projets.",
+                            size=12, color=theme.GRIS),
+                ],
+                tight=True, spacing=8, width=420),
+            actions=[
+                ft.TextButton("Diagnostic", on_click=lambda _: (page.close(fenetre), diagnostic())),
+                ft.FilledButton("Fermer", on_click=lambda _: page.close(fenetre)),
+            ],
+        )
+        page.open(fenetre)
+
     def charger_exemple(_=None) -> None:
         """Remplit l'application avec un réseau complet, pour la découvrir."""
+        etat.clore_le_geste()
         etat.systeme = exemple.systeme_demonstration()
         etat.invalider()
         afficher(index["courant"])
 
     def reinitialiser(_=None) -> None:
         def confirmer(_=None) -> None:
+            etat.clore_le_geste()
             etat.systeme = EtatApplication().systeme
             etat.invalider()
             page.close(dialogue)
-            afficher(0)
+            afficher(ACCUEIL)
 
         dialogue = ft.AlertDialog(
             modal=True,
@@ -304,7 +371,7 @@ def main(page: ft.Page) -> None:
             nb_communes = nb_montana = nb_qdf = 0
             origine = f"ÉCHEC : {exc}"
         lignes = [
-            f"{__app_name__} version {__version__}",
+            f"{__app_name__} · version {__version__} du {__date__}",
             f"Plateforme : {getattr(page, 'platform', '?')} · largeur {page.width} × hauteur {page.height}",
             f"Python {sys.version.split()[0]} · Flet {getattr(ft, '__version__', '?')}",
             f"Pluies GTI {rainfall.MILLESIME_GTI} : {nb_communes} communes, dont "
@@ -348,6 +415,10 @@ def main(page: ft.Page) -> None:
                 pass
 
     bouton_menu = ft.IconButton(ft.Icons.MENU, tooltip="Sections", on_click=ouvrir_menu, visible=False)
+    bouton_annuler = ft.IconButton(ft.Icons.UNDO, tooltip="Annuler (Ctrl+Z)", on_click=annuler,
+                                   disabled=True)
+    bouton_retablir = ft.IconButton(ft.Icons.REDO, tooltip="Rétablir (Ctrl+Y)", on_click=retablir,
+                                    disabled=True)
     actions_fenetre = []
     if secondaire:
         actions_fenetre.append(ft.IconButton(
@@ -364,12 +435,13 @@ def main(page: ft.Page) -> None:
             [
                 bouton_menu,
                 ft.Container(
-                    ft.Icon(ft.Icons.WATER_DROP, color=ft.Colors.WHITE, size=20),
-                    bgcolor=theme.BLEU,
-                    padding=8,
-                    border_radius=10,
+                    ft.Image(src="icon.png", width=36, height=36, border_radius=9,
+                             fit=ft.ImageFit.COVER),
+                    on_click=a_propos, tooltip=f"À propos de {__app_name__}", border_radius=9,
                 ),
                 ft.Column([titre_page, resume], spacing=0, expand=True, tight=True),
+                bouton_annuler,
+                bouton_retablir,
                 *actions_fenetre,
                 ft.IconButton(ft.Icons.INFO_OUTLINE, tooltip="Diagnostic", on_click=diagnostic),
                 ft.IconButton(ft.Icons.LIGHTBULB_OUTLINE, tooltip="Charger un exemple (Ctrl+E)",
@@ -382,8 +454,27 @@ def main(page: ft.Page) -> None:
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
         padding=ft.padding.symmetric(8, 12),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        bgcolor=ft.Colors.SURFACE,
         border=ft.border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+        shadow=ft.BoxShadow(blur_radius=8, spread_radius=-4, offset=ft.Offset(0, 2),
+                            color=ft.Colors.with_opacity(0.18, ft.Colors.SHADOW)),
+    )
+
+    # Bandeau bas : le programme se nomme, se date, et dit que le projet est à
+    # l'abri — trois choses qu'on ne devrait jamais avoir à chercher.
+    pied = ft.Container(
+        content=ft.Row(
+            [
+                ft.Text(f"{__app_name__} · version {__version__} du {__date__}", size=11,
+                        color=theme.GRIS, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
+                        expand=True),
+                etat_enregistrement,
+            ],
+            spacing=12,
+        ),
+        padding=ft.padding.symmetric(5, 14),
+        bgcolor=ft.Colors.SURFACE,
+        border=ft.border.only(top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
     )
 
     # ------------------------------------------------------------- navigation
@@ -394,11 +485,14 @@ def main(page: ft.Page) -> None:
         min_extended_width=220,
         extended=False,
         group_alignment=-0.9,
+        bgcolor=ft.Colors.SURFACE,
+        indicator_color=ft.Colors.with_opacity(0.14, theme.BLEU),
         destinations=[
-            ft.NavigationRailDestination(icon=v.icone, selected_icon=v.icone, label=v.titre)
-            for v in vues
+            ft.NavigationRailDestination(icon=vues[i].icone, selected_icon=vues[i].icone,
+                                         label=vues[i].titre)
+            for i in ordre
         ],
-        on_change=lambda e: afficher(e.control.selected_index),
+        on_change=lambda e: afficher(ordre[e.control.selected_index]),
     )
     separateur = ft.VerticalDivider(width=1)
 
@@ -410,16 +504,18 @@ def main(page: ft.Page) -> None:
             ft.Container(
                 ft.Column(
                     [
-                        ft.Text(__app_name__, size=18, weight=ft.FontWeight.W_800),
-                        ft.Text(f"version {__version__}", size=11, color=theme.GRIS),
+                        ft.Row([ft.Image(src="icon.png", width=34, height=34, border_radius=9),
+                                ft.Text(__app_name__, size=17, weight=ft.FontWeight.W_800)],
+                               spacing=10),
+                        ft.Text(f"version {__version__} du {__date__}", size=11, color=theme.GRIS),
                     ],
-                    spacing=0,
+                    spacing=4,
                 ),
                 padding=ft.padding.only(20, 22, 20, 8),
             ),
             ft.Divider(height=8),
         ] + [
-            ft.NavigationDrawerDestination(icon=v.icone, label=v.titre) for v in vues
+            ft.NavigationDrawerDestination(icon=vues[i].icone, label=vues[i].titre) for i in ordre
         ],
     )
 
@@ -440,8 +536,8 @@ def main(page: ft.Page) -> None:
         bouton_menu.visible = compact
         rail.extended = (not compact) and largeur > 1180
         marge["valeur"] = ft.padding.symmetric(10, 10) if compact else ft.padding.symmetric(18, 22)
-        if zone.controls:
-            zone.controls[0].padding = marge["valeur"]
+        if zone.controls and getattr(zone.controls[0], "content", None) is not None:
+            zone.controls[0].content.padding = marge["valeur"]
         page.update()
 
     etat.abonner(entete_apres_saisie)
@@ -477,10 +573,10 @@ def main(page: ft.Page) -> None:
             morceaux = adresse.strip("/#").split("/")
             if len(morceaux) >= 2 and morceaux[-2] == "vue":
                 try:
-                    return max(0, min(len(vues) - 1, int(morceaux[-1])))
+                    return max(0, min(ACCUEIL - 1, int(morceaux[-1])))
                 except ValueError:
                     continue
-        return 0
+        return ACCUEIL
 
     def sur_changement_de_route(_=None) -> None:
         """Utile là où Flet transmet bien la route (applications installées)."""
@@ -499,8 +595,14 @@ def main(page: ft.Page) -> None:
         if touche.isdigit():
             # Ctrl+0 ouvre la dixième section, comme la touche 0 d'un navigateur.
             rang = 10 if touche == "0" else int(touche)
-            if 1 <= rang <= len(vues):
+            if 1 <= rang <= ACCUEIL:
                 afficher(rang - 1)
+        elif touche.upper() == "H":
+            afficher(ACCUEIL)
+        elif touche.upper() == "Z":
+            annuler()
+        elif touche.upper() == "Y":
+            retablir()
         elif touche.upper() == "E":
             charger_exemple()
         elif touche.upper() == "N" and not secondaire and fenetres.disponible(page):
@@ -510,7 +612,11 @@ def main(page: ft.Page) -> None:
 
     trace(f"contrôles construits · route {getattr(page, 'route', None)!r} · "
           f"adresse {_adresse_navigateur()!r} ({ORIGINE_ADRESSE['origine']})")
-    page.add(ft.SafeArea(ft.Column([barre, corps], expand=True, spacing=0), expand=True))
+    # L'accueil renvoie vers les autres sections et reprend deux actions de l'entête.
+    par_titre = {vue.titre: i for i, vue in enumerate(vues)}
+    vues[ACCUEIL].naviguer = lambda titre: afficher(par_titre.get(titre, ACCUEIL))
+    vues[ACCUEIL].actions = {"exemple": charger_exemple, "nouveau": reinitialiser}
+    page.add(ft.SafeArea(ft.Column([barre, corps, pied], expand=True, spacing=0), expand=True))
     page_prete["oui"] = True
     trace("coquille affichée")
     try:

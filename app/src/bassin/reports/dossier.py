@@ -43,6 +43,37 @@ class Dossier:
     #: Fiche de l'ouvrage que *ce* dossier détaille. Vide : l'ouvrage courant
     #: du système, ou le bassin isolé quand il n'y a pas de réseau.
     fiche: object = None
+    #: Identité du bureau d'études (``nom``, ``coordonnees``, ``logo_base64``),
+    #: réglage du poste repris en tête du dossier. Vide : rien n'est ajouté.
+    bureau: Dict[str, str] = field(default_factory=dict)
+
+    def logo_bureau(self) -> bytes:
+        """Octets du logo du bureau d'études, ou vide s'il n'y en a pas de lisible."""
+        import base64
+        import binascii
+
+        brut = (self.bureau or {}).get("logo_base64") or ""
+        if not brut:
+            return b""
+        try:
+            return base64.b64decode(brut, validate=True)
+        except (binascii.Error, ValueError):
+            return b""
+
+    def lignes_bureau(self) -> List[str]:
+        """Nom puis coordonnées du bureau d'études, ligne par ligne."""
+        bureau = self.bureau or {}
+        lignes = [bureau.get("nom", "").strip()]
+        lignes += [l.strip() for l in (bureau.get("coordonnees") or "").splitlines()]
+        return [l for l in lignes if l]
+
+    def comparaison_periodes(self) -> List:
+        """Ce dossier sous d'autres périodes de retour (voir ``core.comparaison``)."""
+        from ..core import comparaison
+
+        if self.systeme is not None and self.ouvrage_courant is not None:
+            return comparaison.comparer_systeme(self.systeme, self.ouvrage_courant.id)
+        return comparaison.comparer_projet(self.projet, self.scenario_principal)
 
     @property
     def plan(self):

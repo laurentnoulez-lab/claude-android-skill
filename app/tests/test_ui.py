@@ -1613,7 +1613,9 @@ class TestCoquilleApplication(unittest.TestCase):
         application.main(page)
         tiroirs = [c for c in page.ouverts if isinstance(c, ft.NavigationDrawer)]
         rails = _rechercher(page.controls[0], ft.NavigationRail)
-        self.assertEqual(len(rails[0].destinations), 10)
+        # Les dix sections de l'étude, précédées de l'accueil.
+        self.assertEqual(len(rails[0].destinations), 11)
+        self.assertEqual(rails[0].destinations[0].label, "Accueil")
         rails[0].on_change(_Evenement(rails[0], 3))
         self.assertTrue(tiroirs or rails)
 
@@ -1779,7 +1781,7 @@ class TestCoquilleApplication(unittest.TestCase):
         page = PageFactice()
         application.main(page)
         titres = [t.value for t in _rechercher(page.controls[0], ft.Text)]
-        self.assertIn("Projet", titres)
+        self.assertIn("Accueil", titres)
         self.assertNotIn("Ajutage", titres)
 
         page.route = "/vue/6"
@@ -1891,6 +1893,7 @@ class TestCoquilleApplication(unittest.TestCase):
         mod_projet.VueProjet.construire = lambda self: (_ for _ in ()).throw(RuntimeError("panne simulée"))
         try:
             page = PageFactice()
+            page.route = "/vue/0"      # l'application s'ouvre désormais sur l'accueil
             application.main(page)
         finally:
             mod_projet.VueProjet.construire = original
@@ -1928,6 +1931,7 @@ class TestDeuxFenetres(unittest.TestCase):
         etat.invalider()
 
         seconde = PageFactice()
+        seconde.route = "/vue/0"       # la section Projet, où le nom se saisit
         application.main(seconde)
         self.assertIs(application.etat_partage(), etat)
         self.assertIn("fenêtre 2", seconde.title)

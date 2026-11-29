@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ..core import hydro, orifice, rainfall, reseau, simulation
@@ -20,6 +21,16 @@ from ..core.reseau import BassinVersant, Ouvrage, Systeme
 from ..reports.dossier import ORDRE_SCENARIOS, Dossier, construire
 
 CLE_STOCKAGE = "hydrobassin.projet"
+#: Réglages du poste, hors projet : projets récents, identité du bureau d'études.
+CLE_PREFERENCES = "hydrobassin.preferences"
+
+#: Nombre d'états du projet gardés pour Annuler / Rétablir.
+PROFONDEUR_HISTORIQUE = 60
+#: Des modifications plus rapprochées que cela forment un seul geste : annuler
+#: ne doit pas défaire une frappe à la fois.
+DELAI_MEME_GESTE_S = 0.9
+#: Nombre de projets récents retenus.
+NOMBRE_RECENTS = 8
 
 #: Marqueur écrit dans les fichiers de projet, pour reconnaître ce qu'on ouvre.
 MARQUE_FICHIER = "HydroBassin"
@@ -140,6 +151,18 @@ class EtatApplication:
         #: Réglage de session, hors du projet enregistré — il décrit le poste,
         #: pas l'étude, et n'aurait aucun sens chez un confrère.
         self.dossier_livrables = ""
+        #: Réglages du poste : ``recents`` (liste de projets enregistrés ou
+        #: ouverts) et ``bureau`` (nom, coordonnées, logo du bureau d'études).
+        #: Ils décrivent l'utilisateur, pas l'étude : ils vivent hors du fichier
+        #: de projet et le suivent d'un projet à l'autre.
+        self.preferences: Dict = {"recents": [], "bureau": {}}
+        #: Appelé quand les réglages changent, pour les écrire sur le poste.
+        self.sur_preferences: Optional[Callable[[], None]] = None
+        # Annuler / Rétablir : des photographies du projet, la courante en tête.
+        self._historique: List[str] = [self._photographie()]
+        self._retablir: List[str] = []
+        self._dernier_geste = 0.0
+        self._en_restauration = False
 
     # -- abonnements -------------------------------------------------------
     def abonner(self, rappel: Callable[[], None]) -> None:
@@ -159,8 +182,134 @@ class EtatApplication:
         self._fiches_minima = None
         self._simulation_systeme = None
         self.systeme.synchroniser()
+        self._memoriser()
         for rappel in list(self._abonnes):
             rappel()
+
+    # -- annuler / rétablir ------------------------------------------------
+    def _photographie(self) -> str:
+        return json.dumps(self.systeme.to_dict(), ensure_ascii=False, sort_keys=True)
+
+    def _memoriser(self) -> None:
+        """Range l'état courant dans l'historique, s'il a changé.
+
+        Appelé à chaque invalidation, donc à chaque frappe : les modifications
+        qui se suivent de près remplacent la dernière photographie au lieu de
+        s'empiler, pour qu'« Annuler » défasse un geste et non un caractère.
+        """
+        if self._en_restauration:
+            return
+        try:
+            photo = self._photographie()
+        except Exception:
+            return
+        if photo == self._historique[-1]:
+            return
+        maintenant = time.monotonic()
+        meme_geste = (maintenant - self._dernier_geste) < DELAI_MEME_GESTE_S
+        if meme_geste and len(self._historique) > 1 and not self._retablir:
+            self._historique[-1] = photo
+        else:
+            self._historique.append(photo)
+            del self._historique[:-PROFONDEUR_HISTORIQUE]
+        self._dernier_geste = maintenant
+        self._retablir.clear()
+
+    def clore_le_geste(self) -> None:
+        """La prochaine modification ouvrira un nouveau pas d'annulation."""
+        self._dernier_geste = 0.0
+
+    @property
+    def peut_annuler(self) -> bool:
+        return len(self._historique) > 1
+
+    @property
+    def peut_retablir(self) -> bool:
+        return bool(self._retablir)
+
+    def _restaurer(self, photo: str) -> None:
+        self._en_restauration = True
+        try:
+            self.systeme = Systeme.from_dict(json.loads(photo))
+            self.invalider()
+        finally:
+            self._en_restauration = False
+            self._dernier_geste = 0.0
+
+    def annuler(self) -> bool:
+        """Revient à l'état précédent du projet. Renvoie si quelque chose a changé."""
+        if not self.peut_annuler:
+            return False
+        self._retablir.append(self._historique.pop())
+        self._restaurer(self._historique[-1])
+        return True
+
+    def retablir(self) -> bool:
+        """Refait ce qui vient d'être annulé."""
+        if not self.peut_retablir:
+            return False
+        photo = self._retablir.pop()
+        self._historique.append(photo)
+        self._restaurer(photo)
+        return True
+
+    # -- réglages du poste -------------------------------------------------
+    def _preferences_modifiees(self) -> None:
+        if self.sur_preferences is not None:
+            try:
+                self.sur_preferences()
+            except Exception:
+                pass
+
+    def charger_preferences(self, donnees) -> None:
+        """Relit les réglages enregistrés ; tout ce qui est illisible est ignoré."""
+        if not isinstance(donnees, dict):
+            return
+        recents = [r for r in (donnees.get("recents") or [])
+                   if isinstance(r, dict) and isinstance(r.get("chemin"), str) and r["chemin"]]
+        self.preferences["recents"] = recents[:NOMBRE_RECENTS]
+        bureau = donnees.get("bureau")
+        if isinstance(bureau, dict):
+            self.preferences["bureau"] = {
+                cle: str(bureau.get(cle) or "")
+                for cle in ("nom", "coordonnees", "logo_base64")}
+
+    @property
+    def recents(self) -> List[Dict]:
+        return list(self.preferences.get("recents") or [])
+
+    def noter_recent(self, chemin: str) -> None:
+        """Place ce fichier de projet en tête des projets récents."""
+        if not chemin:
+            return
+        import datetime
+
+        entree = {
+            "chemin": chemin,
+            "nom": self.systeme.nom_projet or os.path.splitext(os.path.basename(chemin))[0],
+            "commune": self.systeme.commune_nom,
+            "date": datetime.datetime.now().strftime("%d/%m/%Y %H:%M"),
+        }
+        autres = [r for r in self.recents if r.get("chemin") != chemin]
+        self.preferences["recents"] = ([entree] + autres)[:NOMBRE_RECENTS]
+        self._preferences_modifiees()
+
+    def oublier_recent(self, chemin: str) -> None:
+        self.preferences["recents"] = [r for r in self.recents if r.get("chemin") != chemin]
+        self._preferences_modifiees()
+
+    @property
+    def bureau(self) -> Dict[str, str]:
+        """Identité du bureau d'études : ``nom``, ``coordonnees``, ``logo_base64``."""
+        return dict(self.preferences.get("bureau") or {})
+
+    def definir_bureau(self, **champs: str) -> None:
+        bureau = self.bureau
+        for cle, valeur in champs.items():
+            if cle in ("nom", "coordonnees", "logo_base64"):
+                bureau[cle] = str(valeur or "")
+        self.preferences["bureau"] = bureau
+        self._preferences_modifiees()
 
     # -- ouvrage courant ---------------------------------------------------
     @property
@@ -349,6 +498,22 @@ class EtatApplication:
         self.invalider()
         return True
 
+    def dupliquer_ouvrage(self, identifiant: str) -> Optional[Ouvrage]:
+        """Copie un bassin d'orage et l'ouvre : c'est la variante qu'on va étudier."""
+        self.clore_le_geste()
+        copie = reseau.dupliquer_ouvrage(self.systeme, identifiant)
+        if copie is not None:
+            self.systeme.ouvrage_courant = copie.id
+            self.invalider()
+        return copie
+
+    def dupliquer_versant(self, identifiant: str) -> Optional[BassinVersant]:
+        self.clore_le_geste()
+        copie = reseau.dupliquer_versant(self.systeme, identifiant)
+        if copie is not None:
+            self.invalider()
+        return copie
+
     @property
     def orifice(self) -> Optional[orifice.ResultatOrifice]:
         q = self.bassin.debit_ajutage_ls or self.projet.debit_ajutage_ls
@@ -361,7 +526,9 @@ class EtatApplication:
 
     def dossier(self) -> Dossier:
         self.systeme.synchroniser()
-        return construire(self.projet, self.scenario_principal, systeme=self.systeme)
+        dossier = construire(self.projet, self.scenario_principal, systeme=self.systeme)
+        dossier.bureau = self.bureau
+        return dossier
 
     # -- modifications -----------------------------------------------------
     def definir_commune(self, commune: rainfall.Commune) -> None:
@@ -487,11 +654,15 @@ class EtatApplication:
             os.makedirs(repertoire, exist_ok=True)
         with open(chemin, "w", encoding="utf-8") as fh:
             fh.write(self.to_json(indente=True))
+        self.noter_recent(chemin)
         return chemin
 
     def importer_fichier(self, chemin: str) -> None:
         with open(chemin, "r", encoding="utf-8") as fh:
-            self.importer_texte(fh.read())
+            texte = fh.read()
+        self.clore_le_geste()
+        self.importer_texte(texte)
+        self.noter_recent(chemin)
 
     def nom_fichier_projet(self) -> str:
         return self.nom_fichier(EXTENSION_PROJET)

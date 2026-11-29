@@ -15,7 +15,9 @@ import os
 import socketserver
 import threading
 
-VUES = ["Projet", "Bassins versants", "Réseau", "Dimensionnement", "Bassin réel", "Table QDF",
+#: L'application s'ouvre sur l'accueil ; les dix sections suivent, chacune
+#: atteinte par son raccourci Ctrl+1 … Ctrl+9 puis Ctrl+0.
+VUES = ["Accueil", "Projet", "Bassins versants", "Réseau", "Dimensionnement", "Bassin réel", "Table QDF",
         "Ajutage", "Synthèse", "Pluies GTI", "Rapport"]
 FORMATS = {"telephone": (390, 844), "tablette": (820, 1180), "bureau": (1440, 960)}
 
@@ -145,9 +147,9 @@ def capturer(url: str, sortie: str, chemin_navigateur: str | None) -> None:
             # à la vérification.
             page.keyboard.press("Control+e")
             page.wait_for_timeout(4000)
-            haut = page.screenshot(path=os.path.join(sortie, f"{nom_format}_0_Projet.png"))
-            defilements[(nom_format, "Projet")] = defiler_et_capturer(
-                page, sortie, nom_format, 0, "Projet", largeur, hauteur, haut, erreurs)
+            haut = page.screenshot(path=os.path.join(sortie, f"{nom_format}_0_Accueil.png"))
+            defilements[(nom_format, "Accueil")] = defiler_et_capturer(
+                page, sortie, nom_format, 0, "Accueil", largeur, hauteur, haut, erreurs)
             # L'application lit elle-même l'adresse du navigateur : Flet ne
             # transmet pas le chemin de l'URL dans la version web, et l'arbre
             # d'accessibilité de Flutter reste vide sans interaction humaine.
@@ -158,7 +160,7 @@ def capturer(url: str, sortie: str, chemin_navigateur: str | None) -> None:
             for i, vue in enumerate(VUES[1:], start=1):
                 nom = vue.replace(" ", "_")
                 # La dixième section s'ouvre par Ctrl+0, comme dans un navigateur.
-                touche = "0" if i == 9 else str(i + 1)
+                touche = "0" if i == 10 else str(i)
                 try:
                     page.keyboard.press("Escape")   # aucun dialogue ne doit masquer l'écran
                     page.keyboard.press(f"Control+{touche}")

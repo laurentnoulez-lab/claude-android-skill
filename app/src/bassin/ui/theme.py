@@ -24,6 +24,12 @@ ARDOISE = "#0F172A"
 
 RAYON = 14
 
+
+def ombre_douce() -> ft.BoxShadow:
+    """Relief discret des cartes : elles se détachent du fond sans s'imposer."""
+    return ft.BoxShadow(blur_radius=14, spread_radius=-6, offset=ft.Offset(0, 4),
+                        color=ft.Colors.with_opacity(0.16, ft.Colors.SHADOW))
+
 COULEURS_STATUT = {
     "OK": (VERT, VERT_CLAIR),
     "LIMITE": (ORANGE, ORANGE_CLAIR),
@@ -37,8 +43,18 @@ LIBELLES_STATUT = {"OK": "OK", "LIMITE": "Limite", "DEBORDEMENT": "Débordement"
 
 
 def appliquer_theme(page: ft.Page, sombre: bool = False) -> None:
-    page.theme = ft.Theme(color_scheme_seed=BLEU, use_material3=True)
-    page.dark_theme = ft.Theme(color_scheme_seed=BLEU, use_material3=True)
+    # Transitions sobres et identiques partout : un fondu, quel que soit le
+    # système, plutôt que le glissement propre à chaque plateforme.
+    transitions = ft.PageTransitionsTheme(
+        android=ft.PageTransitionTheme.FADE_UPWARDS, windows=ft.PageTransitionTheme.FADE_UPWARDS,
+        linux=ft.PageTransitionTheme.FADE_UPWARDS, macos=ft.PageTransitionTheme.FADE_UPWARDS,
+        ios=ft.PageTransitionTheme.FADE_UPWARDS)
+    page.theme = ft.Theme(color_scheme_seed=BLEU, use_material3=True,
+                          page_transitions=transitions,
+                          visual_density=ft.VisualDensity.COMFORTABLE)
+    page.dark_theme = ft.Theme(color_scheme_seed=BLEU, use_material3=True,
+                               page_transitions=transitions,
+                               visual_density=ft.VisualDensity.COMFORTABLE)
     page.theme_mode = ft.ThemeMode.DARK if sombre else ft.ThemeMode.LIGHT
     page.bgcolor = None
     page.padding = 0
@@ -62,6 +78,7 @@ def carte(contenu: ft.Control, padding: int = 20) -> ft.Control:
         border_radius=RAYON,
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT),
+        shadow=ombre_douce(),
     )
 
 
@@ -104,6 +121,7 @@ def tuile(valeur: str, libelle: str, unite: str = "", couleur: str = BLEU,
         border_radius=RAYON,
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT),
+        shadow=ombre_douce(),
     )
 
 

@@ -268,10 +268,27 @@ def section_reseau(pdf, dossier, L=None, titre=None, sous_titre=None,
 
 
 def ecrire(dossier: Dossier, chemin: str) -> str:
-    """Génère le rapport PDF et renvoie le chemin du fichier."""
+    """Génère le rapport PDF et renvoie le chemin du fichier.
+
+    Le sommaire annonce des numéros de page qu'on ne connaît qu'une fois le
+    document composé — et sa propre hauteur décale tout ce qui le suit. Le
+    dossier est donc composé jusqu'à trois fois : sans sommaire pour connaître
+    les titres, avec ses lignes pour connaître les pages, puis avec les pages.
+    Sans rubrique « Sommaire », une seule passe suffit.
+    """
+    if not dossier.plan.active("sommaire"):
+        return _composer(dossier, []).enregistrer(chemin)
+    titres = _composer(dossier, []).titres
+    titres = _composer(dossier, titres).titres
+    return _composer(dossier, titres).enregistrer(chemin)
+
+
+def _composer(dossier: Dossier, sommaire) -> Pdf:
+    """Compose le document ; ``sommaire`` liste les (titre, page) à annoncer."""
     p = dossier.projet
     res = dossier.resultat_principal
     pdf = Pdf()
+    pdf.sommaire = list(sommaire)
     pdf.pied = (("Réseau de bassins d'orage" if dossier.reseau_multiple else "Bassin d'orage")
                 + f" - {p.commune_nom} - T = {p.periode_retour} ans - "
                 f"{p.nom_projet or 'projet sans nom'} - {dossier.date}"
@@ -323,7 +340,7 @@ def ecrire(dossier: Dossier, chemin: str) -> str:
         elif rubrique.cle in ECRIVAINS_DOCUMENT:
             ECRIVAINS_DOCUMENT[rubrique.cle](pdf, dossier, L, titre, sous_titre, reseau,
                                              chapitres)
-    return pdf.enregistrer(chemin)
+    return pdf
 
 
 def _conclusion(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
@@ -718,10 +735,105 @@ def _section_reseau_plan(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
         section_reseau(pdf, dossier, L, titre, sous_titre)
 
 
+def _entete_bureau(pdf, dossier, L) -> None:
+    """Logo et coordonnées du bureau d'études, en tête du dossier.
+
+    Le logo se pose à gauche, borné en hauteur ; le nom et les coordonnées
+    s'alignent à droite, sur la même bande. Sans réglage, rien n'est écrit et
+    le dossier commence comme avant.
+    """
+    from . import images as mod_images
+
+    lignes = dossier.lignes_bureau()
+    logo = dossier.logo_bureau()
+    decrit = mod_images.lire(logo) if logo else None
+    if not lignes and decrit is None:
+        return
+    haut = pdf.y
+    hauteur_logo = 0.0
+    if decrit is not None:
+        hauteur_logo = 44.0
+        largeur = min(hauteur_logo * decrit.largeur / max(decrit.hauteur, 1), 0.42 * L)
+        pdf.y = haut
+        if pdf.image(logo, largeur_pt=largeur, centre=False, apres=0.0):
+            hauteur_logo = pdf.y - haut
+        else:
+            hauteur_logo = 0.0
+    y = haut + 9
+    for i, ligne in enumerate(lignes[:6]):
+        gras = (i == 0)
+        taille = 9.5 if gras else 8.0
+        largeur = largeur_texte(ligne, taille, gras)
+        pdf._texte_brut(pdf.marge + L - largeur, y, ligne, taille,
+                        NOIR if gras else GRIS, gras)
+        y += taille * 1.35
+    bas = max(haut + hauteur_logo, y - 4)
+    pdf.ligne(pdf.marge, bas + 5, pdf.marge + L, bas + 5, GRIS_CLAIR, 0.8)
+    pdf.y = bas + 14
+
+
+def _sommaire(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
+    """Table des matières : chaque titre de premier niveau et sa page."""
+    if not pdf.sommaire:
+        return
+    pdf.titre2("Sommaire")
+    for texte, page in pdf.sommaire:
+        pdf.besoin(15)
+        numero, _, libelle = texte.partition(". ")
+        if not libelle:
+            numero, libelle = "", texte
+        y = pdf.y + 9.5
+        # Le numéro et le libellé sont deux chaînes distinctes : relu ligne à
+        # ligne, le sommaire ne se confond pas avec les titres qu'il annonce.
+        if numero:
+            pdf._texte_brut(pdf.marge + 4, y, numero + ".", 9.5, BLEU, True, convertir=False)
+        pdf._texte_brut(pdf.marge + 26, y, libelle, 9.5, NOIR, convertir=False)
+        folio = str(page)
+        fin = pdf.marge + L - largeur_texte(folio, 9.5)
+        pdf._texte_brut(fin, y, folio, 9.5, NOIR, convertir=False)
+        debut = pdf.marge + 26 + largeur_texte(libelle, 9.5) + 6
+        if fin - 6 > debut:
+            pdf.ligne(debut, y - 1, fin - 6, y - 1, GRIS, 0.5, pointilles=True)
+        pdf.y += 15
+    pdf.y += 6
+
+
+def _section_comparaison(pdf, dossier, L, titre, sous_titre):
+    """Le même ouvrage sous d'autres périodes de retour."""
+    lignes = dossier.comparaison_periodes()
+    if not lignes:
+        return
+    titre("Comparaison des périodes de retour")
+    pdf.texte("Le réseau est recalculé pour chaque période de retour, toutes choses égales "
+              "par ailleurs : même sol, mêmes surfaces, mêmes débits de sortie.", 8.5,
+              couleur=GRIS)
+    encode = lignes[0].volume_encode_m3
+    tableau = [["Période de retour", "Volume minimal [m³]", "Pluie critique",
+                "Vidange", "Ouvrage encodé"]]
+    fonds = {}
+    for i, ligne in enumerate(lignes, start=1):
+        if ligne.tient is None:
+            verdict = "non encodé"
+        else:
+            verdict = "suffit" if ligne.tient else "insuffisant"
+        tableau.append([
+            f"{ligne.periode_retour} ans" + (" (projet)" if ligne.de_projet else ""),
+            f"{ligne.volume_m3:.1f}", ligne.duree_critique_hm, ligne.temps_vidange_hm, verdict])
+        if ligne.de_projet:
+            fonds.update({(i, j): BLEU_PALE for j in range(5)})
+        if ligne.tient is not None:
+            fonds[(i, 4)] = VERT_PALE if ligne.tient else ROUGE_PALE
+    pdf.tableau(tableau, [0.26 * L, 0.20 * L, 0.18 * L, 0.16 * L, 0.20 * L], taille=8.5,
+                fonds=fonds, alignements=["left", "right", "center", "center", "center"])
+    if encode > 0:
+        pdf.texte(f"Volume encodé de l'ouvrage : {encode:.1f} m³.", 8.5, couleur=GRIS)
+
+
 def _identification(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
     """Titre du document, tableau d'identification et bandeau de résultat."""
     p = dossier.projet
     res = dossier.resultat_principal
+    _entete_bureau(pdf, dossier, L)
     pdf.titre("Dimensionnement d'un bassin d'orage" if not dossier.reseau_multiple
               else "Dimensionnement d'un réseau de bassins d'orage", 18)
     pdf.texte("Méthode rationnelle - pluies statistiques du GTI (Région wallonne)", 9.5,
@@ -761,6 +873,7 @@ def _identification(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
 #: Quelle fonction écrit quelle rubrique d'origine.
 ECRIVAINS_DOCUMENT = {
     "identification": _identification,
+    "sommaire": _sommaire,
     "versants": _section_versants,
     "reseau": _section_reseau_plan,
     "pluie": _section_pluie,
@@ -771,6 +884,7 @@ ECRIVAINS_DOCUMENT = {
 ECRIVAINS_OUVRAGE = {
     "donnees": _section_donnees,
     "scenarios": _section_scenarios,
+    "comparaison": _section_comparaison,
     "verification": _section_verification,
     "qdf": _section_qdf,
     "ajutage": _section_ajutage,
