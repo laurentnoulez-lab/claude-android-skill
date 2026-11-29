@@ -65,6 +65,8 @@ class World(
     val debris = Particles(300)
     val glows = Particles(480)
     val lights = ArrayList<DynLight>()
+    val smoke = Particles(240)
+    val decals = ArrayList<Decal>()
     private val booms = ArrayList<PendingBoom>()
     val rng = Rng(seed)
 
@@ -148,6 +150,7 @@ class World(
         updateProjectiles(dt)
         updateBooms(dt)
         updateParticles(dt)
+        updateSmoke(dt)
         updateLights(dt)
         seenTimer -= dt
         if (seenTimer <= 0f) { seenTimer = 0.25f; markSeen() }
@@ -500,6 +503,10 @@ class World(
         val fl = if (p.weapon == Weapons.ANNIHILATOR) floatArrayOf(0.4f, 1f, 0.5f) else floatArrayOf(1f, 0.75f, 0.35f)
         lights.add(DynLight(p.x + cos(p.yaw) * 0.6f, p.y + sin(p.yaw) * 0.6f, p.eyeZ, 4.5f, fl[0] * 1.4f, fl[1] * 1.4f, fl[2] * 1.4f, 0.08f))
         makeNoise()
+        if (p.weapon == Weapons.SHOTGUN || p.weapon == Weapons.PISTOL || p.weapon == Weapons.ROCKET || (p.weapon == Weapons.CHAINGUN && rng.chance(0.3f))) {
+            val mx = p.x + cos(p.yaw) * 0.55f + sin(p.yaw) * 0.1f; val my = p.y + sin(p.yaw) * 0.55f - cos(p.yaw) * 0.1f
+            for (k in 0 until if (p.weapon == Weapons.SHOTGUN) 3 else 1) puff(mx, my, p.eyeZ - 0.1f, cos(p.yaw) * 0.5f + rng.signed() * 0.1f, sin(p.yaw) * 0.5f + rng.signed() * 0.1f, 0.15f, 0.8f, 0.05f, 0.3f, 0.75f)
+        }
         computeAim(40f)
         if (wd.projectile >= 0) {
             val cp = cos(aimPitch); val dx = cos(aimYaw) * cp; val dy = sin(aimYaw) * cp; val dz = sin(aimPitch)
@@ -563,9 +570,20 @@ class World(
             val bx = hx + hit.nx * 0.02f; val by = hy + hit.ny * 0.02f; val bz = hz + hit.nz * 0.02f
             for (i in 0 until 3) glows.spawn(bx, by, bz, hit.nx * 1.5f + rng.signed(), hit.ny * 1.5f + rng.signed(), hit.nz * 1.5f + rng.range(0f, 1.5f), 0.18f, 0.05f, 1f, 0.8f, 0.4f, 6f)
             debris.spawn(bx, by, bz, hit.nx + rng.signed() * 0.8f, hit.ny + rng.signed() * 0.8f, rng.range(0.5f, 2f), 0.6f, 0.025f, 0.35f, 0.35f, 0.35f, 9f)
+            addDecal(hx, hy, hz, hit.nx, hit.ny, hit.nz, rng.range(0.035f, 0.055f), 0)
+            puff(bx, by, bz, hit.nx * 0.4f + rng.signed() * 0.1f, hit.ny * 0.4f + rng.signed() * 0.1f, hit.nz * 0.4f + 0.1f, 0.9f, 0.05f, 0.35f, 0.7f)
             if (rng.chance(0.25f)) ev.sound(Sfx.RICOCHET, hx, hy, 0.35f)
         }
         return false
+    }
+
+    fun addDecal(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, size: Float, kind: Int, r: Float = 1f, g: Float = 1f, b: Float = 1f) {
+        if (decals.size >= 160) decals.removeAt(0)
+        decals.add(Decal(x, y, z, nx, ny, nz, size, rng.range(0f, 6.283f), kind, r, g, b))
+    }
+
+    private fun puff(x: Float, y: Float, z: Float, vx: Float, vy: Float, vz: Float, life: Float, size: Float, grow: Float, c: Float, rise: Float = 0.15f) {
+        smoke.spawn(x, y, z, vx, vy, vz, life, size, c, c * 0.97f, c * 0.93f, -rise, grow)
     }
 
     private fun makeNoise() {
@@ -670,6 +688,11 @@ class World(
             else -> {
                 ev.sound(if (tid == Enemies.BRUTE) Sfx.BIG_DEATH else Sfx.DEATH, e.x, e.y)
                 gibs(e, if (tid == Enemies.BRUTE) 16 else 9)
+                if (tid != Enemies.DRONE) {
+                    val bc = bloodColor(e)
+                    val fz = phys.groundUnder(e.x, e.y, 0.1f, e.z + 0.3f)
+                    addDecal(e.x, e.y, fz, 0f, 0f, 1f, e.type.radius * rng.range(1.4f, 2f), 2, bc[0] * 1.3f, bc[1] * 1.3f, bc[2] * 1.3f)
+                }
                 if (tid == Enemies.MINER && rng.chance(0.6f)) pickups.add(Pickup('q', e.x, e.y, phys.groundUnder(e.x, e.y, 0.1f, e.z + 0.3f)))
                 if (tid == Enemies.DRONE) booms.add(PendingBoom(e.x, e.y, e.z + 0.2f, 1.2f, 0, fromPlayer, false, 0.05f, false))
             }
@@ -711,6 +734,17 @@ class World(
             glows.spawn(b.x, b.y, b.z, cos(a) * s, sin(a) * s, rng.range(-1f, 3f), rng.range(0.3f, 0.7f), rng.range(0.15f, 0.35f), cr, cg, cb, -1f, rng.range(0.3f, 1.2f))
         }
         for (i in 0 until 8) debris.spawn(b.x, b.y, b.z, rng.signed() * 4f, rng.signed() * 4f, rng.range(1f, 5f), rng.range(1f, 2f), rng.range(0.03f, 0.07f), 0.25f, 0.22f, 0.2f, 9f)
+        val floorC = level.cellAt(b.x, b.y)
+        if (floorC != null && !floorC.solid && !floorC.lava && b.z - floorC.floor < b.radius * 0.7f) {
+            addDecal(b.x, b.y, floorC.floor, 0f, 0f, 1f, b.radius * 0.42f, 1)
+        }
+        val green = b.radius > 4f
+        for (i in 0 until if (big) 16 else 11) {
+            val a = rng.range(0f, 6.283f); val sp = rng.range(0.2f, 1.2f)
+            val c = if (green) 0.45f else rng.range(0.22f, 0.38f)
+            puff(b.x + cos(a) * 0.2f, b.y + sin(a) * 0.2f, b.z + rng.range(0f, 0.4f), cos(a) * sp, sin(a) * sp, rng.range(0.2f, 0.8f),
+                rng.range(2.2f, 3.6f), rng.range(0.18f, 0.3f), rng.range(0.45f, 0.8f), c, 0.12f)
+        }
         if (b.damage <= 0) return
         // Dégâts de zone avec ligne de vue
         if (b.hurtsPlayer && !p.dead) {
@@ -1185,7 +1219,10 @@ class World(
             }
             // Traînées
             if (!pr.dead) when (pr.kind) {
-                Projectile.ROCKET, Projectile.BOSS_ROCKET -> glows.spawn(pr.x, pr.y, pr.z, rng.signed() * 0.2f, rng.signed() * 0.2f, rng.range(0.1f, 0.5f), 0.45f, 0.09f, 0.7f, 0.6f, 0.5f, 0f, 0.4f)
+                Projectile.ROCKET, Projectile.BOSS_ROCKET -> {
+                    glows.spawn(pr.x, pr.y, pr.z, rng.signed() * 0.2f, rng.signed() * 0.2f, rng.range(0.1f, 0.5f), 0.2f, 0.07f, 1f, 0.6f, 0.25f, 0f, 0.3f)
+                    puff(pr.x - pr.vx * 0.015f, pr.y - pr.vy * 0.015f, pr.z - pr.vz * 0.015f, rng.signed() * 0.1f, rng.signed() * 0.1f, rng.signed() * 0.1f, 1.2f, 0.06f, 0.4f, 0.7f, 0.05f)
+                }
                 Projectile.ANNIHIL -> glows.spawn(pr.x + rng.signed() * 0.15f, pr.y + rng.signed() * 0.15f, pr.z + rng.signed() * 0.15f, 0f, 0f, 0f, 0.3f, 0.15f, 0.3f, 1f, 0.4f, 0f, -0.3f)
                 Projectile.ACID -> if (rng.chance(0.5f)) glows.spawn(pr.x, pr.y, pr.z, 0f, 0f, -0.3f, 0.25f, 0.06f, 0.4f, 1f, 0.2f)
             }
@@ -1241,6 +1278,23 @@ class World(
             g.x[i] += g.vx[i] * dt; g.y[i] += g.vy[i] * dt; g.z[i] += g.vz[i] * dt
             g.vx[i] *= 1f - min(1f, dt * 2f); g.vy[i] *= 1f - min(1f, dt * 2f)
             g.size[i] = max(0.01f, g.size[i] + g.grow[i] * dt)
+            i++
+        }
+    }
+
+    private fun updateSmoke(dt: Float) {
+        var i = 0
+        val s = smoke
+        while (i < s.count) {
+            s.life[i] -= dt
+            if (s.life[i] <= 0f) { s.remove(i); continue }
+            s.vz[i] -= s.gravity[i] * dt
+            val damp = 1f - min(1f, dt * 1.5f)
+            s.vx[i] *= damp; s.vy[i] *= damp; s.vz[i] *= 1f - min(1f, dt * 0.8f)
+            s.x[i] += s.vx[i] * dt; s.y[i] += s.vy[i] * dt; s.z[i] += s.vz[i] * dt
+            val c = level.cellAt(s.x[i], s.y[i])
+            if (c != null && s.z[i] > level.effCeil(c) - s.size[i] * 0.5f) { s.z[i] = level.effCeil(c) - s.size[i] * 0.5f; s.vz[i] = 0f }
+            s.size[i] += s.grow[i] * dt
             i++
         }
     }

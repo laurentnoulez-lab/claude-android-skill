@@ -7,7 +7,12 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import io.quarantaine.platform.Host
+import io.quarantaine.platform.RawImage
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** Services Android : sauvegarde (SharedPreferences), vibrations, sortie. */
 class AndroidHost(private val activity: Activity) : Host {
@@ -31,4 +36,20 @@ class AndroidHost(private val activity: Activity) : Host {
 
     override fun quit() { activity.runOnUiThread { activity.finish() } }
     override fun log(msg: String) { Log.i("IOQuarantaine", msg) }
+
+    override fun decodeImage(bytes: ByteArray): RawImage? = try {
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+            inPremultiplied = false
+        }
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        if (bmp == null) null else {
+            // ARGB_8888 est stocké en mémoire dans l'ordre R, G, B, A
+            val buf = ByteBuffer.allocateDirect(bmp.width * bmp.height * 4).order(ByteOrder.nativeOrder())
+            bmp.copyPixelsToBuffer(buf)
+            buf.flip()
+            RawImage(bmp.width, bmp.height, buf).also { bmp.recycle() }
+        }
+    } catch (e: Throwable) { null }
 }

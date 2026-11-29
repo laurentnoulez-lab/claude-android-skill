@@ -30,6 +30,8 @@ class Cell(val ch: Char) {
     var seen = false
     /** Lumière pré-calculée au centre de la cellule (pour éclairer les objets mobiles). */
     var lr = 0.3f; var lg = 0.3f; var lb = 0.3f
+    /** Direction de la lumière dominante (vecteur unitaire x part directionnelle). */
+    var ldx = 0f; var ldy = 0f; var ldz = 0.3f
 }
 
 class Door(val cx: Int, val cy: Int, val key: Int, val secret: Boolean, val tex: Int) {
@@ -218,7 +220,7 @@ class Level(val def: LevelDef) {
             val c = cell(cx, cy)!!
             val x = cx + 0.5f; val y = cy + 0.5f
             when {
-                c.ch == ';' -> lights.add(Light(x, y, c.ceil - 0.15f, 5.5f, 0.95f, 0.95f, 1f))
+                c.ch == ';' -> lights.add(Light(x, y, c.ceil - 0.15f, 6f, 1.15f, 1.12f, 1.1f))
                 c.lava && (cx + cy) % 2 == 0 -> lights.add(Light(x, y, c.floor + 0.35f, 3.2f, 1.1f, 0.45f, 0.1f))
                 c.exit -> lights.add(Light(x, y, 0.9f, 3.5f, 0.3f, 1f, 0.4f))
                 c.ch == '&' && openNeighbour(cx, cy) && (cx + cy) % 2 == 0 -> lights.add(Light(x, y, 0.8f, 2.2f, 0.15f, 0.55f, 0.35f))

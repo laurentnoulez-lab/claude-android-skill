@@ -57,6 +57,23 @@ interface Gl {
     fun texParameteri(pname: Int, param: Int)
     fun texImage2D(level: Int, w: Int, h: Int, rgba: ByteBuffer)
     fun generateMipmap()
+    fun activeTexture(unit: Int)
+    /** Alloue une texture RGBA vide (cible de rendu). */
+    fun texImage2DEmpty(w: Int, h: Int)
+
+    fun genFramebuffer(): Int
+    fun bindFramebuffer(id: Int)
+    fun framebufferTexture2D(tex: Int)
+    fun genRenderbuffer(): Int
+    fun bindRenderbuffer(id: Int)
+    fun renderbufferStorageDepth16(w: Int, h: Int)
+    fun framebufferDepthRenderbuffer(rb: Int)
+    fun framebufferComplete(): Boolean
+    /** Framebuffer actuellement lié (l'écran n'est pas toujours 0, ex. banc de test). */
+    fun currentFramebuffer(): Int
+    fun deleteTexture(id: Int)
+    fun deleteFramebuffer(id: Int)
+    fun deleteRenderbuffer(id: Int)
 }
 
 /** Constantes OpenGL ES 2.0 (valeurs normalisées Khronos). */

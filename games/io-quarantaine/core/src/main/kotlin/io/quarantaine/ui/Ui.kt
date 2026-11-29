@@ -114,7 +114,8 @@ class Ui(private val gl: Gl, private val prog: Program, stream: StreamBuffer) {
         prog.use()
         gl.uniform2f(prog.u("u_screen"), w, h)
         gl.uniform1i(prog.u("u_tex"), 0)
-        gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2)
+        io.quarantaine.gfx.Attribs.enable(gl, 3)
+        gl.activeTexture(0)
         batch.begin()
     }
 

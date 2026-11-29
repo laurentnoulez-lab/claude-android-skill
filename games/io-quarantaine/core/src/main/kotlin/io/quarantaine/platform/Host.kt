@@ -11,7 +11,12 @@ interface Host {
     /** Quitter l'application. */
     fun quit()
     fun log(msg: String)
+    /** Décode une image (JPEG/PNG) en RGBA 8 bits ; null si indisponible. */
+    fun decodeImage(bytes: ByteArray): RawImage? = null
 }
+
+/** Image décodée : pixels RGBA ligne par ligne, de haut en bas. */
+class RawImage(val w: Int, val h: Int, val rgba: java.nio.ByteBuffer)
 
 /** Événement tactile en coordonnées de la surface de rendu (pixels). */
 class TouchEvent(val action: Int, val pointerId: Int, val x: Float, val y: Float) {

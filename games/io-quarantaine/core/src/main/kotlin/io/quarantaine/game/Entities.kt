@@ -112,6 +112,12 @@ class Pickup(val ch: Char, val x: Float, val y: Float, val z: Float) {
 /** Obstacle décoratif fixe (colonne lumineuse). */
 class Prop(val x: Float, val y: Float, val z: Float, val radius: Float)
 
+/** Impact persistant : 0 = trou de balle, 1 = trace d'explosion, 2 = tache de sang. */
+class Decal(val x: Float, val y: Float, val z: Float, val nx: Float, val ny: Float, val nz: Float, val size: Float, val rot: Float,
+            val kind: Int, val r: Float, val g: Float, val b: Float) {
+    var life = 10f
+}
+
 class DynLight(var x: Float, var y: Float, var z: Float, var radius: Float, var r: Float, var g: Float, var b: Float, var life: Float) {
     var maxLife = life
 }

@@ -55,4 +55,21 @@ class AndroidGl : Gl {
     override fun texImage2D(level: Int, w: Int, h: Int, rgba: ByteBuffer) =
         GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, level, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, rgba)
     override fun generateMipmap() = GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+    override fun activeTexture(unit: Int) = GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + unit)
+    override fun texImage2DEmpty(w: Int, h: Int) =
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+    override fun genFramebuffer(): Int { GLES20.glGenFramebuffers(1, tmp, 0); return tmp[0] }
+    override fun bindFramebuffer(id: Int) = GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, id)
+    override fun framebufferTexture2D(tex: Int) =
+        GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, tex, 0)
+    override fun genRenderbuffer(): Int { GLES20.glGenRenderbuffers(1, tmp, 0); return tmp[0] }
+    override fun bindRenderbuffer(id: Int) = GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, id)
+    override fun renderbufferStorageDepth16(w: Int, h: Int) = GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES20.GL_DEPTH_COMPONENT16, w, h)
+    override fun framebufferDepthRenderbuffer(rb: Int) =
+        GLES20.glFramebufferRenderbuffer(GLES20.GL_FRAMEBUFFER, GLES20.GL_DEPTH_ATTACHMENT, GLES20.GL_RENDERBUFFER, rb)
+    override fun framebufferComplete() = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE
+    override fun currentFramebuffer(): Int { GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, tmp, 0); return tmp[0] }
+    override fun deleteTexture(id: Int) { tmp[0] = id; GLES20.glDeleteTextures(1, tmp, 0) }
+    override fun deleteFramebuffer(id: Int) { tmp[0] = id; GLES20.glDeleteFramebuffers(1, tmp, 0) }
+    override fun deleteRenderbuffer(id: Int) { tmp[0] = id; GLES20.glDeleteRenderbuffers(1, tmp, 0) }
 }

@@ -63,6 +63,16 @@ class MemoryHost : io.quarantaine.platform.Host {
     override fun vibrate(ms: Int, strength: Float) {}
     override fun quit() {}
     override fun log(msg: String) = println(msg)
+    override fun decodeImage(bytes: ByteArray): io.quarantaine.platform.RawImage? {
+        val img = ImageIO.read(java.io.ByteArrayInputStream(bytes)) ?: return null
+        val buf = BufferUtils.createByteBuffer(img.width * img.height * 4)
+        for (y in 0 until img.height) for (x in 0 until img.width) {
+            val p = img.getRGB(x, y)
+            buf.put((p shr 16 and 255).toByte()); buf.put((p shr 8 and 255).toByte()); buf.put((p and 255).toByte()); buf.put(255.toByte())
+        }
+        buf.flip()
+        return io.quarantaine.platform.RawImage(img.width, img.height, buf)
+    }
 }
 
 fun main(args: Array<String>) {
@@ -123,6 +133,28 @@ fun main(args: Array<String>) {
         place(23.5f, 15.5f, 90f, 0.05f); frames(4); shot("40_atrium")
         place(40.5f, 19.5f, 90f, 0.05f); frames(4); shot("41_xenobio")
         place(6.5f, 25.5f, 90f, 0.0f); frames(4); shot("42_cryo")
+    }
+    if (all || only == "zoo") {
+        game.debugStart(0, 1, false); frames(2)
+        val w = game.world!!
+        w.enemies.clear()
+        place(25.0f, 19.0f, 90f, -0.05f)
+        val types = intArrayOf(io.quarantaine.game.Enemies.MINER, io.quarantaine.game.Enemies.CRAWLER, io.quarantaine.game.Enemies.SPITTER, io.quarantaine.game.Enemies.BRUTE, io.quarantaine.game.Enemies.DRONE)
+        types.forEachIndexed { i, t ->
+            val e = io.quarantaine.game.Enemy(io.quarantaine.game.Enemies.types[t], 23.3f + i * 0.9f, 21.2f, 0f)
+            e.yaw = -1.5708f; e.walkPhase = i * 0.7f
+            if (t == io.quarantaine.game.Enemies.DRONE) { e.z = 0.9f; e.hoverZ = 0.9f }
+            w.enemies.add(e)
+        }
+        game.debugInput().fire = false
+        repeat(2) { game.onDrawFrame(0.0001f) }
+        shot("60_ennemis")
+        game.debugStart(3, 1, false); frames(2)
+        val b = game.world!!.boss!!
+        place(b.x, b.y - 4.2f, 90f, 0.32f)
+        b.yaw = -1.5708f
+        repeat(2) { game.onDrawFrame(0.0001f) }
+        shot("61_boss")
     }
     if (all || only == "l4") {
         game.debugStart(3, 1, true); frames(3)

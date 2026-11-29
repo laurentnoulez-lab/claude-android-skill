@@ -35,7 +35,17 @@ object Tex {
     const val SKIN = 23
     const val METAL = 24
     const val GLOW = 25
-    const val COUNT = 26
+    const val SMOKE = 26
+    const val DECAL_HOLE = 27
+    const val DECAL_SCORCH = 28
+    const val COUNT = 29
+
+    /** Nom des textures photo préparées (tools/bake_textures.py) ; null = procédurale. */
+    val NAMES = arrayOf(
+        "tech", "rock", "computer", "pipes", "hazard", "flesh", "crate", "crate_top", "exit", "door", "door_red",
+        "door_blue", "door_yellow", "floor_tile", "floor_grate", "floor_plate", "step", "ceil", "ceil_light", "lava",
+        "ground", "floor_flesh", "white", "skin", "metal", null, null, null, null,
+    )
 
     const val SIZE = 64
 
@@ -66,6 +76,9 @@ object Tex {
         SKIN -> skin()
         METAL -> metal()
         GLOW -> glow()
+        SMOKE -> smoke()
+        DECAL_HOLE -> decalHole()
+        DECAL_SCORCH -> decalScorch()
         else -> Img(SIZE, SIZE).apply { fill(1f, 0f, 1f) }
     }
 
@@ -360,6 +373,46 @@ object Tex {
         }
         im.bevel(0, 0, 64, 64, 1.15f, 0.7f)
         im.bevel(0, 0, 64, 32, 1.1f, 0.8f)
+        return im
+    }
+
+    private fun smoke(): Img {
+        val im = Img(SIZE, SIZE)
+        for (y in 0 until 64) for (x in 0 until 64) {
+            val dx = (x + 0.5f - 32f) / 32f; val dy = (y + 0.5f - 32f) / 32f
+            val d = sqrt(dx * dx + dy * dy)
+            val n = Noise.fbm(x / 10f, y / 10f, 141, 4, 0f)
+            val a = ((1f - d) * 1.4f - 0.2f + (n - 0.5f) * 0.9f).coerceIn(0f, 1f)
+            val v = 0.75f + 0.25f * n
+            im.set(x, y, v, v, v, a * a)
+        }
+        return im
+    }
+
+    private fun decalHole(): Img {
+        val im = Img(SIZE, SIZE)
+        for (y in 0 until 64) for (x in 0 until 64) {
+            val dx = (x + 0.5f - 32f) / 32f; val dy = (y + 0.5f - 32f) / 32f
+            val d = sqrt(dx * dx + dy * dy)
+            val n = Noise.hash(x, y, 151)
+            val core = if (d < 0.22f) 1f else 0f
+            val ring = ((0.75f - d) * 2.2f).coerceIn(0f, 1f) * (0.5f + 0.5f * n)
+            val a = maxOf(core, ring * 0.7f)
+            val v = if (core > 0f) 0.02f else 0.12f
+            im.set(x, y, v, v * 0.95f, v * 0.9f, a)
+        }
+        return im
+    }
+
+    private fun decalScorch(): Img {
+        val im = Img(SIZE, SIZE)
+        for (y in 0 until 64) for (x in 0 until 64) {
+            val dx = (x + 0.5f - 32f) / 32f; val dy = (y + 0.5f - 32f) / 32f
+            val d = sqrt(dx * dx + dy * dy)
+            val n = Noise.fbm(x / 8f, y / 8f, 157, 4, 0f)
+            val a = ((1f - d) * 1.6f - 0.15f + (n - 0.5f) * 0.8f).coerceIn(0f, 0.92f)
+            im.set(x, y, 0.03f, 0.025f, 0.02f, a)
+        }
         return im
     }
 

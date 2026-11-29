@@ -5,3 +5,4 @@ local.properties
 *.iml
 /desktop/out/
 .kotlin/
+/tools/.cache/

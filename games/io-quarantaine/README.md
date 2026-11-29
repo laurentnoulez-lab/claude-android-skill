@@ -1,6 +1,6 @@
 # IO : QUARANTAINE
 
-FPS 3D low-poly pour smartphone Android, dans l'esprit des jeux de tir des années 90 (rythme rapide, clés de couleur, secrets, boss final). Univers, cartes, modèles, textures, sons et musiques sont **originaux et générés par le code** : l'APK ne contient aucun fichier graphique ou sonore.
+FPS 3D pour smartphone Android, dans l'esprit des jeux de tir des années 90 (rythme rapide, clés de couleur, secrets, boss final), avec un rendu moderne : textures photographiques, éclairage par pixel avec relief et reflets, halo lumineux et post-traitement de type cinéma. Univers, cartes, modèles, sons et musiques sont **originaux et générés par le code** ; les textures de matériaux proviennent de photos libres de droits (CC0).
 
 > Station minière Prométhée, sur Io, lune de Jupiter. Le signal de détresse s'est tu il y a six heures. Vous êtes le seul marine envoyé sur place.
 
@@ -11,10 +11,12 @@ FPS 3D low-poly pour smartphone Android, dans l'esprit des jeux de tir des anné
 | ![](docs/secteur1.jpg) | ![](docs/secteur2.jpg) |
 | **Secteur 3 – Laboratoires xéno** | **Secteur 4 – Cœur du réacteur (boss)** |
 | ![](docs/secteur3.jpg) | ![](docs/boss.jpg) |
+| **Ennemis** | **Centre de contrôle** |
+| ![](docs/ennemis.jpg) | ![](docs/hub.jpg) |
 
 ## Installer sur le téléphone
 
-1. Téléchargez [`release/IO-Quarantaine-v1.0.apk`](release/IO-Quarantaine-v1.0.apk) (≈ 124 Ko) sur le téléphone.
+1. Téléchargez [`release/IO-Quarantaine-v1.1.apk`](release/IO-Quarantaine-v1.1.apk) (≈ 3,1 Mo) sur le téléphone. Elle s'installe par-dessus la version 1.0 en conservant la sauvegarde.
 2. Ouvrez le fichier. Android demande d'autoriser l'installation depuis cette source (navigateur ou gestionnaire de fichiers) : acceptez pour cette application uniquement.
 3. Lancez **IO : Quarantaine** (mode paysage).
 
@@ -46,6 +48,14 @@ Play Protect peut afficher un avertissement car l'application ne provient pas du
 - **Sauvegarde** automatique au début de chaque secteur (armes, munitions, santé), records de temps par secteur et difficulté.
 - **Audio** : 37 effets synthétisés, 6 musiques générées en temps réel (menu, 3 secteurs, boss, victoire), son stéréo positionnel.
 
+## Graphismes (version 1.1)
+
+- **Textures photo** 512×512 pour murs, sols, plafonds, portes et caisses (métal, béton, roche, caillebotis), combinées à des détails propres au jeu (bandes de danger, écrans, voyants, signalétique « SORTIE »).
+- **Éclairage par pixel** : relief des surfaces (normal maps), reflets spéculaires selon la brillance de chaque matériau, lumières statiques pré-calculées avec ombres, 4 lumières dynamiques (tirs, explosions, projectiles), surfaces émissives.
+- **Post-traitement** : rendu HDR, halo lumineux (bloom), courbe de tons cinéma (ACES), étalonnage, vignettage et grain.
+- **Effets** : fumée éclairée (explosions, roquettes, canons), impacts de balles et traces d'explosion persistants, taches de sang, faisceaux lumineux sous les plafonniers.
+- **Modèles** : ennemis aux formes organiques lissées (articulations, peau humide luisante, yeux lumineux), armes en métal réfléchissant, niveau de détail adapté à la distance.
+
 ## Compiler
 
 Prérequis : JDK 17+ et le SDK Android (plateforme 35). Indiquer le SDK via `ANDROID_HOME` ou `local.properties` (`sdk.dir=...`).
@@ -65,6 +75,7 @@ EGL_PLATFORM=surfaceless ./gradlew :desktop:run --args="$PWD/desktop/out"
 
 ```
 core/     Jeu complet en Kotlin pur, indépendant d'Android (testable sur JVM)
+  resources/tex/  Textures préparées (couleur, relief + brillance, émissif)
   world/    Cartes ASCII, cellules, portes, lumières
   game/     Simulation : physique, armes, IA (champ de navigation), boss, sauvegarde
   gfx/      Rendu OpenGL ES 2.0 : maillage du décor + éclairage pré-calculé, modèles low-poly, ciel, textures procédurales
@@ -72,20 +83,31 @@ core/     Jeu complet en Kotlin pur, indépendant d'Android (testable sur JVM)
   ui/       HUD, menus, police bitmap 5x8 avec accents
 app/      Adaptateur Android : GLSurfaceView, AudioTrack, vibrations, SharedPreferences
 desktop/  Banc de test : rendu headless (LWJGL + Mesa) pour captures automatiques
+tools/    bake_textures.py : préparation des textures à partir des photos Poly Haven
 ```
 
-Aucune dépendance externe dans l'application (uniquement le SDK Android et la bibliothèque standard Kotlin).
+Pour régénérer les textures (nécessite Python 3, numpy, Pillow et un accès à dl.polyhaven.org) :
+
+```bash
+python3 tools/bake_textures.py
+```
+
+Aucune dépendance externe dans l'application (uniquement le SDK Android et la bibliothèque standard Kotlin). Les textures sont décodées par Android (BitmapFactory) au lancement.
 
 ## Vérifications effectuées
 
-- 19 tests automatisés : chargement des 4 cartes, collisions, marches, portes, armes et munitions, IA, sauvegarde, couverture de la police, sons et musiques non silencieux, **pilote automatique qui traverse chaque secteur avec la vraie physique** jusqu'à la sortie (et jusqu'au boss).
-- Shaders validés avec `glslangValidator` (GLSL ES 1.00, profil des téléphones).
+- 20 tests automatisés : présence et format des 50 textures embarquées, chargement des 4 cartes, collisions, marches, portes, armes et munitions, IA, sauvegarde, couverture de la police, sons et musiques non silencieux, **pilote automatique qui traverse chaque secteur avec la vraie physique** jusqu'à la sortie (et jusqu'au boss).
+- 12 shaders (dont post-traitement) validés avec `glslangValidator` (GLSL ES 1.00, profil des téléphones).
 - Captures réelles produites par le moteur via OpenGL ES (Mesa llvmpipe).
 - APK signé (schéma v2) et vérifié avec `apksigner`.
 
-**Non vérifié** : le jeu n'a pas pu être exécuté sur un téléphone ou un émulateur Android dans l'environnement de développement (pas d'accélération matérielle disponible). La fluidité réelle, le ressenti des commandes et la latence audio restent à confirmer sur votre appareil.
+**Non vérifié** : le jeu n'a pas pu être exécuté sur un téléphone ou un émulateur Android dans l'environnement de développement (pas d'accélération matérielle disponible). La fluidité réelle (la version 1.1 est nettement plus exigeante pour le processeur graphique, elle vise un téléphone récent), le ressenti des commandes et la latence audio restent à confirmer sur votre appareil.
 
 ## Remarques
 
 - `app/debug.keystore` est une clé de signature de développement (mot de passe `android`) versionnée volontairement : elle permet d'installer les versions suivantes par-dessus la précédente sans perdre la sauvegarde. Elle n'a aucune valeur de sécurité et ne doit pas servir à une publication sur le Play Store.
 - Le rendu est plafonné à 720 lignes puis agrandi à l'écran, pour rester fluide sur les téléphones modestes.
+
+## Crédits
+
+Textures de matériaux dérivées de photos [Poly Haven](https://polyhaven.com) sous licence **CC0** (domaine public), retravaillées pour le jeu : `metal_plate`, `metal_plate_02`, `cliff_side`, `container_side`, `painted_metal_shutter`, `concrete_floor_worn_001`, `metal_grate_rusty`, `concrete_panels`, `dry_ground_rocks`, `rusty_metal_02` (auteurs : Rob Tuytel, Dimitrios Savva, Amal Kumar, James Ray Cock, Jenelle van Heerden, Dario Barresi, Rico Cilliers, Charlotte Baglioni). Tout le reste (code, cartes, modèles, sons, musique, textures procédurales) est original.

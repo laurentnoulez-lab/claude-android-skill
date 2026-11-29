@@ -6,6 +6,7 @@ import io.quarantaine.game.World
 import io.quarantaine.math.Mat4
 import io.quarantaine.platform.GL
 import io.quarantaine.platform.Gl
+import io.quarantaine.platform.Host
 import io.quarantaine.world.Level
 import kotlin.math.atan
 import kotlin.math.cos
@@ -19,43 +20,53 @@ class Camera {
     var yaw = 0f; var pitch = 0f
 }
 
-class Renderer(private val gl: Gl) {
+class Renderer(private val gl: Gl, private val host: Host? = null) {
     private lateinit var worldProg: Program
     private lateinit var fxProg: Program
     private lateinit var skyProg: Program
     lateinit var hudProg: Program
-    val textures = IntArray(Tex.COUNT)
+    lateinit var mats: Materials
     lateinit var stream: StreamBuffer
+    private lateinit var post: PostFx
     private var skyVbo = 0
+    private var whiteTex = 0
 
     private class GpuChunk(val tex: Int, val vbo: Int, val ibo: Int, val count: Int)
     private val gpuChunks = ArrayList<GpuChunk>()
     private var meshLevel: Level? = null
     private var cpuChunks: List<MeshChunk> = emptyList()
+    private val shafts = ArrayList<FloatArray>()
 
     private val dyn = DynBatch()
     private val vm = DynBatch()
     private val fx = FxBatch()
+    private val smokeFx = FxBatch()
+    private val holeFx = FxBatch()
+    private val stainFx = FxBatch()
+    private val shaftFx = FxBatch()
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
     private val vp = FloatArray(16)
     private val lp = FloatArray(16)
     private val lc = FloatArray(12)
+    private var exposure = 1f
 
     var width = 1
     var height = 1
+    /** Post-traitement actif (halo, courbe de tons). */
+    var postEnabled = true
 
     /** (Re)création de toutes les ressources GL (au démarrage et après perte de contexte). */
     fun init() {
-        worldProg = Program(gl, Shaders.WORLD_VS, Shaders.WORLD_FS, arrayOf("a_pos", "a_uv", "a_col"))
+        worldProg = Program(gl, Shaders.WORLD_VS, Shaders.WORLD_FS, Shaders.WORLD_ATTRIBS)
         fxProg = Program(gl, Shaders.FX_VS, Shaders.FX_FS, arrayOf("a_pos", "a_uv", "a_col"))
         skyProg = Program(gl, Shaders.SKY_VS, Shaders.SKY_FS, arrayOf("a_pos"))
         hudProg = Program(gl, Shaders.HUD_VS, Shaders.HUD_FS, arrayOf("a_pos", "a_uv", "a_col"))
-        for (t in 0 until Tex.COUNT) {
-            val img = Tex.generate(t)
-            textures[t] = GlUtil.upload(gl, img, pixelated = t != Tex.GLOW && t != Tex.WHITE, repeat = t != Tex.GLOW)
-        }
+        gl.activeTexture(0)
+        mats = Materials(gl, host).also { it.init() }
+        whiteTex = GlUtil.upload(gl, Img(4, 4).apply { fill(1f, 1f, 1f) }, pixelated = true, repeat = false, mipmaps = false)
         stream = StreamBuffer(gl)
+        post = PostFx(gl).also { it.init() }
         skyVbo = gl.genBuffer()
         val fb = GlUtil.floatBuffer(12)
         fb.put(floatArrayOf(-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f)); fb.flip()
@@ -63,7 +74,6 @@ class Renderer(private val gl: Gl) {
         gl.bufferData(GL.ARRAY_BUFFER, fb, GL.STATIC_DRAW)
         gpuChunks.clear()
         if (cpuChunks.isNotEmpty()) uploadChunks()
-        gl.activeTexture0()
     }
 
     /** Construit (CPU) puis envoie (GPU) le maillage du niveau. */
@@ -72,6 +82,12 @@ class Renderer(private val gl: Gl) {
         meshLevel = level
         cpuChunks = WorldMesh(level).build()
         uploadChunks()
+        // Faisceaux lumineux sous les plafonniers
+        shafts.clear()
+        for (cy in 0 until level.h) for (cx in 0 until level.w) {
+            val c = level.cell(cx, cy)!!
+            if (c.ch == ';' && !c.sky) shafts.add(floatArrayOf(cx + 0.5f, cy + 0.5f, c.ceil - 0.02f, c.floor))
+        }
     }
 
     private fun uploadChunks() {
@@ -92,13 +108,30 @@ class Renderer(private val gl: Gl) {
         gl.bindBuffer(GL.ELEMENT_ARRAY_BUFFER, 0)
     }
 
+    /** Lie les 3 textures et les paramètres spéculaires d'un matériau. */
+    private fun material(t: Int, emissiveGain: Float = 1.8f) {
+        gl.activeTexture(2); gl.bindTexture(mats.emissive[t])
+        gl.activeTexture(1); gl.bindTexture(mats.normal[t])
+        gl.activeTexture(0); gl.bindTexture(mats.diffuse[t])
+        gl.uniform1f(worldProg.u("u_specPow"), mats.specPow[t])
+        gl.uniform1f(worldProg.u("u_specStr"), mats.specStr[t])
+        gl.uniform1f(worldProg.u("u_emiGain"), emissiveGain)
+    }
+
+    private val dynMaterial: (Int) -> Unit = { t -> material(t) }
+
     /** Dessine la scène 3D vue depuis [cam]. */
     fun render(world: World, cam: Camera, time: Float, drawWeapon: Boolean) {
         val level = world.level
         setLevel(level)
         val def = level.def
+        val usePost = postEnabled
+        if (usePost) post.ensure(width, height)
+        val withPost = usePost && post.ok
+        exposure = if (withPost) 0.5f else 1f
+        if (withPost) post.begin()
         gl.viewport(0, 0, width, height)
-        gl.clearColor(def.fog[0], def.fog[1], def.fog[2], 1f)
+        gl.clearColor(def.fog[0] * exposure, def.fog[1] * exposure, def.fog[2] * exposure, 1f)
         gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
 
         val aspect = width.toFloat() / height
@@ -106,10 +139,9 @@ class Renderer(private val gl: Gl) {
         Mat4.perspective(proj, vfov, aspect, 0.04f, 90f)
         val cp = cos(cam.pitch)
         val fx0 = cos(cam.yaw) * cp; val fy0 = sin(cam.yaw) * cp; val fz0 = sin(cam.pitch)
-        // droite = f x haut(0,0,1)
         var rx = fy0; var ry = -fx0
         val rl = sqrt(rx * rx + ry * ry).coerceAtLeast(1e-4f); rx /= rl; ry /= rl
-        val ux = ry * fz0 - 0f * fy0; val uy = 0f * fx0 - rx * fz0; val uz = rx * fy0 - ry * fx0
+        val ux = ry * fz0; val uy = -rx * fz0; val uz = rx * fy0 - ry * fx0
         Mat4.lookDir(view, cam.x, cam.y, cam.z, fx0, fy0, fz0, 0f, 0f, 1f)
         Mat4.mul(vp, proj, view)
 
@@ -124,15 +156,16 @@ class Renderer(private val gl: Gl) {
             val ty = tan(vfov / 2f)
             gl.uniform2f(skyProg.u("u_tan"), ty * aspect, ty)
             gl.uniform1f(skyProg.u("u_time"), time)
+            gl.uniform1f(skyProg.u("u_exposure"), exposure)
             gl.bindBuffer(GL.ARRAY_BUFFER, skyVbo)
-            gl.enableVertexAttribArray(0)
-            gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2)
+            Attribs.enable(gl, 1)
             gl.vertexAttribPointer(0, 2, 8, 0)
             gl.drawArrays(GL.TRIANGLES, 0, 6)
             gl.depthMask(true)
         }
-        gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2)
 
+        // Décor statique
+        Attribs.enable(gl, 6)
         pickLights(world, cam)
         worldProg.use()
         setWorldUniforms(vp, cam, def.fog, def.fogDensity)
@@ -142,13 +175,11 @@ class Renderer(private val gl: Gl) {
         gl.cullFace(GL.BACK)
         val uScroll = worldProg.u("u_scroll")
         for (c in gpuChunks) {
-            if (c.tex == Tex.LAVA) gl.uniform2f(uScroll, time * 0.05f, sin(time * 0.4f) * 0.08f)
-            gl.bindTexture(textures[c.tex])
+            if (c.tex == Tex.LAVA) gl.uniform2f(uScroll, time * 0.03f, sin(time * 0.4f) * 0.05f)
+            material(c.tex, if (c.tex == Tex.LAVA) 1.6f + 0.25f * sin(time * 2.3f) else 1.8f)
             gl.bindBuffer(GL.ARRAY_BUFFER, c.vbo)
             gl.bindBuffer(GL.ELEMENT_ARRAY_BUFFER, c.ibo)
-            gl.vertexAttribPointer(0, 3, 32, 0)
-            gl.vertexAttribPointer(1, 2, 32, 12)
-            gl.vertexAttribPointer(2, 3, 32, 20)
+            Attribs.world(gl)
             gl.drawElementsShort(GL.TRIANGLES, c.count, 0)
             if (c.tex == Tex.LAVA) gl.uniform2f(uScroll, 0f, 0f)
         }
@@ -156,42 +187,55 @@ class Renderer(private val gl: Gl) {
         gl.disable(GL.CULL_FACE)
 
         // Objets dynamiques
-        dyn.clear()
-        fx.clear()
-        fx.rx = rx; fx.ry = ry; fx.rz = 0f; fx.ux = ux; fx.uy = uy; fx.uz = uz
+        dyn.clear(); fx.clear(); smokeFx.clear(); holeFx.clear(); stainFx.clear(); shaftFx.clear()
+        for (b in arrayOf(fx, smokeFx)) { b.rx = rx; b.ry = ry; b.rz = 0f; b.ux = ux; b.uy = uy; b.uz = uz }
         buildDynamic(world, cam, time, fx0, fy0)
-        dyn.draw(gl, stream, textures)
+        dyn.draw(gl, stream, dynMaterial)
 
-        // Effets additifs
+        // Effets transparents : impacts, taches, fumée (mélange alpha), puis lumières (additif)
+        Attribs.enable(gl, 3)
         gl.enable(GL.BLEND)
-        gl.blendFunc(GL.SRC_ALPHA, GL.ONE)
         gl.depthMask(false)
         fxProg.use()
         gl.uniformMatrix4fv(fxProg.u("u_mvp"), vp)
         gl.uniform3f(fxProg.u("u_cam"), cam.x, cam.y, cam.z)
         gl.uniform1f(fxProg.u("u_fogd"), def.fogDensity)
         gl.uniform1i(fxProg.u("u_tex"), 0)
-        gl.bindTexture(textures[Tex.GLOW])
-        fx.draw(gl, stream)
+        gl.uniform1f(fxProg.u("u_exposure"), exposure)
+        gl.uniform1f(fxProg.u("u_alphaFog"), 1f)
+        gl.activeTexture(0)
+        gl.blendFunc(GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA)
+        gl.bindTexture(mats.diffuse[Tex.DECAL_SCORCH]); stainFx.draw(gl, stream)
+        gl.bindTexture(mats.diffuse[Tex.DECAL_HOLE]); holeFx.draw(gl, stream)
+        gl.bindTexture(mats.diffuse[Tex.SMOKE]); smokeFx.draw(gl, stream)
+        gl.uniform1f(fxProg.u("u_alphaFog"), 0f)
+        gl.blendFunc(GL.SRC_ALPHA, GL.ONE)
+        gl.bindTexture(whiteTex); shaftFx.draw(gl, stream)
+        gl.bindTexture(mats.diffuse[Tex.GLOW]); fx.draw(gl, stream)
         gl.depthMask(true)
         gl.disable(GL.BLEND)
 
         // Arme en vue subjective
         if (drawWeapon) {
             gl.clear(GL.DEPTH_BUFFER_BIT)
+            Attribs.enable(gl, 6)
             Mat4.perspective(proj, 1.15f, aspect, 0.01f, 4f)
             Mat4.mul(vp, proj, view)
             worldProg.use()
             // Lumières dynamiques atténuées sur l'arme (évite la surexposition par le flash du tir)
-            for (i in lc.indices) lc[i] *= 0.3f
+            for (i in lc.indices) lc[i] *= 0.35f
             setWorldUniforms(vp, cam, def.fog, def.fogDensity)
             vm.clear()
             val p = world.player
             val c = level.cellAt(p.x, p.y)
-            val lr = (c?.lr ?: 0.5f) * 0.9f + 0.3f; val lg = (c?.lg ?: 0.5f) * 0.9f + 0.3f; val lb = (c?.lb ?: 0.5f) * 0.9f + 0.3f
+            vm.setLight(0f, 0f, 0f, c?.ldx ?: 0.2f, c?.ldy ?: 0.1f, c?.ldz ?: 0.6f)
+            val lr = (c?.lr ?: 0.5f) * 0.85f + 0.22f; val lg = (c?.lg ?: 0.5f) * 0.85f + 0.22f; val lb = (c?.lb ?: 0.5f) * 0.85f + 0.22f
             Models.viewWeapon(vm, p, time, fx0, fy0, fz0, rx, ry, 0f, ux, uy, uz, cam.x, cam.y, cam.z, lr, lg, lb)
-            vm.draw(gl, stream, textures)
+            vm.draw(gl, stream, dynMaterial)
         }
+
+        if (withPost) post.end(time, 0.9f)
+        gl.activeTexture(0)
     }
 
     private fun setWorldUniforms(m: FloatArray, cam: Camera, fog: FloatArray, fogd: Float) {
@@ -201,6 +245,9 @@ class Renderer(private val gl: Gl) {
         gl.uniform1f(worldProg.u("u_fogd"), fogd)
         gl.uniform2f(worldProg.u("u_scroll"), 0f, 0f)
         gl.uniform1i(worldProg.u("u_tex"), 0)
+        gl.uniform1i(worldProg.u("u_nrmTex"), 1)
+        gl.uniform1i(worldProg.u("u_emiTex"), 2)
+        gl.uniform1f(worldProg.u("u_exposure"), exposure)
         gl.uniform4fv(worldProg.u("u_lp[0]"), 4, lp)
         gl.uniform3fv(worldProg.u("u_lc[0]"), 4, lc)
     }
@@ -208,30 +255,33 @@ class Renderer(private val gl: Gl) {
     private val candX = FloatArray(64); private val candY = FloatArray(64); private val candZ = FloatArray(64)
     private val candR = FloatArray(64); private val candCr = FloatArray(64); private val candCg = FloatArray(64); private val candCb = FloatArray(64)
     private val candS = FloatArray(64)
+    private var candN = 0
+
+    private fun addLight(cam: Camera, x: Float, y: Float, z: Float, r: Float, cr: Float, cg: Float, cb: Float) {
+        if (candN >= 64) return
+        val n = candN
+        val dx = x - cam.x; val dy = y - cam.y; val dz = z - cam.z
+        candX[n] = x; candY[n] = y; candZ[n] = z; candR[n] = r; candCr[n] = cr; candCg[n] = cg; candCb[n] = cb
+        candS[n] = (cr + cg + cb) * r / (1f + (dx * dx + dy * dy + dz * dz) / 16f)
+        candN++
+    }
 
     /** Sélection des 4 lumières dynamiques les plus influentes. */
     private fun pickLights(world: World, cam: Camera) {
-        var n = 0
-        fun add(x: Float, y: Float, z: Float, r: Float, cr: Float, cg: Float, cb: Float) {
-            if (n >= 64) return
-            val dx = x - cam.x; val dy = y - cam.y; val dz = z - cam.z
-            candX[n] = x; candY[n] = y; candZ[n] = z; candR[n] = r; candCr[n] = cr; candCg[n] = cg; candCb[n] = cb
-            candS[n] = (cr + cg + cb) * r / (1f + (dx * dx + dy * dy + dz * dz) / 16f)
-            n++
-        }
+        candN = 0
         for (l in world.lights) {
             val k = (l.life / l.maxLife).coerceIn(0f, 1f)
-            add(l.x, l.y, l.z, l.radius, l.r * k, l.g * k, l.b * k)
+            addLight(cam, l.x, l.y, l.z, l.radius, l.r * k, l.g * k, l.b * k)
         }
         for (p in world.projectiles) when (p.kind) {
-            Projectile.ROCKET, Projectile.BOSS_ROCKET -> add(p.x, p.y, p.z, 3f, 1.2f, 0.6f, 0.2f)
-            Projectile.ANNIHIL -> add(p.x, p.y, p.z, 6f, 0.5f, 1.5f, 0.6f)
-            Projectile.ACID -> add(p.x, p.y, p.z, 2f, 0.3f, 0.8f, 0.1f)
-            Projectile.PLASMA -> add(p.x, p.y, p.z, 2.5f, 1f, 0.25f, 0.2f)
+            Projectile.ROCKET, Projectile.BOSS_ROCKET -> addLight(cam, p.x, p.y, p.z, 3.5f, 1.4f, 0.7f, 0.25f)
+            Projectile.ANNIHIL -> addLight(cam, p.x, p.y, p.z, 6f, 0.5f, 1.6f, 0.6f)
+            Projectile.ACID -> addLight(cam, p.x, p.y, p.z, 2.2f, 0.35f, 0.9f, 0.1f)
+            Projectile.PLASMA -> addLight(cam, p.x, p.y, p.z, 2.8f, 1.2f, 0.3f, 0.25f)
         }
         for (i in 0 until 4) {
             var best = -1; var bs = 0f
-            for (j in 0 until n) if (candS[j] > bs) { bs = candS[j]; best = j }
+            for (j in 0 until candN) if (candS[j] > bs) { bs = candS[j]; best = j }
             if (best >= 0) {
                 lp[i * 4] = candX[best]; lp[i * 4 + 1] = candY[best]; lp[i * 4 + 2] = candZ[best]; lp[i * 4 + 3] = candR[best]
                 lc[i * 3] = candCr[best]; lc[i * 3 + 1] = candCg[best]; lc[i * 3 + 2] = candCb[best]
@@ -251,6 +301,12 @@ class Renderer(private val gl: Gl) {
         return (dx * fx + dy * fy) > -0.2f * sqrt(d2)
     }
 
+    private fun light(b: DynBatch, level: Level, x: Float, y: Float, boost: Float = 1f, add: Float = 0f) {
+        val c = level.cellAt(x, y)
+        if (c == null) { b.setLight(0.5f, 0.5f, 0.5f); return }
+        b.setLight(c.lr * boost + add, c.lg * boost + add, c.lb * boost + add, c.ldx, c.ldy, c.ldz)
+    }
+
     private fun buildDynamic(world: World, cam: Camera, time: Float, fx0: Float, fy0: Float) {
         val level = world.level
         val fl = sqrt(fx0 * fx0 + fy0 * fy0).coerceAtLeast(1e-3f)
@@ -258,49 +314,52 @@ class Renderer(private val gl: Gl) {
         for (d in level.doors) {
             if (!visible(cam, d.cx + 0.5f, d.cy + 0.5f, dirX, dirY, 50f)) continue
             val c = level.cell(d.cx, d.cy)!!
+            dyn.setLight(c.lr, c.lg, c.lb, c.ldx, c.ldy, c.ldz)
             Models.door(dyn, d, d.tex, c.lr, c.lg, c.lb)
         }
         for (e in world.enemies) {
             if (!visible(cam, e.x, e.y, dirX, dirY, 45f)) continue
-            val c = level.cellAt(e.x, e.y)
-            Models.enemy(dyn, e, time, c?.lr ?: 0.5f, c?.lg ?: 0.5f, c?.lb ?: 0.5f)
+            light(dyn, level, e.x, e.y)
+            val ed = (e.x - cam.x) * (e.x - cam.x) + (e.y - cam.y) * (e.y - cam.y)
+            dyn.lod = if (ed < 36f) 10 else if (ed < 196f) 8 else 6
+            Models.enemy(dyn, e, time, dyn.lr, dyn.lg, dyn.lb)
+            dyn.lod = 10
             if (e.alive) when (e.type.id) {
-                Enemies.DRONE -> fx.sprite(e.x, e.y, e.z - 0.02f, 0.14f, 0.3f, 0.6f, 1f, 0.8f)
-                Enemies.BOSS -> fx.sprite(e.x + cos(e.yaw) * 0.55f, e.y + sin(e.yaw) * 0.55f, e.z + 1.55f, 0.5f + 0.1f * sin(time * 6f), 0.5f, 1f, 0.3f, 0.6f)
-                Enemies.SPITTER -> if (e.state == 2) fx.sprite(e.x + cos(e.yaw) * 0.2f, e.y + sin(e.yaw) * 0.2f, e.z + 0.54f, 0.12f, 0.4f, 1f, 0.2f, 0.8f)
+                Enemies.DRONE -> fx.sprite(e.x, e.y, e.z - 0.02f, 0.16f, 0.3f, 0.6f, 1f, 0.9f)
+                Enemies.BOSS -> fx.sprite(e.x + cos(e.yaw) * 0.55f, e.y + sin(e.yaw) * 0.55f, e.z + 1.55f, 0.55f + 0.1f * sin(time * 6f), 0.5f, 1f, 0.3f, 0.7f)
+                Enemies.SPITTER -> if (e.state == 2) fx.sprite(e.x + cos(e.yaw) * 0.2f, e.y + sin(e.yaw) * 0.2f, e.z + 0.54f, 0.14f, 0.4f, 1f, 0.2f, 0.9f)
             }
         }
         for (pr in world.props) {
             if (!visible(cam, pr.x, pr.y, dirX, dirY, 50f)) continue
-            val c = level.cellAt(pr.x, pr.y)
-            Models.lightPillar(dyn, pr.x, pr.y, pr.z, time, c?.lr ?: 0.5f, c?.lg ?: 0.5f, c?.lb ?: 0.5f)
-            fx.sprite(pr.x, pr.y, pr.z + 1.0f, 0.5f, 0.2f, 0.5f, 0.6f, 0.35f)
+            light(dyn, level, pr.x, pr.y)
+            Models.lightPillar(dyn, pr.x, pr.y, pr.z, time, dyn.lr, dyn.lg, dyn.lb)
+            fx.sprite(pr.x, pr.y, pr.z + 1.0f, 0.55f, 0.2f, 0.5f, 0.6f, 0.4f)
         }
         for (p in world.pickups) {
             if (p.taken || !visible(cam, p.x, p.y, dirX, dirY, 35f)) continue
-            val c = level.cellAt(p.x, p.y)
-            Models.pickup(dyn, p, time, c?.lr ?: 0.5f, c?.lg ?: 0.5f, c?.lb ?: 0.5f)
+            light(dyn, level, p.x, p.y, 1.15f, 0.12f)
+            Models.pickup(dyn, p, time, dyn.lr, dyn.lg, dyn.lb)
             when (p.ch) {
-                'r' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.25f, 1f, 0.2f, 0.1f, 0.6f)
-                'u' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.25f, 0.2f, 0.4f, 1f, 0.6f)
-                'y' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.25f, 1f, 0.85f, 0.1f, 0.6f)
-                'U' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.4f, 0.3f, 1f, 0.4f, 0.5f)
+                'r' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.3f, 1f, 0.2f, 0.1f, 0.6f)
+                'u' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.3f, 0.2f, 0.4f, 1f, 0.6f)
+                'y' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.3f, 1f, 0.85f, 0.1f, 0.6f)
+                'U' -> fx.sprite(p.x, p.y, p.z + 0.25f, 0.45f, 0.3f, 1f, 0.4f, 0.5f)
             }
         }
         dyn.setLight(1f, 1f, 1f)
         for (p in world.projectiles) {
             Models.projectile(dyn, p, time)
             when (p.kind) {
-                Projectile.ROCKET, Projectile.BOSS_ROCKET -> fx.sprite(p.x - p.vx * 0.012f, p.y - p.vy * 0.012f, p.z - p.vz * 0.012f, 0.18f, 1f, 0.6f, 0.2f, 0.9f)
-                Projectile.ANNIHIL -> fx.sprite(p.x, p.y, p.z, 0.7f, 0.4f, 1f, 0.5f, 0.8f)
-                Projectile.ACID -> fx.sprite(p.x, p.y, p.z, 0.22f, 0.4f, 1f, 0.2f, 0.7f)
-                Projectile.PLASMA -> fx.sprite(p.x, p.y, p.z, 0.25f, 1f, 0.3f, 0.25f, 0.8f)
+                Projectile.ROCKET, Projectile.BOSS_ROCKET -> fx.sprite(p.x - p.vx * 0.012f, p.y - p.vy * 0.012f, p.z - p.vz * 0.012f, 0.22f, 1f, 0.6f, 0.2f, 1f)
+                Projectile.ANNIHIL -> fx.sprite(p.x, p.y, p.z, 0.8f, 0.4f, 1f, 0.5f, 0.9f)
+                Projectile.ACID -> fx.sprite(p.x, p.y, p.z, 0.25f, 0.4f, 1f, 0.2f, 0.8f)
+                Projectile.PLASMA -> fx.sprite(p.x, p.y, p.z, 0.28f, 1f, 0.3f, 0.25f, 0.9f)
             }
         }
         val d = world.debris
         for (i in 0 until d.count) {
-            val c = level.cellAt(d.x[i], d.y[i])
-            dyn.setLight(c?.lr ?: 0.5f, c?.lg ?: 0.5f, c?.lb ?: 0.5f)
+            light(dyn, level, d.x[i], d.y[i])
             Models.debrisCube(dyn, d.x[i], d.y[i], d.z[i], d.size[i], d.rot[i], d.r[i], d.g[i], d.b[i])
         }
         val g = world.glows
@@ -308,10 +367,33 @@ class Renderer(private val gl: Gl) {
             val a = (g.life[i] / g.maxLife[i]).coerceIn(0f, 1f)
             fx.sprite(g.x[i], g.y[i], g.z[i], g.size[i], g.r[i], g.g[i], g.b[i], a)
         }
+        // Fumée éclairée par la cellule
+        val s = world.smoke
+        for (i in 0 until s.count) {
+            val c = level.cellAt(s.x[i], s.y[i])
+            val k = (s.life[i] / s.maxLife[i]).coerceIn(0f, 1f)
+            val a = (if (k > 0.85f) (1f - k) / 0.15f else k) * 0.55f
+            val l = (c?.let { (it.lr + it.lg + it.lb) / 3f } ?: 0.5f) * 0.9f + 0.15f
+            smokeFx.sprite(s.x[i], s.y[i], s.z[i], s.size[i], s.r[i] * l, s.g[i] * l, s.b[i] * l, a)
+        }
+        // Impacts persistants
+        for (dc in world.decals) {
+            if (!visible(cam, dc.x, dc.y, dirX, dirY, 30f)) continue
+            val target = if (dc.kind == 0) holeFx else stainFx
+            val c = level.cellAt(dc.x + dc.nx * 0.1f, dc.y + dc.ny * 0.1f)
+            val l = if (dc.kind == 2) (c?.let { (it.lr + it.lg + it.lb) / 3f } ?: 0.5f) + 0.1f else 1f
+            val fade = (dc.life / 2f).coerceIn(0f, 1f)
+            target.decal(dc.x, dc.y, dc.z, dc.nx, dc.ny, dc.nz, dc.size, dc.rot, dc.r * l, dc.g * l, dc.b * l, fade)
+        }
+        // Faisceaux lumineux des plafonniers
+        for (sh in shafts) {
+            if (!visible(cam, sh[0], sh[1], dirX, dirY, 22f)) continue
+            shaftFx.shaft(sh[0], sh[1], sh[2], sh[3], 0.36f, 0.85f, 0.75f, 0.82f, 1f, 0.07f)
+        }
         val p = world.player
         if (p.flash > 0f) {
             val cp = cos(p.pitch)
-            fx.sprite(cam.x + cos(p.yaw) * cp * 0.8f + sin(p.yaw) * 0.12f, cam.y + sin(p.yaw) * cp * 0.8f - cos(p.yaw) * 0.12f, cam.z + sin(p.pitch) * 0.8f - 0.12f, 0.16f, 1f, 0.8f, 0.4f, 0.9f)
+            fx.sprite(cam.x + cos(p.yaw) * cp * 0.8f + sin(p.yaw) * 0.12f, cam.y + sin(p.yaw) * cp * 0.8f - cos(p.yaw) * 0.12f, cam.z + sin(p.pitch) * 0.8f - 0.12f, 0.18f, 1f, 0.8f, 0.4f, 1f)
         }
     }
 }

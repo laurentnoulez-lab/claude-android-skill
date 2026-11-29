@@ -53,4 +53,18 @@ class LwjglGl : Gl {
     override fun texParameteri(pname: Int, param: Int) = glTexParameteri(GL_TEXTURE_2D, pname, param)
     override fun texImage2D(level: Int, w: Int, h: Int, rgba: ByteBuffer) = GLES20.glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba)
     override fun generateMipmap() = glGenerateMipmap(GL_TEXTURE_2D)
+    override fun activeTexture(unit: Int) = glActiveTexture(GL_TEXTURE0 + unit)
+    override fun texImage2DEmpty(w: Int, h: Int) = GLES20.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, null as ByteBuffer?)
+    override fun genFramebuffer() = glGenFramebuffers()
+    override fun bindFramebuffer(id: Int) = glBindFramebuffer(GL_FRAMEBUFFER, id)
+    override fun framebufferTexture2D(tex: Int) = glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
+    override fun genRenderbuffer() = glGenRenderbuffers()
+    override fun bindRenderbuffer(id: Int) = glBindRenderbuffer(GL_RENDERBUFFER, id)
+    override fun renderbufferStorageDepth16(w: Int, h: Int) = glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h)
+    override fun framebufferDepthRenderbuffer(rb: Int) = glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rb)
+    override fun framebufferComplete() = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE
+    override fun currentFramebuffer() = glGetInteger(GL_FRAMEBUFFER_BINDING)
+    override fun deleteTexture(id: Int) = glDeleteTextures(id)
+    override fun deleteFramebuffer(id: Int) = glDeleteFramebuffers(id)
+    override fun deleteRenderbuffer(id: Int) = glDeleteRenderbuffers(id)
 }

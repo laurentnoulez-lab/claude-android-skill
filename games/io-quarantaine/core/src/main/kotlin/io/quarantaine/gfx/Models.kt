@@ -24,7 +24,7 @@ object Models {
 
     fun enemy(b: DynBatch, e: Enemy, time: Float, lr: Float, lg: Float, lb: Float) {
         val flash = if (e.hitFlash > 0f) 2.5f else 1f
-        b.setLight(lr * flash, lg * flash, lb * flash)
+        b.setColor(lr * flash, lg * flash, lb * flash)
         val m = b.xf
         m.reset()
         m.translate(e.x, e.y, e.z)
@@ -63,119 +63,135 @@ object Models {
 
     private fun miner(b: DynBatch, walk: Float, attack: Boolean, alive: Boolean) {
         val m = b.xf
-        val suitR = 0.85f; val suitG = 0.42f; val suitB = 0.1f
-        // Jambes
+        val sr = 0.85f; val sg = 0.42f; val sb = 0.1f
+        // Jambes articulées (cuisse, genou, botte)
         for (side in SIDES) {
-            m.push(); m.translate(0f, side * 0.065f, 0.27f); m.rotY(walk * 0.55f * side)
-            b.box(0f, 0f, -0.13f, 0.1f, 0.09f, 0.27f, suitR * 0.8f, suitG * 0.8f, suitB, Tex.METAL)
-            b.box(0.02f, 0f, -0.25f, 0.13f, 0.1f, 0.05f, 0.2f, 0.18f, 0.16f)
+            m.push(); m.translate(0f, side * 0.065f, 0.3f); m.rotY(walk * 0.5f * side)
+            b.ellipsoid(0f, 0f, -0.08f, 0.055f, 0.05f, 0.09f, sr * 0.85f, sg * 0.85f, sb, Tex.METAL)
+            m.translate(0f, 0f, -0.16f); m.rotY(max(0f, -walk * side) * 0.7f)
+            b.ellipsoid(0f, 0f, -0.06f, 0.045f, 0.045f, 0.08f, sr * 0.8f, sg * 0.8f, sb, Tex.METAL)
+            b.box(0.02f, 0f, -0.125f, 0.12f, 0.08f, 0.05f, 0.16f, 0.15f, 0.14f, Tex.METAL)
             m.pop()
         }
-        // Torse et sac
-        b.box(0f, 0f, 0.39f, 0.16f, 0.27f, 0.25f, suitR, suitG, suitB, Tex.METAL)
-        b.box(-0.11f, 0f, 0.41f, 0.08f, 0.2f, 0.2f, 0.3f, 0.32f, 0.3f)
-        b.box(0.085f, 0.07f, 0.45f, 0.02f, 0.05f, 0.03f, 0.3f, 1f, 0.4f, emissive = true)
-        // Excroissances infectées
-        b.octa(0.0f, 0.13f, 0.5f, 0.08f, 0.07f, 0.07f, 0.6f, 0.1f, 0.2f)
-        b.octa(-0.06f, -0.1f, 0.33f, 0.05f, 0.05f, 0.06f, 0.55f, 0.1f, 0.18f)
-        // Tête (casque fendu)
-        b.box(0.0f, 0f, 0.58f, 0.14f, 0.14f, 0.13f, 0.45f, 0.5f, 0.4f, Tex.SKIN)
-        b.box(0.03f, 0f, 0.645f, 0.16f, 0.16f, 0.03f, 0.9f, 0.75f, 0.15f)
-        b.box(0.072f, 0.035f, 0.585f, 0.01f, 0.03f, 0.02f, 1f, 0.15f, 0.1f, emissive = true)
-        b.box(0.072f, -0.035f, 0.585f, 0.01f, 0.03f, 0.02f, 1f, 0.15f, 0.1f, emissive = true)
+        b.ellipsoid(0f, 0f, 0.31f, 0.08f, 0.11f, 0.06f, 0.2f, 0.19f, 0.18f, Tex.METAL)
+        // Torse, bande réfléchissante, sac
+        b.ellipsoid(0f, 0f, 0.42f, 0.1f, 0.14f, 0.12f, sr, sg, sb, Tex.METAL)
+        b.box(0.085f, 0f, 0.43f, 0.03f, 0.2f, 0.025f, 0.85f, 0.85f, 0.78f)
+        b.box(-0.11f, 0f, 0.43f, 0.08f, 0.18f, 0.18f, 0.22f, 0.23f, 0.22f, Tex.METAL)
+        b.cyl(-0.15f, 0.05f, 0.35f, 0.52f, 0.03f, 8, 0.5f, 0.52f, 0.55f, Tex.METAL)
+        b.cyl(-0.15f, -0.05f, 0.35f, 0.52f, 0.03f, 8, 0.5f, 0.52f, 0.55f, Tex.METAL)
+        b.box(0.09f, 0.06f, 0.47f, 0.02f, 0.04f, 0.025f, 0.3f, 1f, 0.4f, emissive = true)
+        // Excroissances infectées (chair luisante)
+        b.ellipsoid(0.02f, 0.12f, 0.5f, 0.07f, 0.06f, 0.06f, 0.62f, 0.12f, 0.18f, Tex.FLESH)
+        b.ellipsoid(-0.05f, -0.11f, 0.36f, 0.05f, 0.04f, 0.05f, 0.55f, 0.1f, 0.16f, Tex.FLESH)
+        b.ellipsoid(0.03f, 0.04f, 0.555f, 0.04f, 0.05f, 0.03f, 0.6f, 0.12f, 0.18f, Tex.FLESH)
+        // Casque, visière fendue, yeux rougeoyants
+        b.ellipsoid(0f, 0f, 0.59f, 0.075f, 0.075f, 0.075f, 0.9f, 0.75f, 0.15f, Tex.METAL)
+        b.box(0.058f, 0f, 0.58f, 0.03f, 0.11f, 0.05f, 0.04f, 0.045f, 0.05f, Tex.METAL)
+        b.box(0.075f, 0.025f, 0.585f, 0.005f, 0.02f, 0.012f, 1f, 0.15f, 0.1f, emissive = true)
+        b.box(0.075f, -0.025f, 0.585f, 0.005f, 0.02f, 0.012f, 1f, 0.15f, 0.1f, emissive = true)
+        b.box(0.074f, 0.0f, 0.6f, 0.004f, 0.06f, 0.004f, 0.9f, 0.2f, 0.1f, emissive = true)
         // Bras et fusil
-        m.push(); m.translate(0.02f, 0f, 0.47f); m.rotY(if (attack) -0.15f else 0.25f)
-        b.box(0.1f, 0.12f, -0.02f, 0.2f, 0.06f, 0.06f, suitR * 0.9f, suitG * 0.9f, suitB)
-        b.box(0.1f, -0.12f, -0.02f, 0.2f, 0.06f, 0.06f, suitR * 0.9f, suitG * 0.9f, suitB)
-        b.box(0.2f, -0.03f, 0.0f, 0.34f, 0.05f, 0.06f, 0.14f, 0.14f, 0.15f, Tex.METAL)
-        b.box(0.08f, -0.03f, -0.05f, 0.05f, 0.04f, 0.1f, 0.14f, 0.14f, 0.15f)
+        m.push(); m.translate(0.02f, 0f, 0.48f); m.rotY(if (attack) -0.15f else 0.25f)
+        for (side in SIDES) {
+            b.ellipsoid(0f, side * 0.14f, 0f, 0.05f, 0.045f, 0.045f, sr * 0.9f, sg * 0.9f, sb, Tex.METAL)
+            b.ellipsoid(0.09f, side * 0.11f, -0.02f, 0.09f, 0.035f, 0.035f, sr * 0.9f, sg * 0.9f, sb, Tex.METAL)
+        }
+        b.box(0.2f, -0.03f, 0f, 0.3f, 0.045f, 0.06f, 0.3f, 0.31f, 0.33f, Tex.METAL)
+        b.cylX(0.34f, 0.46f, -0.03f, 0.012f, 0.012f, 8, 0.2f, 0.2f, 0.22f)
+        b.box(0.17f, -0.03f, -0.05f, 0.04f, 0.035f, 0.08f, 0.2f, 0.2f, 0.22f, Tex.METAL)
         m.pop()
-        if (!alive) b.octa(0f, 0f, 0.62f, 0.04f, 0.04f, 0.04f, 0.6f, 0.1f, 0.15f)
+        if (!alive) b.ellipsoid(0f, 0f, 0.62f, 0.05f, 0.05f, 0.03f, 0.6f, 0.1f, 0.15f, Tex.FLESH)
     }
 
     private fun crawler(b: DynBatch, phase: Float, attack: Boolean, time: Float) {
         val m = b.xf
-        val r = 0.55f; val g = 0.16f; val bl = 0.32f
-        b.box(-0.04f, 0f, 0.17f, 0.36f, 0.28f, 0.15f, r, g, bl, Tex.SKIN, texScale = 3f)
-        b.box(-0.22f, 0f, 0.2f, 0.16f, 0.22f, 0.14f, r * 0.8f, g, bl * 0.9f, Tex.SKIN, texScale = 3f)
-        for (i in 0 until 3) b.octa(-0.12f + i * 0.1f, 0f, 0.27f, 0.04f, 0.04f, 0.07f, 0.85f, 0.75f, 0.6f)
-        // Tête et mandibules
+        val r = 0.5f; val g = 0.16f; val bl = 0.3f
+        b.ellipsoid(-0.13f, 0f, 0.19f, 0.16f, 0.13f, 0.1f, r, g, bl, Tex.SKIN)
+        b.ellipsoid(0.04f, 0f, 0.18f, 0.1f, 0.1f, 0.08f, r * 0.9f, g, bl * 0.9f, Tex.SKIN)
+        for (i in 0 until 4) b.octa(-0.2f + i * 0.08f, 0f, 0.28f - abs(i - 1.5f) * 0.015f, 0.025f, 0.025f, 0.06f, 0.85f, 0.75f, 0.6f)
         val bite = if (attack) sin(time * 30f) * 0.25f else 0f
-        m.push(); m.translate(0.2f, 0f, 0.17f)
-        b.box(0f, 0f, 0f, 0.14f, 0.18f, 0.11f, r * 0.9f, g * 0.9f, bl)
+        m.push(); m.translate(0.18f, 0f, 0.17f)
+        b.ellipsoid(0f, 0f, 0f, 0.07f, 0.08f, 0.06f, r * 0.85f, g * 0.85f, bl, Tex.SKIN)
         for (side in SIDES) {
-            m.push(); m.translate(0.07f, side * 0.06f, -0.02f); m.rotZ(side * (0.3f + bite))
-            b.box(0.05f, 0f, 0f, 0.1f, 0.025f, 0.025f, 0.9f, 0.85f, 0.7f)
+            m.push(); m.translate(0.05f, side * 0.04f, -0.02f); m.rotZ(side * (0.35f + bite))
+            b.ellipsoid(0.05f, 0f, 0f, 0.06f, 0.012f, 0.012f, 0.9f, 0.85f, 0.7f, Tex.SKIN)
             m.pop()
-            b.box(0.072f, side * 0.04f, 0.035f, 0.01f, 0.025f, 0.02f, 1f, 0.9f, 0.1f, emissive = true)
-            b.box(0.072f, side * 0.075f, 0.02f, 0.01f, 0.015f, 0.015f, 1f, 0.9f, 0.1f, emissive = true)
+            b.ellipsoid(0.055f, side * 0.035f, 0.025f, 0.012f, 0.014f, 0.012f, 1f, 0.85f, 0.1f, emissive = true)
+            b.ellipsoid(0.05f, side * 0.06f, 0.012f, 0.008f, 0.009f, 0.008f, 1f, 0.85f, 0.1f, emissive = true)
         }
         m.pop()
-        // 6 pattes
+        // Six pattes en deux segments
         for (i in 0 until 3) for (side in SIDES) {
             val sw = sin(phase * 2f + i * 2.1f + if (side > 0) 3.14f else 0f) * 0.35f
-            m.push(); m.translate(0.1f - i * 0.12f, side * 0.13f, 0.18f); m.rotZ(side * (1.2f) + sw)
-            m.rotX(side * 0.6f)
-            b.box(0.13f, 0f, 0f, 0.26f, 0.03f, 0.03f, r * 0.7f, g * 0.7f, bl * 0.7f)
-            m.translate(0.26f, 0f, 0f); m.rotY(1.1f)
-            b.box(0.09f, 0f, 0f, 0.18f, 0.025f, 0.025f, 0.2f, 0.08f, 0.12f)
+            m.push(); m.translate(0.08f - i * 0.11f, side * 0.1f, 0.19f); m.rotZ(side * 1.2f + sw); m.rotX(side * 0.55f)
+            b.ellipsoid(0.12f, 0f, 0f, 0.13f, 0.018f, 0.018f, r * 0.7f, g * 0.7f, bl * 0.7f, Tex.SKIN)
+            m.translate(0.24f, 0f, 0f); m.rotY(1.1f)
+            b.ellipsoid(0.09f, 0f, 0f, 0.1f, 0.012f, 0.012f, 0.22f, 0.08f, 0.12f, Tex.SKIN)
             m.pop()
         }
     }
 
     private fun spitter(b: DynBatch, walk: Float, attack: Boolean, time: Float) {
         val m = b.xf
-        val r = 0.42f; val g = 0.55f; val bl = 0.3f
+        val r = 0.4f; val g = 0.52f; val bl = 0.3f
         for (side in SIDES) {
-            m.push(); m.translate(0f, side * 0.1f, 0.22f); m.rotY(walk * 0.4f * side)
-            b.box(0f, 0f, -0.11f, 0.12f, 0.11f, 0.22f, r * 0.8f, g * 0.8f, bl * 0.8f, Tex.SKIN)
+            m.push(); m.translate(0f, side * 0.1f, 0.24f); m.rotY(walk * 0.4f * side)
+            b.ellipsoid(0f, 0f, -0.07f, 0.06f, 0.055f, 0.09f, r * 0.8f, g * 0.8f, bl * 0.8f, Tex.SKIN)
+            b.ellipsoid(0.03f, 0f, -0.2f, 0.07f, 0.05f, 0.04f, r * 0.6f, g * 0.6f, bl * 0.6f, Tex.SKIN)
             m.pop()
         }
-        b.octa(0f, 0f, 0.4f, 0.2f, 0.22f, 0.2f, r, g, bl)
-        b.box(0f, 0f, 0.38f, 0.22f, 0.26f, 0.2f, r, g, bl, Tex.SKIN)
-        // Poche d'acide dorsale pulsante
-        val pulse = 0.75f + 0.25f * sin(time * 4f) + if (attack) 0.4f else 0f
-        b.octa(-0.17f, 0f, 0.47f, 0.13f, 0.15f, 0.16f, 0.35f * pulse, 0.9f * pulse, 0.15f * pulse, emissive = true)
-        // Tête et gueule
-        m.push(); m.translate(0.1f, 0f, 0.56f); m.rotY(if (attack) -0.4f else 0f)
-        b.box(0f, 0f, 0f, 0.16f, 0.16f, 0.12f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
-        b.box(0.08f, 0f, -0.025f, 0.02f, 0.1f, if (attack) 0.07f else 0.03f, 0.3f, 0.9f, 0.2f, emissive = true)
-        b.box(0.075f, 0.045f, 0.035f, 0.012f, 0.025f, 0.02f, 1f, 0.3f, 0.1f, emissive = true)
-        b.box(0.075f, -0.045f, 0.035f, 0.012f, 0.025f, 0.02f, 1f, 0.3f, 0.1f, emissive = true)
+        b.ellipsoid(0f, 0f, 0.4f, 0.19f, 0.2f, 0.19f, r, g, bl, Tex.SKIN)
+        b.ellipsoid(0.08f, 0f, 0.36f, 0.12f, 0.14f, 0.1f, r * 1.1f, g * 1.05f, bl, Tex.SKIN)
+        // Poche d'acide dorsale lumineuse
+        val pulse = 0.55f + 0.2f * sin(time * 4f) + if (attack) 0.35f else 0f
+        b.ellipsoid(-0.15f, 0f, 0.48f, 0.13f, 0.15f, 0.16f, 0.3f * pulse, 0.85f * pulse, 0.15f * pulse, Tex.SKIN, emissive = true)
+        for (k in 0 until 5) b.ellipsoid(-0.12f + k * 0.03f, (k - 2) * 0.06f, 0.6f, 0.02f, 0.02f, 0.02f, 0.5f, 0.8f, 0.3f, Tex.FLESH)
+        m.push(); m.translate(0.12f, 0f, 0.56f); m.rotY(if (attack) -0.4f else 0f)
+        b.ellipsoid(0f, 0f, 0f, 0.085f, 0.08f, 0.07f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
+        b.ellipsoid(0.07f, 0f, -0.02f, 0.02f, 0.05f, if (attack) 0.04f else 0.015f, 0.35f, 0.95f, 0.25f, emissive = true)
+        b.ellipsoid(0.065f, 0.035f, 0.03f, 0.01f, 0.014f, 0.01f, 1f, 0.35f, 0.1f, emissive = true)
+        b.ellipsoid(0.065f, -0.035f, 0.03f, 0.01f, 0.014f, 0.01f, 1f, 0.35f, 0.1f, emissive = true)
         m.pop()
         for (side in SIDES) {
-            m.push(); m.translate(0.05f, side * 0.15f, 0.45f); m.rotY(0.6f - walk * 0.3f)
-            b.box(0.08f, 0f, 0f, 0.16f, 0.04f, 0.04f, r * 0.7f, g * 0.7f, bl * 0.7f)
+            m.push(); m.translate(0.06f, side * 0.16f, 0.46f); m.rotY(0.6f - walk * 0.3f)
+            b.ellipsoid(0.08f, 0f, 0f, 0.09f, 0.025f, 0.025f, r * 0.7f, g * 0.7f, bl * 0.7f, Tex.SKIN)
             m.pop()
         }
     }
 
     private fun brute(b: DynBatch, walk: Float, attack: Boolean, time: Float) {
         val m = b.xf
-        val r = 0.5f; val g = 0.2f; val bl = 0.15f
+        val r = 0.48f; val g = 0.2f; val bl = 0.15f
         for (side in SIDES) {
-            m.push(); m.translate(0f, side * 0.15f, 0.42f); m.rotY(walk * 0.45f * side)
-            b.box(0f, 0f, -0.21f, 0.17f, 0.16f, 0.42f, r * 0.7f, g * 0.7f, bl * 0.7f, Tex.SKIN)
-            b.box(0.04f, 0f, -0.4f, 0.24f, 0.18f, 0.06f, 0.25f, 0.2f, 0.18f)
+            m.push(); m.translate(0f, side * 0.15f, 0.44f); m.rotY(walk * 0.45f * side)
+            b.ellipsoid(0f, 0f, -0.1f, 0.1f, 0.09f, 0.13f, r * 0.75f, g * 0.75f, bl * 0.75f, Tex.SKIN)
+            m.translate(0f, 0f, -0.2f); m.rotY(max(0f, -walk * side) * 0.6f)
+            b.ellipsoid(0f, 0f, -0.08f, 0.075f, 0.07f, 0.12f, r * 0.7f, g * 0.7f, bl * 0.7f, Tex.SKIN)
+            b.box(0.05f, 0f, -0.19f, 0.22f, 0.15f, 0.06f, 0.28f, 0.22f, 0.18f, Tex.SKIN)
             m.pop()
         }
-        b.box(0f, 0f, 0.48f, 0.26f, 0.38f, 0.16f, r * 0.8f, g * 0.8f, bl * 0.8f, Tex.SKIN)
-        b.box(0.02f, 0f, 0.7f, 0.42f, 0.6f, 0.36f, r, g, bl, Tex.SKIN, texScale = 2f)
-        // Plaques osseuses
-        for (side in SIDES) b.box(0f, side * 0.27f, 0.9f, 0.3f, 0.16f, 0.08f, 0.85f, 0.78f, 0.6f)
-        b.box(-0.18f, 0f, 0.82f, 0.14f, 0.4f, 0.2f, 0.85f, 0.78f, 0.6f)
-        for (i in 0 until 3) b.octa(-0.2f, -0.12f + i * 0.12f, 0.95f, 0.04f, 0.04f, 0.09f, 0.9f, 0.85f, 0.7f)
-        // Tête basse
-        b.box(0.22f, 0f, 0.84f, 0.16f, 0.2f, 0.15f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
-        b.box(0.302f, 0.05f, 0.87f, 0.01f, 0.04f, 0.025f, 1f, 0.55f, 0.1f, emissive = true)
-        b.box(0.302f, -0.05f, 0.87f, 0.01f, 0.04f, 0.025f, 1f, 0.55f, 0.1f, emissive = true)
-        b.box(0.29f, 0f, 0.79f, 0.04f, 0.14f, 0.03f, 0.9f, 0.85f, 0.75f)
-        // Bras et griffes
+        b.ellipsoid(0f, 0f, 0.5f, 0.15f, 0.2f, 0.1f, r * 0.8f, g * 0.8f, bl * 0.8f, Tex.SKIN)
+        b.ellipsoid(0.02f, 0f, 0.7f, 0.23f, 0.29f, 0.22f, r, g, bl, Tex.SKIN)
+        for (side in SIDES) {
+            b.ellipsoid(0.12f, side * 0.12f, 0.74f, 0.1f, 0.12f, 0.1f, r * 1.05f, g * 1.05f, bl, Tex.SKIN)
+            b.ellipsoid(0f, side * 0.3f, 0.86f, 0.13f, 0.12f, 0.1f, r * 0.95f, g * 0.95f, bl, Tex.SKIN)
+            b.box(0f, side * 0.29f, 0.95f, 0.26f, 0.15f, 0.06f, 0.85f, 0.78f, 0.62f)
+        }
+        b.box(-0.18f, 0f, 0.82f, 0.12f, 0.4f, 0.22f, 0.82f, 0.75f, 0.6f)
+        for (i in 0 until 3) b.octa(-0.2f, -0.12f + i * 0.12f, 0.98f, 0.04f, 0.04f, 0.1f, 0.9f, 0.85f, 0.7f)
+        // Tête enfoncée
+        b.ellipsoid(0.22f, 0f, 0.85f, 0.09f, 0.1f, 0.08f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
+        b.ellipsoid(0.3f, 0.045f, 0.875f, 0.012f, 0.018f, 0.012f, 1f, 0.55f, 0.1f, emissive = true)
+        b.ellipsoid(0.3f, -0.045f, 0.875f, 0.012f, 0.018f, 0.012f, 1f, 0.55f, 0.1f, emissive = true)
+        b.box(0.28f, 0f, 0.8f, 0.05f, 0.13f, 0.03f, 0.9f, 0.85f, 0.75f)
+        // Bras massifs et griffes
         val swing = if (attack) sin(time * 18f) * 0.9f else walk * 0.35f
         for (side in SIDES) {
-            m.push(); m.translate(0.02f, side * 0.36f, 0.82f); m.rotY(0.4f + swing * side)
-            b.box(0.0f, 0f, -0.2f, 0.16f, 0.14f, 0.42f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
-            for (k in -1..1) b.octa(0.06f, k * 0.04f, -0.44f, 0.02f, 0.02f, 0.08f, 0.95f, 0.92f, 0.85f)
+            m.push(); m.translate(0.02f, side * 0.36f, 0.84f); m.rotY(0.4f + swing * side)
+            b.ellipsoid(0f, 0f, -0.1f, 0.08f, 0.08f, 0.13f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
+            b.ellipsoid(0.02f, 0f, -0.3f, 0.1f, 0.09f, 0.13f, r * 0.85f, g * 0.85f, bl, Tex.SKIN)
+            for (k in -1..1) b.octa(0.07f, k * 0.04f, -0.45f, 0.02f, 0.02f, 0.08f, 0.95f, 0.92f, 0.85f)
             m.pop()
         }
     }
@@ -183,19 +199,22 @@ object Models {
     private fun drone(b: DynBatch, time: Float, alive: Boolean, attack: Boolean) {
         val m = b.xf
         val spin = if (alive) time * 3f else 0f
-        b.octa(0f, 0f, 0.2f, 0.17f, 0.17f, 0.2f, 0.45f, 0.47f, 0.5f)
-        b.box(0f, 0f, 0.2f, 0.2f, 0.2f, 0.12f, 0.3f, 0.32f, 0.35f, Tex.METAL)
-        val eye = if (!alive) 0.1f else if (attack) 1.6f else 1f
-        b.box(0.105f, 0f, 0.2f, 0.02f, 0.08f, 0.06f, eye, 0.12f * eye, 0.1f * eye, emissive = true)
+        b.ellipsoid(0f, 0f, 0.2f, 0.15f, 0.15f, 0.13f, 0.5f, 0.52f, 0.56f, Tex.METAL)
+        b.box(0f, 0f, 0.2f, 0.22f, 0.22f, 0.05f, 0.3f, 0.32f, 0.35f, Tex.METAL)
+        val eye = if (!alive) 0.1f else if (attack) 1.7f else 1f
+        b.ellipsoid(0.13f, 0f, 0.2f, 0.025f, 0.05f, 0.04f, 0.05f, 0.05f, 0.06f, Tex.METAL)
+        b.ellipsoid(0.145f, 0f, 0.2f, 0.012f, 0.03f, 0.025f, eye, 0.12f * eye, 0.1f * eye, emissive = true)
         m.push(); m.translate(0f, 0f, 0.2f); m.rotZ(spin)
         for (i in 0 until 4) {
             m.push(); m.rotZ(i * 1.5708f)
-            b.box(0.22f, 0f, 0f, 0.1f, 0.04f, 0.03f, 0.55f, 0.57f, 0.6f)
-            b.box(0.27f, 0f, 0f, 0.03f, 0.08f, 0.05f, 0.2f, 0.6f, 1f, emissive = alive)
+            b.box(0.21f, 0f, 0f, 0.1f, 0.035f, 0.025f, 0.55f, 0.57f, 0.6f, Tex.METAL)
+            b.cyl(0.27f, 0f, -0.03f, 0.03f, 0.04f, 8, 0.35f, 0.37f, 0.4f, Tex.METAL)
+            b.box(0.27f, 0f, -0.035f, 0.05f, 0.05f, 0.01f, 0.2f, 0.6f, 1f, emissive = alive)
             m.pop()
         }
         m.pop()
-        b.box(0f, 0f, 0.03f, 0.08f, 0.08f, 0.06f, 0.3f, 0.7f, 1f, emissive = alive)
+        b.cyl(0f, 0f, 0.02f, 0.08f, 0.05f, 8, 0.3f, 0.32f, 0.35f, Tex.METAL)
+        b.box(0f, 0f, 0.015f, 0.07f, 0.07f, 0.01f, 0.3f, 0.7f, 1f, emissive = alive)
     }
 
     private fun boss(b: DynBatch, walk: Float, attack: Boolean, time: Float, e: Enemy) {
@@ -203,36 +222,39 @@ object Models {
         val r = 0.55f; val g = 0.16f; val bl = 0.18f
         val rage = if (e.hp < e.type.hp / 2) 1f else 0f
         for (side in SIDES) {
-            m.push(); m.translate(0f, side * 0.38f, 0.95f); m.rotY(walk * 0.35f * side)
-            b.box(0f, 0f, -0.45f, 0.36f, 0.34f, 0.9f, 0.3f, 0.3f, 0.33f, Tex.METAL, texScale = 2f)
-            b.box(0.08f, 0f, -0.88f, 0.55f, 0.42f, 0.14f, 0.2f, 0.2f, 0.22f)
-            b.box(0.05f, 0f, -0.45f, 0.3f, 0.36f, 0.1f, 1f, 0.5f, 0.1f, emissive = true)
+            m.push(); m.translate(0f, side * 0.38f, 0.98f); m.rotY(walk * 0.35f * side)
+            b.ellipsoid(0f, 0f, -0.22f, 0.2f, 0.19f, 0.3f, 0.32f, 0.33f, 0.36f, Tex.METAL)
+            m.translate(0f, 0f, -0.45f); m.rotY(max(0f, -walk * side) * 0.5f)
+            b.ellipsoid(0f, 0f, -0.18f, 0.16f, 0.15f, 0.26f, 0.3f, 0.3f, 0.33f, Tex.METAL)
+            b.box(0.1f, 0f, -0.42f, 0.55f, 0.42f, 0.14f, 0.2f, 0.2f, 0.22f, Tex.METAL)
+            b.box(0.05f, 0f, -0.05f, 0.3f, 0.36f, 0.08f, 1f, 0.5f, 0.1f, emissive = true)
             m.pop()
         }
-        b.box(0f, 0f, 1.05f, 0.5f, 0.85f, 0.3f, r * 0.8f, g * 0.8f, bl * 0.8f, Tex.SKIN, texScale = 2f)
-        b.box(0f, 0f, 1.55f, 0.95f, 1.35f, 0.9f, r, g, bl, Tex.SKIN, texScale = 3f)
+        b.ellipsoid(0f, 0f, 1.08f, 0.28f, 0.45f, 0.18f, r * 0.8f, g * 0.8f, bl * 0.8f, Tex.SKIN)
+        b.ellipsoid(0f, 0f, 1.55f, 0.52f, 0.68f, 0.48f, r, g, bl, Tex.SKIN, uvScale = 2f)
+        for (side in SIDES) b.ellipsoid(0.25f, side * 0.3f, 1.62f, 0.25f, 0.28f, 0.24f, r * 1.05f, g, bl, Tex.SKIN)
         // Cœur du réacteur incrusté
-        val pulse = 0.7f + 0.3f * sin(time * (5f + rage * 5f))
-        b.octa(0.5f, 0f, 1.55f, 0.12f, 0.22f, 0.22f, 0.5f * pulse, 1f * pulse, 0.3f * pulse, emissive = true)
-        b.box(0.46f, 0f, 1.55f, 0.06f, 0.5f, 0.5f, 0.25f, 0.25f, 0.28f, Tex.METAL)
+        val pulse = 0.65f + 0.3f * sin(time * (5f + rage * 5f))
+        b.ellipsoid(0.48f, 0f, 1.5f, 0.1f, 0.2f, 0.2f, 0.5f * pulse, 1f * pulse, 0.3f * pulse, emissive = true)
+        b.cyl(0.44f, 0f, 1.25f, 1.75f, 0.035f, 8, 0.25f, 0.25f, 0.28f, Tex.METAL)
         // Nacelles lance-roquettes
         for (side in SIDES) {
-            b.box(0f, side * 0.78f, 2.0f, 0.5f, 0.38f, 0.38f, 0.32f, 0.34f, 0.36f, Tex.METAL)
-            for (k in 0 until 3) b.cylX(0.2f, 0.32f, side * 0.78f + (k - 1) * 0.11f, 2.05f, 0.045f, 6, 0.1f, 0.1f, 0.1f)
-            b.box(0.26f, side * 0.78f, 1.92f, 0.02f, 0.3f, 0.05f, 1f, 0.2f * (1f - rage), 0.1f, emissive = true)
+            b.box(0f, side * 0.8f, 2.02f, 0.5f, 0.38f, 0.38f, 0.34f, 0.36f, 0.38f, Tex.METAL)
+            for (k in 0 until 3) b.cylX(0.2f, 0.34f, side * 0.8f + (k - 1) * 0.11f, 2.07f, 0.045f, 8, 0.12f, 0.12f, 0.13f)
+            b.box(0.26f, side * 0.8f, 1.92f, 0.02f, 0.3f, 0.05f, 1f, 0.2f * (1f - rage), 0.1f, emissive = true)
         }
         // Tête
-        b.box(0.32f, 0f, 2.12f, 0.36f, 0.42f, 0.32f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
-        for (k in -1..1) b.box(0.505f, k * 0.12f, 2.16f, 0.02f, 0.06f, 0.05f, 1f, 0.9f, 0.2f, emissive = true)
-        for (side in SIDES) b.octa(0.3f, side * 0.24f, 2.34f, 0.06f, 0.06f, 0.18f, 0.9f, 0.85f, 0.7f)
-        // Épines dorsales
-        for (i in 0 until 4) b.octa(-0.5f, -0.45f + i * 0.3f, 1.85f, 0.07f, 0.07f, 0.25f, 0.9f, 0.85f, 0.7f)
+        b.ellipsoid(0.38f, 0f, 2.12f, 0.2f, 0.22f, 0.17f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
+        for (k in -1..1) b.ellipsoid(0.56f, k * 0.1f, 2.15f, 0.02f, 0.035f, 0.03f, 1f, 0.9f, 0.2f, emissive = true)
+        for (side in SIDES) b.octa(0.32f, side * 0.24f, 2.34f, 0.06f, 0.06f, 0.2f, 0.9f, 0.85f, 0.7f)
+        for (i in 0 until 5) b.octa(-0.45f, -0.5f + i * 0.25f, 1.88f, 0.07f, 0.07f, 0.26f, 0.9f, 0.85f, 0.7f)
         // Bras-griffes
         val swing = if (attack) sin(time * 10f) * 0.7f else walk * 0.25f
         for (side in SIDES) {
-            m.push(); m.translate(0.1f, side * 0.72f, 1.7f); m.rotY(0.5f + swing * side)
-            b.box(0f, 0f, -0.35f, 0.3f, 0.28f, 0.7f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
-            for (k in -1..1) b.octa(0.1f, k * 0.08f, -0.78f, 0.04f, 0.04f, 0.16f, 0.95f, 0.9f, 0.8f)
+            m.push(); m.translate(0.1f, side * 0.78f, 1.72f); m.rotY(0.5f + swing * side)
+            b.ellipsoid(0f, 0f, -0.2f, 0.16f, 0.15f, 0.25f, r * 0.9f, g * 0.9f, bl, Tex.SKIN)
+            b.ellipsoid(0.02f, 0f, -0.52f, 0.13f, 0.13f, 0.22f, r * 0.85f, g * 0.85f, bl, Tex.SKIN)
+            for (k in -1..1) b.octa(0.1f, k * 0.08f, -0.8f, 0.04f, 0.04f, 0.16f, 0.95f, 0.9f, 0.8f)
             m.pop()
         }
     }
@@ -249,7 +271,7 @@ object Models {
     }
 
     fun lightPillar(b: DynBatch, x: Float, y: Float, z: Float, time: Float, lr: Float, lg: Float, lb: Float) {
-        b.setLight(lr, lg, lb)
+        b.setColor(lr, lg, lb)
         val m = b.xf
         m.reset(); m.translate(x, y, z)
         b.box(0f, 0f, 0.08f, 0.42f, 0.42f, 0.16f, 0.35f, 0.37f, 0.4f, Tex.METAL)
@@ -273,7 +295,7 @@ object Models {
     }
 
     private fun doorFaces(b: DynBatch, d: Door, tex: Int, lr: Float, lg: Float, lb: Float, bottom: Float, top: Float) {
-        b.setLight(lr, lg, lb)
+        b.setColor(lr, lg, lb)
         val m = b.xf
         m.reset()
         val x0 = d.cx.toFloat(); val x1 = x0 + 1f; val y0 = d.cy.toFloat(); val y1 = y0 + 1f
@@ -291,7 +313,7 @@ object Models {
     // ------------------------------------------------------------------ objets
 
     fun pickup(b: DynBatch, p: Pickup, time: Float, lr: Float, lg: Float, lb: Float) {
-        b.setLight(lr * 1.2f + 0.15f, lg * 1.2f + 0.15f, lb * 1.2f + 0.15f)
+        b.setColor(lr * 1.2f + 0.15f, lg * 1.2f + 0.15f, lb * 1.2f + 0.15f)
         val m = b.xf
         m.reset()
         val bob = sin(time * 2.2f + p.phase) * 0.035f
@@ -358,7 +380,7 @@ object Models {
         m.rotY(-atan2(p.vz, h))
         when (p.kind) {
             Projectile.ROCKET, Projectile.BOSS_ROCKET -> {
-                b.setLight(0.8f, 0.8f, 0.8f)
+                b.setColor(0.8f, 0.8f, 0.8f)
                 val red = p.kind == Projectile.BOSS_ROCKET
                 b.cylX(-0.14f, 0.08f, 0f, 0f, 0.035f, 6, if (red) 0.6f else 0.3f, if (red) 0.15f else 0.4f, if (red) 0.1f else 0.2f)
                 b.cylX(0.08f, 0.16f, 0f, 0f, 0.035f, 6, 0.6f, 0.6f, 0.62f, rEnd = 0.005f)
@@ -397,11 +419,11 @@ object Models {
                 m.translate(-fire * 0.04f, 0f, 0f)
                 m.rotY(-fire * 0.4f)
                 b.box(0.05f, 0f, 0.03f, 0.2f, 0.045f, 0.045f, 0.5f, 0.52f, 0.56f, Tex.METAL)
-                b.box(0.05f, 0f, 0.0f, 0.18f, 0.04f, 0.025f, 0.28f, 0.29f, 0.31f)
+                b.box(0.05f, 0f, 0.0f, 0.18f, 0.04f, 0.025f, 0.28f, 0.29f, 0.31f, Tex.METAL)
                 m.push(); m.translate(-0.02f, 0f, -0.02f); m.rotY(0.25f)
-                b.box(0f, 0f, -0.04f, 0.05f, 0.04f, 0.1f, 0.24f, 0.2f, 0.17f)
+                b.box(0f, 0f, -0.04f, 0.05f, 0.04f, 0.1f, 0.24f, 0.2f, 0.17f, Tex.METAL)
                 m.pop()
-                b.box(0.152f, 0f, 0.03f, 0.008f, 0.02f, 0.02f, 0.05f, 0.05f, 0.05f)
+                b.box(0.152f, 0f, 0.03f, 0.008f, 0.02f, 0.02f, 0.05f, 0.05f, 0.05f, Tex.METAL)
                 b.box(0.12f, 0f, 0.055f, 0.015f, 0.01f, 0.008f, 1f, 0.5f, 0.1f, emissive = true)
                 hand(b, -0.04f, -0.06f)
             }
@@ -410,9 +432,9 @@ object Models {
                 m.translate(-fire * 0.06f, 0f, fire * 0.02f)
                 b.cylX(-0.05f, 0.42f, 0f, 0.03f, 0.022f, 6, 0.2f, 0.21f, 0.23f)
                 b.cylX(-0.05f, 0.38f, 0f, -0.01f, 0.018f, 6, 0.15f, 0.15f, 0.16f)
-                b.box(0.18f - pump, 0f, -0.012f, 0.12f, 0.05f, 0.04f, 0.42f, 0.26f, 0.12f)
-                b.box(-0.12f, 0f, 0.0f, 0.18f, 0.05f, 0.07f, 0.4f, 0.24f, 0.11f)
-                b.box(-0.23f, 0f, -0.03f, 0.1f, 0.05f, 0.1f, 0.35f, 0.21f, 0.1f)
+                b.box(0.18f - pump, 0f, -0.012f, 0.12f, 0.05f, 0.04f, 0.42f, 0.26f, 0.12f, Tex.CRATE_TOP)
+                b.box(-0.12f, 0f, 0.0f, 0.18f, 0.05f, 0.07f, 0.4f, 0.24f, 0.11f, Tex.CRATE_TOP)
+                b.box(-0.23f, 0f, -0.03f, 0.1f, 0.05f, 0.1f, 0.35f, 0.21f, 0.1f, Tex.CRATE_TOP)
                 hand(b, -0.08f, -0.1f)
             }
             Weapons.CHAINGUN -> {
@@ -427,7 +449,7 @@ object Models {
                 b.cylX(0.3f, 0.32f, 0f, 0f, 0.05f, 8, 0.3f, 0.3f, 0.32f)
                 b.box(0.37f, 0f, 0f, 0.01f, 0.05f, 0.05f, 1f * heat + 0.05f, 0.4f * heat, 0.1f * heat, emissive = true)
                 m.pop()
-                b.box(-0.06f, 0f, 0.07f, 0.12f, 0.03f, 0.04f, dark, dark, dark)
+                b.box(-0.06f, 0f, 0.07f, 0.12f, 0.03f, 0.04f, dark, dark, dark, Tex.METAL)
                 hand(b, -0.07f, -0.1f)
             }
             Weapons.ROCKET -> {
@@ -435,9 +457,9 @@ object Models {
                 b.cylX(-0.2f, 0.36f, 0f, 0.02f, 0.06f, 8, 0.3f, 0.36f, 0.2f)
                 b.cylX(0.33f, 0.4f, 0f, 0.02f, 0.07f, 8, 0.2f, 0.2f, 0.22f)
                 b.cylX(-0.24f, -0.2f, 0f, 0.02f, 0.07f, 8, 0.2f, 0.2f, 0.22f)
-                b.box(0.06f, 0f, 0.1f, 0.1f, 0.03f, 0.04f, 0.15f, 0.15f, 0.16f)
+                b.box(0.06f, 0f, 0.1f, 0.1f, 0.03f, 0.04f, 0.15f, 0.15f, 0.16f, Tex.METAL)
                 b.box(0.06f, 0f, 0.125f, 0.02f, 0.015f, 0.01f, 1f, 0.15f, 0.1f, emissive = true)
-                b.box(0.0f, 0f, -0.07f, 0.05f, 0.04f, 0.08f, dark, dark, dark)
+                b.box(0.0f, 0f, -0.07f, 0.05f, 0.04f, 0.08f, dark, dark, dark, Tex.METAL)
                 hand(b, -0.02f, -0.12f)
             }
             Weapons.ANNIHILATOR -> {
@@ -445,9 +467,9 @@ object Models {
                 b.box(-0.02f, 0f, 0f, 0.32f, 0.14f, 0.12f, 0.25f, 0.27f, 0.3f, Tex.METAL)
                 val glow = 0.55f + 0.25f * sin(time * 6f) + charge * 0.8f
                 b.octa(0.04f, 0f, 0.085f, 0.07f, 0.05f, 0.05f, 0.4f * glow, 1f * glow, 0.5f * glow, emissive = true)
-                for (k in 0 until 4) b.box(-0.1f + k * 0.06f, 0f, 0f, 0.025f, 0.16f, 0.14f, 0.5f, 0.42f, 0.2f)
-                for (k in -1..1 step 2) b.box(0.2f, k * 0.05f, 0f, 0.14f, 0.025f, 0.03f, 0.3f, 0.32f, 0.35f)
-                b.box(0.2f, 0f, 0.05f, 0.14f, 0.025f, 0.025f, 0.3f, 0.32f, 0.35f)
+                for (k in 0 until 4) b.box(-0.1f + k * 0.06f, 0f, 0f, 0.025f, 0.16f, 0.14f, 0.5f, 0.42f, 0.2f, Tex.METAL)
+                for (k in -1..1 step 2) b.box(0.2f, k * 0.05f, 0f, 0.14f, 0.025f, 0.03f, 0.3f, 0.32f, 0.35f, Tex.METAL)
+                b.box(0.2f, 0f, 0.05f, 0.14f, 0.025f, 0.025f, 0.3f, 0.32f, 0.35f, Tex.METAL)
                 b.octa(0.27f, 0f, 0f, 0.03f + charge * 0.04f, 0.03f + charge * 0.04f, 0.03f + charge * 0.04f, 0.6f, 1f, 0.6f, emissive = true)
                 hand(b, -0.08f, -0.12f)
             }
@@ -457,7 +479,7 @@ object Models {
     private fun hand(b: DynBatch, x: Float, z: Float) {
         b.box(x, 0f, z, 0.07f, 0.075f, 0.075f, 0.32f, 0.3f, 0.28f, Tex.SKIN)
         b.box(x - 0.13f, 0f, z - 0.03f, 0.2f, 0.09f, 0.09f, 0.85f, 0.45f, 0.12f, Tex.METAL)
-        b.box(x - 0.05f, 0f, z - 0.01f, 0.03f, 0.1f, 0.1f, 0.3f, 0.32f, 0.35f)
+        b.box(x - 0.05f, 0f, z - 0.01f, 0.03f, 0.1f, 0.1f, 0.3f, 0.32f, 0.35f, Tex.METAL)
     }
 
     /** Arme en vue subjective, attachée à la caméra. */
@@ -466,7 +488,7 @@ object Models {
         fx: Float, fy: Float, fz: Float, rx: Float, ry: Float, rz: Float, ux: Float, uy: Float, uz: Float,
         ex: Float, ey: Float, ez: Float, lr: Float, lg: Float, lb: Float,
     ) {
-        b.setLight(lr, lg, lb)
+        b.setColor(lr, lg, lb)
         val m = b.xf
         // Repère caméra : x = avant, y = gauche, z = haut
         m.setBasis(fx, fy, fz, -rx, -ry, -rz, ux, uy, uz, ex, ey, ez)
@@ -481,7 +503,7 @@ object Models {
         val fireT = if (p.weapon == Weapons.FIST) 1f - p.fireAnim else p.fireAnim
         val charge = if (p.chargeTime > 0f) 1f - p.chargeTime / 0.35f else 0f
         weaponModel(b, p.weapon, if (p.weapon == Weapons.FIST && p.fireAnim <= 0f) 0f else fireT, p.spin * time * 25f, charge, time)
-        if (p.flash > 0f && p.weapon != Weapons.FIST) {
+        if (p.flash > 0f && p.weapon != Weapons.FIST && p.weapon != Weapons.ANNIHILATOR) {
             val tip = when (p.weapon) { Weapons.PISTOL -> 0.19f; Weapons.SHOTGUN -> 0.45f; Weapons.CHAINGUN -> 0.41f; Weapons.ROCKET -> 0.43f; else -> 0.32f }
             val c = if (p.weapon == Weapons.ANNIHILATOR) FLASH_GREEN else FLASH_YELLOW
             m.rotX(time * 40f)
