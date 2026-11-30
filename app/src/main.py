@@ -25,6 +25,7 @@ from bassin.core.model import LIBELLES_SCENARIOS  # noqa: E402
 from bassin.ui import fenetres, theme  # noqa: E402
 from bassin.ui.state import CLE_PREFERENCES, CLE_STOCKAGE, EtatApplication  # noqa: E402
 from bassin.ui.vues.accueil import VueAccueil  # noqa: E402
+from bassin.ui.vues.aide import VueAide  # noqa: E402
 from bassin.ui.vues.ajutage import VueAjutage  # noqa: E402
 from bassin.ui.vues.bassin import VueBassin  # noqa: E402
 from bassin.ui.vues.dimensionnement import VueDimensionnement  # noqa: E402
@@ -166,12 +167,14 @@ def main(page: ft.Page) -> None:
         VueSynthese(page, etat),
         VuePluies(page, etat),
         VueRapport(page, etat),
+        VueAide(page, etat),
         VueAccueil(page, etat),
     ]
     # L'accueil s'ajoute en fin de liste pour que les sections gardent leur
     # numéro — celui des liens directs « /vue/N » et des raccourcis Ctrl+1 à
     # Ctrl+0 —, mais il vient en tête de la navigation, où on l'attend.
     ACCUEIL = len(vues) - 1
+    AIDE = ACCUEIL - 1
     ordre = [ACCUEIL] + list(range(ACCUEIL))
     index = {"courant": ACCUEIL}
     page_prete = {"oui": False}
@@ -469,7 +472,11 @@ def main(page: ft.Page) -> None:
                 bouton_annuler,
                 bouton_retablir,
                 *actions_fenetre,
-                ft.IconButton(ft.Icons.INFO_OUTLINE, tooltip="Diagnostic", on_click=diagnostic),
+                # L'aide prend la place du diagnostic, qui reste accessible par
+                # « À propos » (clic sur l'icône) : la barre ne s'allonge pas sur
+                # téléphone, où elle est déjà pleine.
+                ft.IconButton(ft.Icons.HELP_OUTLINE, tooltip="Aide (F1)",
+                              on_click=lambda _: afficher(AIDE)),
                 ft.IconButton(ft.Icons.LIGHTBULB_OUTLINE, tooltip="Charger un exemple (Ctrl+E)",
                               on_click=charger_exemple),
                 ft.IconButton(ft.Icons.RESTART_ALT, tooltip="Nouveau projet", on_click=reinitialiser),
@@ -618,14 +625,18 @@ def main(page: ft.Page) -> None:
     page.on_route_change = sur_changement_de_route
 
     def sur_touche(e) -> None:
-        """Ctrl+1 à Ctrl+9 et Ctrl+0 ouvrent une section, comme dans un navigateur."""
+        """Ctrl+1 à Ctrl+9 et Ctrl+0 ouvrent une section, comme dans un navigateur ;
+        F1 ouvre l'aide."""
+        touche = str(getattr(e, "key", ""))
+        if touche == "F1":
+            afficher(AIDE)
+            return
         if not getattr(e, "ctrl", False):
             return
-        touche = str(getattr(e, "key", ""))
         if touche.isdigit():
             # Ctrl+0 ouvre la dixième section, comme la touche 0 d'un navigateur.
             rang = 10 if touche == "0" else int(touche)
-            if 1 <= rang <= ACCUEIL:
+            if 1 <= rang <= min(ACCUEIL, 10):
                 afficher(rang - 1)
         elif touche.upper() == "H":
             afficher(ACCUEIL)
@@ -646,6 +657,7 @@ def main(page: ft.Page) -> None:
     par_titre = {vue.titre: i for i, vue in enumerate(vues)}
     vues[ACCUEIL].naviguer = lambda titre: afficher(par_titre.get(titre, ACCUEIL))
     vues[ACCUEIL].actions = {"exemple": charger_exemple, "nouveau": reinitialiser}
+    vues[AIDE].naviguer = vues[ACCUEIL].naviguer
     page.add(ft.SafeArea(ft.Column([barre, corps, pied], expand=True, spacing=0), expand=True))
     page_prete["oui"] = True
     trace("coquille affichée")

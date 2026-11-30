@@ -105,6 +105,17 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
 * Génération des rapports nettement plus rapide (les chapitres par ouvrage ne sont
   plus recalculés pour chaque format).
 * Logo marqué d'une pastille « 3 » pour le distinguer de Pro 2.0 sur le téléphone.
+* **Rubrique « Aide »** (dernier onglet, bouton ? de la barre du haut ou **F1**) : prise
+  en main, écran par écran, fonctions avancées, sources et bases théoriques (GTI, cours
+  ISILL, mémento ASTEE), avec recherche sans accents et renvoi vers l'onglet décrit.
+  Chaque écran est illustré d'une **capture** (cliquer pour l'agrandir), et le chapitre
+  **« Exemple pas à pas »** refait à la main les calculs du projet d'exemple : pluie de
+  Montana, surfaces actives, volumes des deux bassins (apport amont compris), quatre
+  scénarios, ajutage, ouvrage construit, système complet. Deux autres exemples chiffrés :
+  la pointe d'un quartier de 6 ha (k de Gaudin, forme parabolique) et un projet sans
+  bassin d'orage. Le contenu vit dans `bassin/aide.py` ; `tests/test_aide.py` recalcule
+  chaque chiffre avec le moteur, vérifie les onglets cités et la présence des captures
+  (`src/assets/aide`, 600 Ko). Le diagnostic reste accessible depuis « À propos ».
 
 ## Nouveautés de HydroBassin Pro 2.0
 
@@ -276,7 +287,7 @@ iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=3.0.0
 app/
 ├── src/
 │   ├── main.py                  point d'entrée Flet (navigation, thème, persistance)
-│   ├── assets/                  icône et écran de démarrage
+│   ├── assets/                  icône, écran de démarrage, captures de l'aide (aide/)
 │   └── bassin/
 │       ├── core/
 │       │   ├── rainfall.py      pluies GTI : Montana + tables QDF, 574 communes
@@ -296,7 +307,8 @@ app/
 │       │   ├── pdf_writer.py    générateur PDF sans dépendance native
 │       │   └── pdf_report.py    rapport PDF (graphiques vectoriels)
 │       ├── formats.py           virgule décimale, partagée écran et rapports
-│       └── ui/                  thème, état, graphiques Flet, fenêtres et 10 vues
+│       ├── aide.py              contenu de la rubrique Aide (chiffres testés contre le moteur)
+│       └── ui/                  thème, état, graphiques Flet, fenêtres et 12 vues
 ├── tests/                       tests unitaires, dont la conformité au GTI
 └── tools/                       génération de l'icône et du dossier de démonstration
 ```
@@ -323,7 +335,7 @@ réellement accessible est signalée sans faire croire à un échec de l'export.
 ## Navigation
 
 Rail latéral sur ordinateur, tiroir sur téléphone, et **Ctrl+1 à Ctrl+9** puis **Ctrl+0**
-pour passer directement à une section. Les onglets de détail (Dimensionnement, Bassin, Table
+pour passer directement à une section ; **Ctrl+H** ouvre l'accueil et **F1** l'aide. Les onglets de détail (Dimensionnement, Bassin, Table
 QDF, Ajutage, Rapport) portent un sélecteur d'ouvrage dès qu'un projet en compte plusieurs.
 
 ## Dimensionnement et bassin réel

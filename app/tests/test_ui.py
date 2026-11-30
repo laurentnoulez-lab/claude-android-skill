@@ -1617,9 +1617,10 @@ class TestCoquilleApplication(unittest.TestCase):
         application.main(page)
         tiroirs = [c for c in page.ouverts if isinstance(c, ft.NavigationDrawer)]
         rails = _rechercher(page.controls[0], ft.NavigationRail)
-        # Les dix sections de l'étude, précédées de l'accueil.
-        self.assertEqual(len(rails[0].destinations), 11)
+        # Les dix sections de l'étude, précédées de l'accueil et suivies de l'aide.
+        self.assertEqual(len(rails[0].destinations), 12)
         self.assertEqual(rails[0].destinations[0].label, "Accueil")
+        self.assertEqual(rails[0].destinations[-1].label, "Aide")
         rails[0].on_change(_Evenement(rails[0], 3))
         self.assertTrue(tiroirs or rails)
 
@@ -1875,14 +1876,20 @@ class TestCoquilleApplication(unittest.TestCase):
         self.assertIn({"offset": 0, "duration": 0}, appels)
 
     def test_diagnostic_accessible(self):
+        """Le diagnostic s'ouvre depuis « À propos » (clic sur l'icône) ; son
+        bouton de la barre a laissé la place à l'aide."""
         import main as application
 
         page = PageFactice()
         application.main(page)
-        boutons = _rechercher(page.controls[0], ft.IconButton)
-        infos = [b for b in boutons if b.tooltip == "Diagnostic"]
-        self.assertTrue(infos)
-        infos[0].on_click(None)
+        logos = [c for c in _rechercher(page.controls[0], ft.Container)
+                 if str(getattr(c, "tooltip", "") or "").startswith("À propos")]
+        self.assertTrue(logos)
+        logos[0].on_click(None)
+        a_propos = [c for c in page.ouverts if isinstance(c, ft.AlertDialog)][-1]
+        bouton = next(b for b in a_propos.actions
+                      if isinstance(b, ft.TextButton) and b.text == "Diagnostic")
+        bouton.on_click(None)
         fenetres = [c for c in page.ouverts if isinstance(c, ft.AlertDialog)]
         self.assertTrue(fenetres)
         textes = [t.value for t in _rechercher(fenetres[-1].content, ft.Text)]
