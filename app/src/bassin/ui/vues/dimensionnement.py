@@ -249,7 +249,7 @@ class VueDimensionnement(Vue):
             ("Intensité", theme.fr(f"{res.intensite_ls_ha:.1f} l/s/ha")),
             ("Débit entrant", f"{res.debit_entrant_ls:.1f} l/s"),
             ("Débit de sortie", f"{res.debit_sortant_ls:.2f} l/s"),
-            ("Vidange après la pluie", res.temps_vidange_hm),
+            (res.libelle_vidange, res.temps_vidange_hm),
         ]
         if cle == SCENARIO_SEUIL:
             # C'est la part au-dessus de l'axe qu'il reste à creuser : le volume

@@ -965,7 +965,7 @@ def _identification(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
         pdf.encadre(
             f"Volume de temporisation : {res.volume_m3:.1f} m³    |    "
             f"Durée de pluie critique : {res.duree_critique_hm}    |    "
-            f"Vidange après la pluie : {res.temps_vidange_hm}",
+            f"{res.libelle_vidange} : {res.temps_vidange_hm}",
             fond=BLEU_PALE if res.conforme else ROUGE_PALE,
         )
 

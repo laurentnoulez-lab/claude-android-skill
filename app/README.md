@@ -105,6 +105,14 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
 * Génération des rapports nettement plus rapide (les chapitres par ouvrage ne sont
   plus recalculés pour chaque format).
 * Logo marqué d'une pastille « 3 » pour le distinguer de Pro 2.0 sur le téléphone.
+* **Vidange d'un ouvrage alimenté par un grand bassin versant** : le ruissellement
+  arrive encore après la pluie, jusqu'à r + D + t_c ; le temps de vidange se compte donc
+  à partir de la fin de son arrivée, **D + max(r + t_c)** sur les bassins versants
+  raccordés à l'ouvrage, et non de la fin de la pluie (dimensionnement, minima
+  d'infiltration et d'ajutage, simulation, table QDF, contrôle des 48 h). Ce qu'un
+  ouvrage amont restitue ensuite reste intégré comme un apport qui ralentit la vidange.
+  Libellé « Vidange après la fin du ruissellement » et origine affichés ; vérifié contre
+  un réservoir intégré à pas fin (`tests/test_vidange_grands_bassins.py`).
 * **Ce que désignent les termes** : le volet « Équations de Q(t) » commence par la
   signification de chaque terme — t, D, h(D), i(D), S_active, k, Q₀, Q(t), r, t_c,
   u = (t − r)/t_c, a(u) (fraction de la surface active à moins de u · t_c de parcours de

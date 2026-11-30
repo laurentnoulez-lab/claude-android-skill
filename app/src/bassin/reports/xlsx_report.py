@@ -1278,6 +1278,24 @@ def _feuille_scenarios(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
             c.number_format = "0.0"
             c.border = _BORDURE
             c.fill = PatternFill("solid", fgColor=BLEU_PALE)
+        ligne += 1
+        # La vidange aussi s'intègre pas à pas : ce qui arrive encore après la
+        # pluie la ralentit. Avec des bassins versants étendus, elle se compte
+        # de la fin de l'arrivée de leur ruissellement, D + max(r + t_c).
+        valeurs = (_resultats_de(dossier, ancrage, fiche) if fiche is not None
+                   else dossier.resultats)
+        ws.cell(row=ligne, column=1,
+                value=("Temps de vidange après la fin du ruissellement (D + max(r + t_c)), "
+                       "apports compris [h]" if etendus else
+                       "Temps de vidange après la pluie, apport amont compris [h]")
+                ).font = Font(bold=True, color=BLEU)
+        for j, s_scen in enumerate(ORDRE_SCENARIOS):
+            t_vid = valeurs[s_scen].temps_vidange_h
+            c = ws.cell(row=ligne, column=2 + j,
+                        value=round(t_vid, 2) if t_vid != float("inf") else "infini")
+            c.number_format = "0.0"
+            c.border = _BORDURE
+            c.fill = PatternFill("solid", fgColor=BLEU_PALE)
         ligne += 2
 
     # Les minima et le scénario retenu décrivent CET ouvrage : sur un réseau, les
@@ -1409,7 +1427,8 @@ def _feuille_bassin(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
         _label(ws, 15, "Taux de remplissage",
                f"=IF({ancrage.v_bassin}<=0,0,$B$14/{ancrage.v_bassin})", "[-]", "0.0%")
         _label(ws, 16, "Volume débordé", sim.volume_debordement_m3, "m³", "0.00")
-        _label(ws, 17, "Temps de vidange après la pluie", sim.temps_vidange_h, "h", "0.0")
+        _label(ws, 17, "Temps de " + sim.libelle_vidange[0].lower() + sim.libelle_vidange[1:],
+               sim.temps_vidange_h, "h", "0.0")
         _label(ws, 18, "Statut", sim.statut,
                fond=VERT_PALE if not sim.debordement else ROUGE_PALE)
         ws.cell(row=19, column=1,

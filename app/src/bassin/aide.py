@@ -648,6 +648,13 @@ AIDE: List[Chapitre] = [
                    "fiche du GTI et la « méthode des pluies » du mémento ASTEE (§III.6), dont "
                    "la forme fermée Vm = 0,06 · b/(1 − b) · Tm · Q_f est retrouvée (tests)."),
                 _f("Vidange après la pluie : t = V / Q_s"),
+                _n("Ouvrage alimenté par un grand bassin versant (temps de concentration t_c, "
+                   "décalage r) : son ruissellement arrive encore après la pluie, jusqu'à "
+                   "r + D + t_c. La vidange se compte alors à partir de la fin de l'arrivée de ce "
+                   "ruissellement, D + max(r + t_c) sur les bassins versants raccordés à "
+                   "l'ouvrage, et non de la fin de la pluie ; ce qui arrive encore ensuite (un "
+                   "ouvrage amont qui restitue) la ralentit et est intégré pas à pas. L'écran "
+                   "l'indique : « Vidange après la fin du ruissellement »."),
                 _a("Mémento ASTEE (§III.6) : quand la durée critique dépasse 24 h (débit de "
                    "fuite de l'ordre de 2 l/s/ha ou moins), la méthode des pluies peut "
                    "sous-dimensionner ; une marge de l'ordre de 20 % ou la méthode des volumes "
@@ -665,7 +672,9 @@ AIDE: List[Chapitre] = [
             ]),
             Rubrique("Contraintes du GTI vérifiées", [
                 _l(f"Période de retour d'au moins {_T_MIN} ans.",
-                   f"Vidange après la pluie en moins de {_VIDANGE} (réglable).",
+                   f"Vidange en moins de {_VIDANGE} (réglable), comptée après la pluie — après "
+                   "la fin du ruissellement, D + max(r + t_c), pour un ouvrage alimenté par un "
+                   "grand bassin versant.",
                    f"Débit d'ajutage au plus égal au débit de fuite admissible : {_FUITE} de "
                    "surface raccordée.",
                    f"Surface d'infiltration : au-delà de {_INF_MAX} de la surface de "
@@ -731,7 +740,9 @@ AIDE: List[Chapitre] = [
                    "le t_c total (ISILL §8.6).",
                    "Le volume ruisselé reste k · h · S_active : la forme ne fait qu'étaler "
                    "l'eau dans le temps. Le calcul intègre par paliers portant chacun le débit "
-                   "moyen exact de son intervalle."),
+                   "moyen exact de son intervalle.",
+                   "Le ruissellement finit d'arriver à r + D + t_c : la vidange de l'ouvrage se "
+                   "compte à partir de D + max(r + t_c), pas de la fin de la pluie."),
                 _t("Ce que désignent les termes (repris, avec les valeurs du bassin versant, "
                    "sous « Équations de Q(t) ») :"),
                 _l(*[f"{symbole} : {sens}" for symbole, sens in concentration.notations()]),

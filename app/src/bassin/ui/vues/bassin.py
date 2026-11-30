@@ -151,9 +151,11 @@ class VueBassin(Vue):
                 ft.Container(theme.tuile(sim.taux_remplissage_texte, "Taux de remplissage", "%",
                                          couleur, ft.Icons.PERCENT), col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(theme.duree_h(sim.temps_vidange_h).removesuffix(" h"),
-                                         "Temps de vidange après la pluie", "h",
+                                         sim.libelle_vidange, "h",
                                          theme.ARDOISE, ft.Icons.TIMELAPSE,
-                                         f"maximum admis : {p.temps_vidange_max_h:.0f} h"),
+                                         f"maximum admis : {p.temps_vidange_max_h:.0f} h"
+                                         + (f" · {sim.debut_vidange_texte}"
+                                            if sim.debut_vidange_texte else "")),
                              col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(f"{sim.volume_debordement_m3:.2f}", "Volume débordé", "m³",
                                          theme.ROUGE if sim.debordement else theme.GRIS,
@@ -204,7 +206,9 @@ class VueBassin(Vue):
         if sim.temps_vidange_h > p.temps_vidange_max_h:
             avis.append(theme.message(
                 f"Temps de vidange de {theme.duree_h(sim.temps_vidange_h)} supérieur au "
-                f"maximum admis ({p.temps_vidange_max_h:.0f} h).", "alerte"))
+                f"maximum admis ({p.temps_vidange_max_h:.0f} h)"
+                + (f", {sim.precision_vidange}." if sim.vidange_apres_ruissellement else "."),
+                "alerte"))
 
         return [
             entete,

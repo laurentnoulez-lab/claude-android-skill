@@ -230,6 +230,9 @@ class Resultat:
     debit_ajutage_ls: float = 0.0
     debit_sortant_ls: float = 0.0
     temps_vidange_h: float = 0.0
+    #: Instant d'où se compte la vidange [min] : 0 (fin de la pluie), ou la fin
+    #: de l'arrivée du ruissellement des bassins versants étendus.
+    debut_vidange_min: float = 0.0
     surface_infiltration_m2: float = 0.0
     surface_infiltration_min_m2: Optional[float] = None
     debit_ajutage_min_ls: Optional[float] = None
@@ -263,6 +266,24 @@ class Resultat:
         return max(self.volume_m3 - self.volume_sous_ajutage_m3, 0.0)
 
     @property
+    def vidange_apres_ruissellement(self) -> bool:
+        """La vidange se compte-t-elle après la fin du ruissellement des grands
+        bassins versants, plus tard que la fin de la pluie ?"""
+        return self.debut_vidange_min > self.duree_critique_min + 1e-6
+
+    @property
+    def libelle_vidange(self) -> str:
+        return libelle_vidange(self.vidange_apres_ruissellement)
+
+    @property
+    def precision_vidange(self) -> str:
+        return precision_vidange(self.duree_critique_min, self.debut_vidange_min)
+
+    @property
+    def debut_vidange_texte(self) -> str:
+        return debut_vidange_texte(self.duree_critique_min, self.debut_vidange_min)
+
+    @property
     def temps_vidange_hm(self) -> str:
         if self.temps_vidange_h == float("inf"):
             return "infini"
@@ -275,6 +296,30 @@ class Resultat:
     @property
     def duree_critique_hm(self) -> str:
         return formater_duree(self.duree_critique_min)
+
+
+def libelle_vidange(apres_ruissellement: bool) -> str:
+    """« Vidange après la pluie », ou après la fin du ruissellement des grands
+    bassins versants, qui arrive encore après la pluie."""
+    return ("Vidange après la fin du ruissellement" if apres_ruissellement
+            else "Vidange après la pluie")
+
+
+def debut_vidange_texte(duree_pluie_min: float, debut_vidange_min: float) -> str:
+    """« comptée dès 4 h 28 » : la version courte, pour une tuile."""
+    if debut_vidange_min <= duree_pluie_min + 1e-6:
+        return ""
+    return f"comptée dès {formater_duree(debut_vidange_min)}, fin du ruissellement"
+
+
+def precision_vidange(duree_pluie_min: float, debut_vidange_min: float) -> str:
+    """D'où se compte la vidange, quand ce n'est pas la fin de la pluie."""
+    if debut_vidange_min <= duree_pluie_min + 1e-6:
+        return ""
+    return (f"comptée à partir de {formater_duree(debut_vidange_min)} = pluie de "
+            f"{formater_duree(duree_pluie_min)} + {formater_duree(debut_vidange_min - duree_pluie_min)}"
+            " (plus long r + t_c) : le ruissellement des bassins versants étendus a alors "
+            "fini d'arriver")
 
 
 def formater_duree(minutes: float) -> str:
@@ -374,6 +419,10 @@ def dimensionner(projet: Projet, scenario: str, surface_infiltration: Optional[f
     res.debit_entrant_ls = h * s_pond / (t * 60.0) if t else 0.0
     res.temps_vidange_h = temps_vidange_apres_pluie_h(
         projet, v, t, h, q_inf, q_aj, v_sous if scenario == SCENARIO_SEUIL else 0.0)
+    if projet.ruissellements_differes:
+        from . import simulation
+
+        res.debut_vidange_min = simulation.fin_du_ruissellement_min(projet, t)
 
     _controles(projet, res, scenario)
     if avec_minima:
@@ -427,7 +476,9 @@ def volume_amont_minimal_m3(projet: Projet) -> float:
 def temps_vidange_apres_pluie_h(projet: Projet, volume_m3: float, duree_min: float,
                                 hauteur_mm: float, debit_infiltration: float,
                                 debit_ajutage: float, volume_sous_ajutage_m3: float) -> float:
-    """Temps de vidange après la fin de l'averse [h].
+    """Temps de vidange après la fin de l'averse [h] — après la fin de l'arrivée
+    du ruissellement quand des bassins versants étendus alimentent l'ouvrage
+    (voir :func:`simulation.fin_du_ruissellement_min`).
 
     Sans bassin amont, l'ouvrage est livré à lui-même dès la fin de la pluie et
     la formule fermée suffit. Avec un bassin amont, l'apport se poursuit — il
@@ -442,7 +493,9 @@ def temps_vidange_apres_pluie_h(projet: Projet, volume_m3: float, duree_min: flo
     apport = simulation.hydrogramme_entrant(projet, hauteur_mm, duree_min)
     q_direct = simulation.q_direct_ls(projet, hauteur_mm, duree_min)
     _, vidange = simulation.pic_et_vidange(q_direct, duree_min, apport, debit_infiltration,
-                                           debit_ajutage, volume_sous_ajutage_m3)
+                                           debit_ajutage, volume_sous_ajutage_m3,
+                                           debut_vidange_min=simulation.fin_du_ruissellement_min(
+                                               projet, duree_min))
     return vidange / 60.0 if vidange != float("inf") else float("inf")
 
 
@@ -533,7 +586,8 @@ def _controles(projet: Projet, res: Resultat, scenario: str) -> None:
         res.conforme = False
         msg = (
             f"Temps de vidange de {res.temps_vidange_hm} supérieur au maximum admis "
-            f"({projet.temps_vidange_max_h:.0f} h)."
+            f"({projet.temps_vidange_max_h:.0f} h)"
+            + (f", {res.precision_vidange}." if res.vidange_apres_ruissellement else ".")
         )
         if scenario in (SCENARIO_DISPERSION, SCENARIO_MIXTE, SCENARIO_SEUIL):
             msg += (" La surface d'infiltration doit être augmentée, dans la mesure des "

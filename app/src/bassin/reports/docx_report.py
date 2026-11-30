@@ -652,7 +652,7 @@ def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
         doc.encadre(
             f"Volume de temporisation à mettre en oeuvre : {res.volume_m3:.1f} m³   |   "
             f"Durée de pluie critique : {res.duree_critique_hm}   |   "
-            f"Vidange après la pluie : {res.temps_vidange_hm}",
+            f"{res.libelle_vidange} : {res.temps_vidange_hm}",
             fond=BLEU if res.conforme else ROUGE,
         )
 

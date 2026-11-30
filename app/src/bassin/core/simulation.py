@@ -9,7 +9,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from . import rainfall
 from .model import Bassin, Projet, TEMPS_VIDANGE_LIMITE_H, debit_infiltration_ls
-from .hydro import formater_duree, temps_vidange_h
+from .hydro import (debut_vidange_texte, formater_duree, libelle_vidange, precision_vidange,
+                    temps_vidange_h)
 
 
 @dataclass
@@ -63,6 +64,9 @@ class ResultatSimulation:
     #: peut pas dire si la vidange est admissible, et seule la vue le savait.
     temps_vidange_max_h: float = TEMPS_VIDANGE_LIMITE_H
     temps_retour_a_vide_min: float = 0.0
+    #: Instant d'où se compte la vidange [min] : la fin de la pluie, ou celle de
+    #: l'arrivée du ruissellement des bassins versants étendus (D + max(r + t_c)).
+    debut_vidange_min: float = 0.0
     q_entrant_ls: float = 0.0
     q_infiltration_ls: float = 0.0
     q_ajutage_ls: float = 0.0
@@ -138,6 +142,24 @@ class ResultatSimulation:
     @property
     def debordement(self) -> bool:
         return self.volume_debordement_m3 > 1e-6
+
+    @property
+    def vidange_apres_ruissellement(self) -> bool:
+        """La vidange se compte-t-elle après la fin du ruissellement, plus tard
+        que la fin de la pluie ?"""
+        return self.debut_vidange_min > self.duree_pluie_min + 1e-6
+
+    @property
+    def libelle_vidange(self) -> str:
+        return libelle_vidange(self.vidange_apres_ruissellement)
+
+    @property
+    def precision_vidange(self) -> str:
+        return precision_vidange(self.duree_pluie_min, self.debut_vidange_min)
+
+    @property
+    def debut_vidange_texte(self) -> str:
+        return debut_vidange_texte(self.duree_pluie_min, self.debut_vidange_min)
 
     @property
     def temps_vidange_h_texte(self) -> str:
@@ -722,12 +744,33 @@ def pic_volume_m3(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
     return v_max
 
 
+def fin_du_ruissellement_min(projet: Projet, duree_pluie_min: float) -> float:
+    """Instant où le ruissellement des bassins versants de l'ouvrage a fini
+    d'arriver [min], depuis le début de la pluie.
+
+    Une pluie en bloc cesse d'alimenter l'ouvrage avec elle : D. Un bassin
+    versant étendu continue d'envoyer de l'eau après la pluie, celle des zones
+    les plus éloignées, jusqu'à r + D + t_c : la vidange ne commence vraiment
+    qu'une fois tout ce ruissellement arrivé, soit D + max(r + t_c) sur les
+    bassins versants raccordés à l'ouvrage. Ce qu'un ouvrage amont restitue
+    ensuite n'est plus du ruissellement : la vidange en tient compte comme d'un
+    apport qui la ralentit.
+    """
+    prolongement = max((s.retard_min + (s.tc_min if s.etale else 0.0)
+                        for s in projet.ruissellements_differes), default=0.0)
+    return max(duree_pluie_min, 0.0) + max(prolongement, 0.0)
+
+
 def pic_et_vidange(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
                    q_inf_ls: float, q_aj_ls: float, v_sous_m3: float,
-                   v_cap_m3: float = 0.0) -> Tuple[float, float]:
-    """Volume maximal [m³] et temps de vidange après l'averse [min].
+                   v_cap_m3: float = 0.0,
+                   debut_vidange_min: Optional[float] = None) -> Tuple[float, float]:
+    """Volume maximal [m³] et temps de vidange [min].
 
-    Le temps de vidange se mesure de la fin de l'averse au retour à vide. Un
+    Le temps de vidange se mesure de la fin de l'averse au retour à vide — ou,
+    quand des bassins versants étendus alimentent l'ouvrage, de la fin de
+    l'arrivée de leur ruissellement (``debut_vidange_min``, voir
+    :func:`fin_du_ruissellement_min`). Un
     bassin d'orage amont continue d'alimenter l'ouvrage bien après la pluie :
     tant que ce qu'il restitue dépasse ce que le fond infiltre, le niveau ne
     peut pas descendre sous l'axe de l'ajutage et s'y maintient. La formule
@@ -761,7 +804,8 @@ def pic_et_vidange(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
     if t_vide is None:
         # Plus rien n'arrive : le bassin se vide à ses seuls débits de fuite.
         t_vide = instants[-1] + temps_vidange_h(v, q_inf_ls, q_aj_ls, v_sous_m3) * 60.0
-    return v_max, max(t_vide - duree_pluie_min, 0.0)
+    debut = max(duree_pluie_min, debut_vidange_min or 0.0)
+    return v_max, max(t_vide - debut, 0.0)
 
 
 def simuler_evenement_critique(projet: Projet, bassin: Bassin,
@@ -955,7 +999,9 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     # Le temps de vidange s'obtient par intégration exacte, pas par la formule
     # fermée : un apport amont qui se poursuit après l'averse retarde le retour
     # à vide, et la grille d'échantillonnage ne donnerait qu'un instant arrondi.
-    _, vidange_min = pic_et_vidange(q_in, duree_pluie_min, apport, q_inf, q_aj, v_sous, v_cap)
+    res.debut_vidange_min = fin_du_ruissellement_min(projet, duree_pluie_min)
+    _, vidange_min = pic_et_vidange(q_in, duree_pluie_min, apport, q_inf, q_aj, v_sous, v_cap,
+                                    res.debut_vidange_min)
     res.temps_vidange_h = vidange_min / 60.0 if vidange_min != float("inf") else float("inf")
     res.temps_retour_a_vide_min = vidange_min
     return res
@@ -1034,7 +1080,8 @@ def _vidange_cellule(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_mi
     apport = hydrogramme_entrant(projet, hauteur_mm, duree_min)
     q_direct = q_direct_ls(projet, hauteur_mm, duree_min)
     _, vidange = pic_et_vidange(q_direct, duree_min, apport, q_inf, q_aj,
-                                bassin.volume_sous_ajutage_m3, bassin.volume_total_m3)
+                                bassin.volume_sous_ajutage_m3, bassin.volume_total_m3,
+                                fin_du_ruissellement_min(projet, duree_min))
     return vidange / 60.0 if vidange != float("inf") else float("inf")
 
 

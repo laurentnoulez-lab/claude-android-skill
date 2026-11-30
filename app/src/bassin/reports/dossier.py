@@ -390,7 +390,11 @@ METHODE_GRANDS_BASSINS = (
     "k = S^-0,0625, S surface totale du bassin versant en ha) ne s'applique qu'aux pluies "
     "dont la durée ne dépasse pas la limite indiquée. Le volume ruisselé vaut "
     "k · h · S_active quelle que soit la forme ; le volume à stocker résulte de "
-    "l'intégration de cet hydrogramme, ajouté au ruissellement des autres bassins versants.")
+    "l'intégration de cet hydrogramme, ajouté au ruissellement des autres bassins versants. "
+    "Le ruissellement d'un bassin versant étendu arrive encore après la pluie, jusqu'à "
+    "r + D + t_c : le temps de vidange de l'ouvrage se compte donc à partir de la fin de "
+    "l'arrivée de ce ruissellement, D + max(r + t_c) sur les bassins versants raccordés, et "
+    "non de la fin de la pluie.")
 
 
 def notations_grands_bassins() -> List[str]:

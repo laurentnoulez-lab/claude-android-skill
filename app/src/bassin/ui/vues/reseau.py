@@ -233,9 +233,11 @@ class VueReseau(Vue):
                             res.minima_calcules),
                             col={"xs": 12, "sm": 6, "md": 3}),
                         ft.Container(theme.tuile(
-                            res.temps_vidange_hm, "Vidange après la pluie", "",
+                            res.temps_vidange_hm, res.libelle_vidange, "",
                             theme.ARDOISE, ft.Icons.TIMELAPSE,
-                            f"pluie critique {res.duree_critique_hm}"),
+                            f"pluie critique {res.duree_critique_hm}"
+                            + (f" · {res.debut_vidange_texte}" if res.debut_vidange_texte
+                               else "")),
                             col={"xs": 12, "sm": 6, "md": 3}),
                     ],
                     spacing=12, run_spacing=12,

@@ -364,7 +364,9 @@ class VueProjet(Vue):
         contraintes = ft.ResponsiveRow(
             [
                 theme.champ_nombre("Temps de vidange maximum", systeme.temps_vidange_max_h,
-                                   maj_vidange, "h", "après la pluie · GTI : 48 h",
+                                   maj_vidange, "h",
+                                   "après la pluie — grand bassin versant : après la fin du "
+                                   "ruissellement · GTI : 48 h",
                                    on_valide=self.maj_resultats,
                                    col={"xs": 12, "sm": 6, "md": 4},
                                    domaine="temps_vidange_max_h"),
