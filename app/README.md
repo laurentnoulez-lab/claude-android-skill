@@ -105,6 +105,12 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
 * Génération des rapports nettement plus rapide (les chapitres par ouvrage ne sont
   plus recalculés pour chaque format).
 * Logo marqué d'une pastille « 3 » pour le distinguer de Pro 2.0 sur le téléphone.
+* **Ce que désignent les termes** : le volet « Équations de Q(t) » commence par la
+  signification de chaque terme — t, D, h(D), i(D), S_active, k, Q₀, Q(t), r, t_c,
+  u = (t − r)/t_c, a(u) (fraction de la surface active à moins de u · t_c de parcours de
+  la sortie, avec la forme propre au bassin versant), ρ, d = D/t_c, a(u) − a(u − d) et
+  les phases. Même liste dans l'Aide et, en version générale, dans les dossiers PDF et
+  Word sous la méthode des grands bassins versants (`concentration.notations`).
 * **Dossier d'un projet sans bassin d'orage** (PDF, Word, Excel) : la **pluie qui
   produit le débit maximal à l'exutoire** et ce débit, en tête du dossier et dans un
   chapitre dédié (hauteur, intensité, instant de la pointe, volume ruisselé), la pointe

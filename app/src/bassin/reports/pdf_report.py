@@ -11,7 +11,7 @@ from ..core import reseau as reseau_mod
 from ..core.model import LIBELLES_SCENARIOS
 from ..formats import duree_h
 from . import charts, schema as mod_schema
-from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS,
+from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, notations_grands_bassins,
                       debits_sans_ouvrage, graphique_exutoire, graphique_pointe_exutoire,
                       methode_pointe_exutoire, note_pointes_versants, pointe_sans_ouvrage,
                       pointes_versants_sans_ouvrage, rang_pointe, sans_ouvrage,
@@ -281,6 +281,13 @@ def ecrire(dossier: Dossier, chemin: str) -> str:
     return _composer(dossier, titres).enregistrer(chemin)
 
 
+def _notations(pdf: Pdf) -> None:
+    """Ce que désigne chaque terme de la méthode des grands bassins versants."""
+    pdf.texte("Ce que désignent les termes :", 8.5, gras=True, couleur=GRIS)
+    for ligne in notations_grands_bassins():
+        pdf.puce(ligne, 8.0, couleur=GRIS)
+
+
 def _composer_sans_ouvrage(dossier: Dossier) -> Pdf:
     """Projet sans bassin d'orage : un dossier des débits, pas de dimensionnement."""
     from ..core import concentration
@@ -318,6 +325,7 @@ def _composer_sans_ouvrage(dossier: Dossier) -> Pdf:
                if bv.grand_bassin]
     if etendus:
         pdf.texte(METHODE_GRANDS_BASSINS, 8.5, couleur=GRIS)
+        _notations(pdf)
         for nom, lignes_bv in etendus:
             pdf.puce(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", 8.5)
 
@@ -597,6 +605,7 @@ def _section_donnees(pdf, dossier, L, titre, sous_titre, reseau=False, chapitres
     if etendus:
         sous_titre("Bassins versants étendus")
         pdf.texte(METHODE_GRANDS_BASSINS, 8.5, couleur=GRIS)
+        _notations(pdf)
         for nom, lignes_bv in etendus:
             pdf.puce(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", 8.5)
         for avis in avertissements_grands_bassins(dossier):

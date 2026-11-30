@@ -605,6 +605,103 @@ class Equations(NamedTuple):
     donnees: List[str]
     cas: List[Tuple[str, List[Tuple[str, str, str]], List[str]]]
     notes: List[str]
+    #: Ce que désigne chaque terme des formules : (symbole, signification).
+    notations: List[Tuple[str, str]] = []
+
+
+#: Forme de a(u) et ce qu'elle traduit, loi par loi.
+_A_SELON_LA_FORME = {
+    LOI_LINEAIRE: "Ici, a(u) = u : bassin rectangulaire, de largeur constante — la surface qui "
+                  "contribue croît régulièrement.",
+    LOI_PARABOLIQUE: "Ici, a(u) = u² : bassin qui s'élargit vers l'amont — peu de surface près "
+                     "de la sortie, la montée est d'abord lente.",
+    LOI_RETRECISSEMENT: "Ici, a(u) = 2u − u² : bassin qui se rétrécit vers l'amont — beaucoup de "
+                        "surface près de la sortie, la montée est d'abord rapide.",
+    LOI_TRAPEZE: "Ici, a(u) = 2ρ·u + (1 − 2ρ)·u² : bassin en trapèze, de largeur b₀ à la "
+                 "sortie et b₁ à l'amont.",
+}
+
+
+def notations(versant=None) -> List[Tuple[str, str]]:
+    """Ce que désigne chaque terme des équations de Q(t) : (symbole, signification).
+
+    Sans bassin versant, la liste complète, pour les rapports et l'aide ; avec
+    un bassin versant, celle de ses équations — sans décalage, pas de r ; sans
+    loi de concentration, ni t_c, ni u, ni a — et la forme de a(u) qui est la
+    sienne.
+    """
+    loi = LOI_TRAPEZE
+    decalage = True
+    if versant is not None:
+        loi = versant.loi_concentration if versant.tc_effectif_min > 0 else LOI_AUCUNE
+        decalage = versant.retard_effectif_min > 0
+    termes = [
+        ("t", "temps écoulé depuis le début de la pluie [min]."),
+        ("D", "durée de la pluie de projet [min]."),
+        ("h(D)", "hauteur de pluie tombée pendant D, selon les pluies du GTI de la commune et "
+                 "de la période de retour [mm]."),
+        ("i(D) = h(D) / D", "intensité moyenne de cette pluie, supposée constante du début à "
+                            "la fin (pluie « en bloc »)."),
+        ("S_active", "surface active du bassin versant : Σ C · S, chaque surface multipliée par "
+                     "son coefficient de ruissellement [m²]."),
+        ("k", "coefficient d'inégale répartition de la pluie (k ≤ 1) : sur un grand bassin "
+              "versant, une averse d'orage n'arrose pas toute la surface avec la même intensité ; "
+              "k réduit l'intensité moyenne (k = 1 : aucune réduction)."),
+        ("Q₀ = k · i(D) · S_active", "débit maximal possible pour cette pluie : celui que le "
+                                     "bassin versant envoie quand toute sa surface contribue en "
+                                     "même temps [l/s]."),
+        ("Q(t)", "débit envoyé par le bassin versant à son point de rejet (bassin d'orage ou "
+                 "exutoire) à l'instant t [l/s]."),
+    ]
+    if decalage:
+        termes.append(("r", "décalage : temps que met l'eau pour aller de la sortie du bassin "
+                            "versant à son point de rejet (bassin éloigné, conduite d'amenée) ; "
+                            "rien n'arrive avant t = r [min]."))
+    if loi == LOI_AUCUNE:
+        termes.append(("Sans temps de concentration", "toute la surface contribue dès que la "
+                       "pluie commence : Q = Q₀ pendant toute la pluie"
+                       + (", décalée de r." if decalage else ".")))
+        return termes
+    depuis = "t − r" if decalage else "t"
+    termes += [
+        ("t_c", "temps de concentration : temps que met l'eau tombée au point le plus éloigné "
+                "du bassin versant pour atteindre sa sortie [min]."),
+        (f"u = ({depuis}) / t_c" if decalage else "u = t / t_c",
+         "temps écoulé depuis que l'eau commence d'arriver, rapporté au temps de concentration "
+         "(sans unité). À l'instant u arrive l'eau de toute la partie du bassin versant située "
+         "à moins de u · t_c de parcours de la sortie : u = 0, rien encore ; u = 0,5, la partie "
+         "à moins de t_c / 2 ; u = 1, tout le bassin versant."),
+        ("a(u)", "fraction de la surface active située à moins de u · t_c de parcours de la "
+                 "sortie (de 0 à 1) — celle qui contribue au débit à l'instant u si la pluie dure "
+                 "encore. L'eau s'écoulant à vitesse uniforme (méthode des isochrones), c'est la "
+                 "part de la surface comprise entre la sortie et la distance u · L, L étant la "
+                 "longueur du bassin versant ; elle dépend donc de sa forme. "
+                 + (_A_SELON_LA_FORME.get(loi, "") if versant is not None else
+                    "a = u pour un bassin rectangulaire, a = u² s'il s'élargit vers l'amont, "
+                    "a = 2u − u² s'il se rétrécit vers l'amont.")),
+    ]
+    if loi == LOI_TRAPEZE:
+        termes.append(("ρ = b₀ / (b₀ + b₁)", "part de la largeur à la sortie (b₀) dans la somme "
+                       "des largeurs à la sortie et à l'amont (b₁) : ρ = ½ pour un rectangle, "
+                       "ρ = 0 pour un bassin en pointe à la sortie (a = u²), ρ = 1 pour un "
+                       "bassin en pointe à l'amont (a = 2u − u²)."))
+    termes += [
+        ("d = D / t_c", "durée de la pluie rapportée au temps de concentration (sans unité) : "
+                        "si d ≥ 1, la pluie dure assez pour que tout le bassin versant contribue "
+                        "à la fois (palier Q₀) ; si d < 1, jamais, et la pointe reste sous Q₀."),
+        ("a(u) − a(u − d)", "part de la surface active dont l'eau arrive à l'instant t : il faut "
+                            "qu'elle y soit tombée pendant la pluie, donc que son temps de "
+                            f"parcours soit compris entre {depuis} − D et {depuis}. Tant que "
+                            "u ≤ d, a(u − d) = 0 ; ensuite, on retire la surface dont l'eau est "
+                            "déjà toute passée."),
+        ("Phases", "montée : la surface qui contribue s'étend ; palier : tout le bassin versant "
+                   "contribue, Q = Q₀ ; intermédiaire (pluie plus courte que t_c) : l'eau des "
+                   "zones les plus proches a déjà fini d'arriver alors que celle des plus "
+                   "éloignées n'arrive pas encore — seule une bande du bassin versant "
+                   "contribue ; décrue : la pluie a cessé, la surface qui contribue se "
+                   "réduit."),
+    ]
+    return termes
 
 
 def equations(versant) -> Equations:
@@ -658,7 +755,7 @@ def equations(versant) -> Equations:
             ("ailleurs", "", "Q = 0"),
         ], ["Pointe : Q₀, pendant toute la pluie."])]
         notes.append("Volume : V = Q₀ · 60 · D / 1000 = k · h · S_active / 1000 [m³].")
-        return Equations(donnees, cas, notes)
+        return Equations(donnees, cas, notes, notations(versant))
 
     donnees.append(f"t_c = {n(tc)} min ; u = {t_moins_r} / {n(tc)} ; d = D / {n(tc)}")
     donnees.append(f"{expression_a(rho)} pour 0 ≤ u ≤ 1 ; a(u) = 0 si u ≤ 0, a(u) = 1 si u ≥ 1"
@@ -711,7 +808,7 @@ def equations(versant) -> Equations:
                  "soit la forme.")
     notes.append("Le moteur intègre ces fonctions par paliers dont chacun porte le débit moyen "
                  "exact de son intervalle (primitive connue de a) : les volumes sont conservés.")
-    return Equations(donnees, cas, notes)
+    return Equations(donnees, cas, notes, notations(versant))
 
 
 def expression_pointe(rho: float) -> str:

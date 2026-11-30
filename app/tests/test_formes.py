@@ -83,6 +83,80 @@ class TestIsochrones(unittest.TestCase):
             self.assertTrue(all(b >= a for a, b in zip(valeurs, valeurs[1:])))
 
 
+class TestNotations(unittest.TestCase):
+    """Chaque terme des équations est expliqué — a(u), u, d… — et l'explication
+    suit le bassin versant : sa forme, son décalage."""
+
+    def _versant(self, loi, retard=0.0):
+        s = exemple.systeme_demonstration()
+        bv = s.bassins_versants[0]
+        bv.loi_concentration, bv.tc_min = loi, 30.0
+        if loi == c.LOI_TRAPEZE:
+            bv.largeur_exutoire_m, bv.largeur_amont_m, bv.longueur_bv_m = 10.0, 30.0, 100.0
+        bv.retard_actif, bv.retard_min = retard > 0, retard
+        s.synchroniser()
+        return bv
+
+    def test_chaque_terme_est_defini(self):
+        communs = ["t", "D", "h(D)", "i(D)", "S_active", "k", "Q₀", "Q(t)"]
+        concentration_ = ["t_c", "u = ", "a(u)", "d = D / t_c", "a(u) − a(u − d)", "Phases"]
+        for loi in (c.LOI_AUCUNE, c.LOI_LINEAIRE, c.LOI_PARABOLIQUE, c.LOI_RETRECISSEMENT,
+                    c.LOI_TRAPEZE):
+            for retard in (0.0, 10.0):
+                eq = c.equations(self._versant(loi, retard))
+                symboles = [sym for sym, _ in eq.notations]
+                attendus = (communs + (["r"] if retard else [])
+                            + (concentration_ if loi != c.LOI_AUCUNE else [])
+                            + (["ρ = b₀ / (b₀ + b₁)"] if loi == c.LOI_TRAPEZE else []))
+                for terme in attendus:
+                    self.assertTrue(any(sym.startswith(terme) for sym in symboles),
+                                    f"{loi}, r = {retard} : « {terme} » non défini")
+                if not retard:
+                    self.assertNotIn("r", symboles)
+                if loi == c.LOI_AUCUNE:
+                    self.assertFalse(any(sym.startswith("a(u)") for sym in symboles))
+                for _, sens in eq.notations:
+                    self.assertGreater(len(sens), 15)
+
+    def test_u_et_a_selon_le_bassin_versant(self):
+        sens = dict(c.equations(self._versant(c.LOI_PARABOLIQUE, 8.0)).notations)
+        self.assertIn("u = (t − r) / t_c", sens)
+        self.assertIn("a(u) = u²", sens["a(u)"])
+        self.assertIn("s'élargit vers l'amont", sens["a(u)"])
+        self.assertIn("t − r − D et t − r", sens["a(u) − a(u − d)"])
+        sens = dict(c.equations(self._versant(c.LOI_LINEAIRE)).notations)
+        self.assertIn("u = t / t_c", sens)
+        self.assertIn("a(u) = u :", sens["a(u)"])
+        self.assertIn("t − D et t", sens["a(u) − a(u − d)"])
+        sens = dict(c.equations(self._versant(c.LOI_RETRECISSEMENT)).notations)
+        self.assertIn("a(u) = 2u − u²", sens["a(u)"])
+
+    def test_liste_complete_pour_les_rapports(self):
+        symboles = [sym for sym, _ in c.notations()]
+        for terme in ("r", "t_c", "u = (t − r) / t_c", "a(u)", "ρ = b₀ / (b₀ + b₁)",
+                      "d = D / t_c"):
+            self.assertIn(terme, symboles)
+        sens = dict(c.notations())
+        # Sans bassin versant, les trois formes usuelles sont données.
+        for forme in ("a = u pour", "a = u² s'il", "a = 2u − u² s'il"):
+            self.assertIn(forme, sens["a(u)"])
+
+    def test_ecran_des_equations(self):
+        import flet as ft
+        from bassin.ui.vues.versants import VueVersants
+        from test_ui import _rechercher
+
+        bloc = VueVersants._bloc_equations(self._versant(c.LOI_PARABOLIQUE, 8.0))
+        textes = [t.value for t in _rechercher(bloc, ft.Text) if t.value]
+        self.assertIn("Ce que désignent les termes", textes)
+        spans = [sp.text for t in _rechercher(bloc, ft.Text) for sp in (t.spans or [])]
+        for terme in ("a(u)", "u = (t − r) / t_c", "d = D / t_c", "r"):
+            self.assertIn(terme, spans)
+        # Les termes viennent avant les formules qu'ils expliquent.
+        self.assertLess(textes.index("Ce que désignent les termes"),
+                        textes.index("Avec les valeurs de ce bassin versant"))
+
+
 class TestEquations(unittest.TestCase):
     """Les phases annoncées sont bien Q(t), et la pointe est bien le maximum."""
 

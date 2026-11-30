@@ -516,15 +516,17 @@ AIDE: List[Chapitre] = [
                    "d'amenée), encodé ou calculé (L / V de la conduite).",
                    "Schéma du bassin vu en plan et allure du débit envoyé, mis à jour à la "
                    "saisie.",
-                   "« Équations de Q(t) » : le débit par morceaux (montée, palier ou phase "
-                   "intermédiaire, décrue), avec les valeurs du bassin versant.",
+                   "« Équations de Q(t) » : ce que désigne chaque terme, puis le débit par "
+                   "morceaux (montée, palier ou phase intermédiaire, décrue), avec les valeurs "
+                   "du bassin versant.",
                    "Fenêtre « Débits » : débit de pointe maximal et durée de pluie qui le "
                    "produit."),
                 _i("grand_options", "Volet « Grand bassin versant » d'un quartier de 6 ha : k de "
                                     "Gaudin (0,894), forme parabolique, t_c = 25 min, décalage "
                                     "8 min."),
                 _i("grand_equations", "Plan du bassin, allure du débit envoyé et équations de "
-                                      "Q(t) par morceaux, avec les valeurs du bassin versant."),
+                                      "Q(t) : d'abord ce que désigne chaque terme (a(u), u, d…), "
+                                      "puis les formules avec les valeurs du bassin versant."),
             ], onglet="Bassins versants"),
             Rubrique("Exemple : débit de pointe d'un quartier de 6 ha", [
                 _t("Quartier à Bütgenbach, T = 25 ans : 2 ha de toitures et voiries (C = 1,0) "
@@ -711,9 +713,10 @@ AIDE: List[Chapitre] = [
                    "min, L en m, I en m/m) ; elle peut servir à encoder t_c directement."),
             ]),
             Rubrique("Grands bassins versants : hydrogramme", [
-                _t("Méthode des isochrones, vitesse d'écoulement uniforme : au temps τ depuis "
-                   "le début de la pluie contribue la surface située à moins de (τ/t_c) · L de "
-                   "l'exutoire. Pour une largeur variant de b₀ (exutoire) à b₁ (amont) :"),
+                _t("Méthode des isochrones, vitesse d'écoulement uniforme : τ minutes après "
+                   "l'arrivée des premières eaux, contribue la surface située à moins de "
+                   "(τ/t_c) · L de la sortie du bassin versant (L : sa longueur). Pour une "
+                   "largeur variant de b₀ (à la sortie) à b₁ (à l'amont) :"),
                 _f("a(u) = 2ρ · u + (1 − 2ρ) · u²      u = τ / t_c,  ρ = b₀ / (b₀ + b₁)",
                    "rectangle a = u ; s'élargissant a = u² ; se rétrécissant a = 2u − u²",
                    "Q(t) = Q₀ · [a((t − r)/t_c) − a((t − r − D)/t_c)],   Q₀ = k · i(D) · "
@@ -729,6 +732,9 @@ AIDE: List[Chapitre] = [
                    "Le volume ruisselé reste k · h · S_active : la forme ne fait qu'étaler "
                    "l'eau dans le temps. Le calcul intègre par paliers portant chacun le débit "
                    "moyen exact de son intervalle."),
+                _t("Ce que désignent les termes (repris, avec les valeurs du bassin versant, "
+                   "sous « Équations de Q(t) ») :"),
+                _l(*[f"{symbole} : {sens}" for symbole, sens in concentration.notations()]),
             ]),
             Rubrique("Limites et précautions", [
                 _l("Formule rationnelle : en général limitée à quelques dizaines d'hectares ; "

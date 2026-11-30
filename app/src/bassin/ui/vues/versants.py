@@ -435,10 +435,13 @@ class VueVersants(Vue):
         ]
         if loi != concentration.LOI_AUCUNE:
             bloc_tc.append(self.texte_derive(
-                lambda: ("Méthode des isochrones, vitesse d'écoulement uniforme : au temps τ, "
-                         "contribue la surface située à moins de (τ / t_c) · L de l'exutoire. "
-                         f"Loi retenue : {concentration.expression_a(versant.rho_forme)}, "
-                         "avec u = τ / t_c."),
+                lambda: ("Méthode des isochrones, vitesse d'écoulement uniforme : τ minutes "
+                         "après l'arrivée des premières eaux, contribue la surface située à "
+                         "moins de (τ / t_c) · L de la sortie du bassin versant (L : sa "
+                         "longueur). Loi retenue : "
+                         f"{concentration.expression_a(versant.rho_forme)}, où a est la part "
+                         "de la surface active qui contribue et u = τ / t_c. Détail des "
+                         "termes : « Équations de Q(t) »."),
                 size=11.5, color=theme.GRIS, no_wrap=False))
         if loi == concentration.LOI_TRAPEZE:
             bloc_tc.append(ft.ResponsiveRow([
@@ -635,11 +638,26 @@ class VueVersants(Vue):
                       ft.TextSpan(expression)]
             return ft.Text(spans=spans, size=12.5, selectable=True, no_wrap=False)
 
+        def intertitre(texte: str) -> ft.Control:
+            return ft.Text(texte, size=13, weight=ft.FontWeight.W_700, color=theme.BLEU)
+
+        def terme(symbole: str, sens: str) -> ft.Control:
+            # En une phrase qui se replie : sur téléphone, une colonne réservée au
+            # symbole ne laisserait au sens qu'une bande étroite.
+            return ft.Text(spans=[ft.TextSpan(symbole, ft.TextStyle(weight=ft.FontWeight.W_700)),
+                                  ft.TextSpan(f" : {sens}")],
+                           size=12, selectable=True, no_wrap=False)
+
         lignes: List[ft.Control] = [
             ft.Text("Pluie de projet en bloc, de durée D et d'intensité constante "
                     "i(D) = h(D) / D ; t en min depuis le début de la pluie. Le débit envoyé "
-                    "vaut Q(t) = Q₀ · [a(u) − a(u − d)], fonction définie par morceaux :",
+                    "vaut Q(t) = Q₀ · [a(u) − a(u − d)], fonction définie par morceaux.",
                     size=12.5, no_wrap=False),
+            intertitre("Ce que désignent les termes"),
+            ft.Container(ft.Column([terme(*t) for t in eq.notations], spacing=5),
+                         padding=ft.padding.only(left=8, top=2, bottom=4),
+                         border=ft.border.only(left=ft.BorderSide(3, theme.BLEU_CLAIR))),
+            intertitre("Avec les valeurs de ce bassin versant"),
             *[ft.Text(d, size=12, color=theme.ARDOISE, selectable=True, no_wrap=False)
               for d in eq.donnees],
         ]

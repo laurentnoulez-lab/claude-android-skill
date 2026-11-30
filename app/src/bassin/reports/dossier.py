@@ -393,6 +393,11 @@ METHODE_GRANDS_BASSINS = (
     "l'intégration de cet hydrogramme, ajouté au ruissellement des autres bassins versants.")
 
 
+def notations_grands_bassins() -> List[str]:
+    """Ce que désigne chaque terme de la méthode, une ligne par terme."""
+    return [f"{symbole} : {sens}" for symbole, sens in concentration.notations()]
+
+
 def grands_bassins(dossier: "Dossier") -> List[Tuple[str, List[str]]]:
     """Bassins versants étendus raccordés à l'ouvrage décrit, avec leurs options."""
     systeme = dossier.systeme

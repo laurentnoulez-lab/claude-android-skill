@@ -11,7 +11,7 @@ from ..core import reseau as reseau_mod
 from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .docx_writer import Cellule, DocxBuilder
-from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS,
+from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, notations_grands_bassins,
                       debits_sans_ouvrage, graphique_exutoire, graphique_pointe_exutoire,
                       methode_pointe_exutoire, note_pointes_versants, pointe_sans_ouvrage,
                       pointes_versants_sans_ouvrage, rang_pointe, sans_ouvrage,
@@ -318,6 +318,7 @@ def _w_donnees(doc, dossier, titre, sous_titre, reseau=False, chapitres=()):
     if etendus:
         sous_titre("Bassins versants étendus")
         doc.paragraphe(METHODE_GRANDS_BASSINS)
+        _w_notations(doc)
         for nom, lignes_bv in etendus:
             doc.paragraphe(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", puce=True)
         for avis in avertissements_grands_bassins(dossier):
@@ -678,6 +679,13 @@ ECRIVAINS_OUVRAGE = {
 }
 
 
+def _w_notations(doc) -> None:
+    """Ce que désigne chaque terme de la méthode des grands bassins versants."""
+    doc.paragraphe("Ce que désignent les termes :", gras=True, taille=17, couleur="475569")
+    for ligne in notations_grands_bassins():
+        doc.paragraphe(ligne, puce=True, taille=16, couleur="475569")
+
+
 def _ecrire_sans_ouvrage(dossier: Dossier, chemin: str) -> str:
     """Projet sans bassin d'orage : un dossier des débits, pas de dimensionnement."""
     from ..core import concentration
@@ -703,6 +711,9 @@ def _ecrire_sans_ouvrage(dossier: Dossier, chemin: str) -> str:
     doc.titre1("1. Bassins versants")
     lignes = synthese_versants(dossier)
     doc.tableau(_cellules(lignes, {len(lignes) - 1: BLEU}), largeurs=[3.7, 3.7, 2.1, 1.8, 2.4, 2.3])
+    if any(bv.grand_bassin for bv in s.versants_a_l_exutoire()):
+        doc.paragraphe(METHODE_GRANDS_BASSINS, taille=17, couleur="475569")
+        _w_notations(doc)
     for bv in s.versants_a_l_exutoire():
         if bv.grand_bassin:
             doc.paragraphe(f"« {bv.nom} » : " + " ; ".join(concentration.details(bv)) + ".",

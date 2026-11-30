@@ -203,6 +203,33 @@ class TestCasParticuliers(unittest.TestCase):
         self.assertNotIn("Débit de pointe maximal", texte)
 
 
+class TestNotationsDansLesRapports(unittest.TestCase):
+    """Les termes de la méthode des grands bassins versants sont expliqués dans
+    les dossiers, comme à l'écran."""
+
+    def test_pdf_et_word(self):
+        d = dossier_de(trois_bassins_versants())
+        with tempfile.TemporaryDirectory() as dossier:
+            pdf = re.sub(r"\s+", " ", texte_pdf(pdf_report.ecrire(d, os.path.join(dossier, "d.pdf"))))
+            word = _texte_word(docx_report.ecrire(d, os.path.join(dossier, "d.docx")))
+        for texte in (pdf, word):
+            self.assertIn("Ce que désignent les termes", texte)
+            self.assertIn("fraction de la surface active située à moins de u", texte)
+            self.assertIn("durée de la pluie rapportée au temps de concentration", texte)
+
+    def test_dossier_d_un_reseau(self):
+        s = exemple.systeme_demonstration()
+        bv = s.bassins_versants[0]
+        bv.loi_concentration, bv.tc_min = "parabolique", 20.0
+        s.synchroniser()
+        d = dossier_de(s)
+        with tempfile.TemporaryDirectory() as dossier:
+            pdf = texte_pdf(pdf_report.ecrire(d, os.path.join(dossier, "d.pdf")))
+            word = _texte_word(docx_report.ecrire(d, os.path.join(dossier, "d.docx")))
+        self.assertIn("Ce que désignent les termes", pdf)
+        self.assertIn("Ce que désignent les termes", word)
+
+
 class TestOngletRapport(unittest.TestCase):
     """Le récapitulatif de l'onglet Rapport annonçait « le bassin d'orage du
     projet », un scénario et un volume pour un projet qui n'en a pas."""
