@@ -249,12 +249,12 @@ class TestInterface(unittest.TestCase):
 
     def test_toutes_les_variantes(self):
         bv = self.etat.systeme.bassins_versants[0]
-        for k_mode in ("gaudin", "manuel"):
+        for k_mode in ("gaudin", "manuel", "gaudin_reseau", "fruhling"):
             for loi in ("aucune", "lineaire", "parabolique"):
                 for calcule in (False, True):
                     bv.k_actif, bv.k_mode = True, k_mode
                     bv.loi_concentration, bv.tc_min, bv.tc_calcule = loi, 30.0, calcule
-                    bv.tc_longueur_m = 900.0
+                    bv.tc_longueur_m, bv.longueur_bv_m = 900.0, 400.0
                     bv.retard_actif, bv.retard_calcule, bv.retard_min = True, calcule, 12.0
                     bv.retard_longueur_m = 600.0
                     self.etat.invalider()

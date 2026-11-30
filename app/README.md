@@ -20,9 +20,14 @@ Options **« grand bassin versant »**, réglées bassin versant par bassin vers
 Bassins versants, volet repliable « Grand bassin versant ») et **toutes désactivées par
 défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pro 2.0.
 
-* **Coefficient d'inégale répartition de la pluie k** : formule de Gaudin
-  k = S^-0,0625 (S = surface totale du bassin versant en ha, k = 1 jusqu'à 1 ha) ou
-  valeur encodée, appliqué jusqu'à une durée de pluie choisie (60 min par défaut).
+* **Coefficient d'inégale répartition de la pluie k** (cours ISILL, p. 2.16), appliqué
+  jusqu'à une durée de pluie choisie (60 min par défaut) :
+  * Gaudin k = S^-0,0625 sur la surface du bassin versant (k = 1 jusqu'à 1 ha) ;
+  * Gaudin sur **tout le bassin drainé** au point de rejet, ouvrages amont compris —
+    « K correspondant à l'ensemble du bassin » (ISILL §8.6) ;
+  * Frühling (préconisé par M. Nonclercq) : k = 1 − 0,005·√L (bassin ramassé) ou
+    1 − 0,006·√(L/2) (allongé, largeur moyenne S/L ≤ L/2), borné à 0,75 ≤ k ≤ 1 ;
+  * valeur encodée.
 * **Temps de concentration** — méthode des isochrones, vitesse d'écoulement uniforme
   (u = t / t_c) ; surface contributive a(u) selon la forme du bassin versant :
   * **linéaire** a = u — bassin rectangulaire uniforme ;
@@ -54,6 +59,15 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
   semi-urbain ou rural ; V_ev = (1 à 1,5)·C·√p ; vitesse en collecteur 0,6 à 4,5 m/s) et
   avertissements quand k descend sous 0,75 (borne de Nonclercq) ou s'applique au-delà
   des averses d'orage (90 à 120 min). La formule de Gaudin reproduit le tableau du cours.
+* **Audit n° 5 — grands bassins versants** (`tests/test_audit_isill_astee.py`) : tableaux
+  de Gaudin et de Frühling du cours ISILL, hydrogramme d'un bassin uniforme (§8.3 à §8.5 :
+  Q_max = i·k·S·C·min(t_p, t_c)/t_c, base t_p + t_c, pluie déterminante = t_c), réseau de
+  bassins secondaires décalés (§8.6), exemple de formule rationnelle et forme fermée de
+  la méthode des pluies du mémento ASTEE 2017 (§III.6, éq. 13 à 16), grand bassin rural
+  de 80 ha contre un intégrateur indépendant. Avertissements tirés de l'ASTEE : durée
+  critique au-delà de 24 h (marge de l'ordre de 20 %), bassin versant au-delà de quelques
+  dizaines d'hectares (domaine de la formule rationnelle, vérification « pluie de longue
+  durée » du cours ISILL).
 * **Audit d'ingénieur** : 54 contrôles calculés à la main (pluies, quatre scénarios,
   minima, ajutage, bassin réel, table QDF, réseau en cascade, grands bassins versants)
   contre la fiche GTI officielle et le cours — écart maximal 0,04 %. Les cas essentiels

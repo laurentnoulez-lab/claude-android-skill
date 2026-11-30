@@ -5,6 +5,9 @@ from __future__ import annotations
 import re
 
 _DECIMALE = re.compile(r"(?<=\d)\.(?=\d)")
+#: Références documentaires et numéros de version, à ne pas convertir :
+#: « §8.6 », « § 8.6 », « p. 2.23 », « III.7.1.3.1 », « 3.0.0 ».
+_REFERENCE = re.compile(r"§\s?[IVX]*\.?\d+(?:\.\d+)+|\bp\.\s?\d+\.\d+|\d+(?:\.\d+){2,}")
 
 
 def fr(texte: str) -> str:
@@ -13,7 +16,12 @@ def fr(texte: str) -> str:
     Seul un point encadré par deux chiffres est converti : les notations
     scientifiques (1e-5), les puces et la ponctuation restent intactes.
     """
-    return _DECIMALE.sub(",", texte)
+    if "." not in texte:
+        return texte
+    # Les références ne sont pas des nombres : « §8.6 », « p. 2.23 »,
+    # « III.7.1.3.1 », « 3.0.0 » gardent leurs points.
+    protege = _REFERENCE.sub(lambda m: m.group(0).replace(".", "\0"), texte)
+    return _DECIMALE.sub(",", protege).replace("\0", ".")
 
 
 def nombre(valeur: float, decimales: int = 1, unite: str = "") -> str:

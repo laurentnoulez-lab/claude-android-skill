@@ -126,7 +126,20 @@ class BassinVersant:
         if self.k_mode == "manuel":
             k = self.k_manuel
             return min(max(k, 0.0), 1.0) if k == k else 1.0
+        if self.k_mode == concentration.K_FRUHLING:
+            return concentration.k_fruhling(self.longueur_bv_m, self.aire_totale_m2)
+        if self.k_mode == concentration.K_GAUDIN_RESEAU:
+            return concentration.k_gaudin(self.surface_drainee_m2)
         return concentration.k_gaudin(self.aire_totale_m2)
+
+    @property
+    def surface_drainee_m2(self) -> float:
+        """Surface totale drainée au point où se rejette ce bassin versant :
+        lui-même, les autres bassins versants du même point et tous ceux qui
+        y parviennent par des ouvrages amont. Tenue à jour par
+        :meth:`Systeme.synchroniser` ; à défaut, sa propre surface."""
+        s = getattr(self, "_surface_drainee_m2", 0.0)
+        return s if s > 0 else self.aire_totale_m2
 
     @property
     def tc_effectif_min(self) -> float:
@@ -386,6 +399,15 @@ class Systeme:
         """Surface incidente totale des bassins versants situés en amont."""
         return sum(self.aire_de(a.id) for a in self.amonts_transitifs(identifiant))
 
+    def aire_drainee_m2(self, point: str) -> float:
+        """Surface totale (incidente) qui parvient à un point du réseau : un
+        ouvrage (ses bassins versants et tous ceux de l'amont) ou l'exutoire."""
+        if point == VERS_EXUTOIRE:
+            return self.aire_routee_m2
+        if self.ouvrage(point) is None:
+            return 0.0
+        return self.aire_de(point) + self.aire_amont_m2(point)
+
     def aire_de(self, identifiant: str) -> float:
         return sum(bv.aire_totale_m2 for bv in self.versants_de(identifiant))
 
@@ -515,6 +537,10 @@ class Systeme:
             self.ouvrage_courant = self.ouvrages[0].id
         self.normaliser_pluie()
         self.assainir()
+        # Surface drainée au point de rejet de chaque bassin versant : elle sert
+        # au k de Gaudin « tout le bassin drainé » (cours ISILL, §8.6).
+        for bv in self.bassins_versants:
+            bv._surface_drainee_m2 = self.aire_drainee_m2(bv.bassin_id)
         noeuds = self.noeuds()
         if not self.ouvrages:
             e = self.sans_ouvrage.etude
@@ -745,6 +771,8 @@ def _options_hors_domaine(versant: BassinVersant) -> List[str]:
             champs.append("k_manuel")
     if versant.loi_concentration == concentration.LOI_TRAPEZE:
         champs += ["largeur_exutoire_m", "largeur_amont_m", "longueur_bv_m"]
+    elif versant.k_actif and versant.k_mode == concentration.K_FRUHLING:
+        champs.append("longueur_bv_m")
     if versant.loi_concentration in concentration.LOIS_DE_FORME:
         champs += (["tc_ev_min", "tc_longueur_m", "tc_vitesse_ms"] if versant.tc_calcule
                    else ["tc_min"])

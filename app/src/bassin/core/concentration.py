@@ -128,14 +128,49 @@ def _a(u: float, rho: float) -> float:
     return 2.0 * rho * u + (1.0 - 2.0 * rho) * u * u
 
 
-#: Formules du coefficient d'inégale répartition.
+#: Formules du coefficient d'inégale répartition (cours ISILL, p. 2.16).
 K_GAUDIN = "gaudin"
+#: Gaudin sur toute la surface drainée au point de rejet du bassin versant :
+#: « K : coefficient d'inégale répartition spatiale de pluie correspondant à
+#: l'ensemble du bassin » (cours ISILL, §8.6).
+K_GAUDIN_RESEAU = "gaudin_reseau"
+#: Frühling, que M. Nonclercq préconise avec 0,75 ≤ k ≤ 1.
+K_FRUHLING = "fruhling"
 K_MANUEL = "manuel"
 
 LIBELLES_K = {
-    K_GAUDIN: "Gaudin  k = S^-0,0625 (S en ha)",
+    K_GAUDIN: "Gaudin — ce bassin versant",
+    K_GAUDIN_RESEAU: "Gaudin — tout le bassin drainé (ISILL §8.6)",
+    K_FRUHLING: "Frühling — longueur L (Nonclercq)",
     K_MANUEL: "Valeur encodée",
 }
+
+#: Bornes de Frühling préconisées par M. Nonclercq (cours ISILL, p. 2.16).
+K_FRUHLING_MIN = 0.75
+
+
+def k_fruhling_detail(longueur_m: float, surface_m2: float) -> Tuple[float, float, bool, bool]:
+    """Frühling (cours ISILL, p. 2.16) : (k retenu, k brut, allongé ?, borné ?).
+
+    Bassin ramassé : ``k = 1 − 0,005·√L`` ; allongé, c'est-à-dire de largeur
+    moyenne S/L au plus égale à L/2 : ``k = 1 − 0,006·√(L/2)`` ; L, longueur du
+    bassin versant en m. Le tableau du cours en découle (L = √S pour un bassin
+    carré, L = √(2S) pour une largeur L/2…). M. Nonclercq borne k entre 0,75
+    et 1.
+    """
+    L = max(float(longueur_m), 0.0)
+    if L <= 0 or surface_m2 <= 0:
+        return 1.0, 1.0, False, False
+    # Largeur L/2 : la colonne (2) du tableau du cours applique déjà la
+    # formule du bassin allongé.
+    allonge = surface_m2 / L <= L / 2.0 * (1.0 + 1e-9)
+    brut = 1.0 - 0.006 * (L / 2.0) ** 0.5 if allonge else 1.0 - 0.005 * L ** 0.5
+    k = min(max(brut, K_FRUHLING_MIN), 1.0)
+    return k, brut, allonge, k != brut
+
+
+def k_fruhling(longueur_m: float, surface_m2: float) -> float:
+    return k_fruhling_detail(longueur_m, surface_m2)[0]
 
 #: Durée de pluie au-delà de laquelle k ne s'applique plus, par défaut [min].
 DUREE_K_DEFAUT_MIN = 60.0
@@ -424,9 +459,20 @@ def details(versant) -> List[str]:
         k = versant.k_applique
         if versant.k_mode == K_MANUEL:
             origine = "valeur encodée"
+        elif versant.k_mode == K_FRUHLING:
+            _, brut, allonge, borne = k_fruhling_detail(versant.longueur_bv_m,
+                                                        versant.aire_totale_m2)
+            largeur = (versant.aire_totale_m2 / versant.longueur_bv_m
+                       if versant.longueur_bv_m > 0 else 0.0)
+            origine = (f"Frühling, L = {nombre(versant.longueur_bv_m, 0)} m, largeur moyenne "
+                       f"S/L = {nombre(largeur, 0)} m : bassin "
+                       f"{'allongé' if allonge else 'ramassé'}"
+                       + (f", {nombre(brut, 3)} ramené à la borne 0,75" if borne else ""))
         else:
-            ha = versant.aire_totale_m2 / 1e4
-            origine = (f"Gaudin, S = {nombre(ha, 2)} ha" if ha > 1.0
+            reseau_ = versant.k_mode == K_GAUDIN_RESEAU
+            ha = (versant.surface_drainee_m2 if reseau_ else versant.aire_totale_m2) / 1e4
+            quoi = "tout le bassin drainé" if reseau_ else "ce bassin versant"
+            origine = (f"Gaudin, S = {nombre(ha, 2)} ha ({quoi})" if ha > 1.0
                        else f"Gaudin, S = {nombre(ha, 2)} ha ≤ 1 ha : aucune réduction")
         lignes.append(f"Inégale répartition : k = {nombre(k, 3)} ({origine}), appliqué aux "
                       f"pluies de {nombre(max(versant.k_duree_max_min, 0.0), 0)} min au plus")
@@ -461,8 +507,32 @@ DUREE_ORAGE_MAX_MIN = 120.0
 
 
 def avertissements(versant) -> List[str]:
-    """Réglages admis mais douteux : k (cours ISILL) puis forme du bassin versant."""
-    return avertissements_k(versant) + avertissements_forme(versant)
+    """Réglages admis mais douteux : k (cours ISILL), domaine de la méthode
+    (mémento ASTEE), forme du bassin versant."""
+    return (avertissements_k(versant) + avertissements_domaine(versant)
+            + avertissements_forme(versant))
+
+
+#: Au-delà, la formule rationnelle sort de son domaine d'emploi habituel :
+#: « quelques dizaines d'hectares » (mémento ASTEE 2017, §III.7.1.3.1).
+SURFACE_RATIONNELLE_MAX_HA = 50.0
+
+
+def avertissements_domaine(versant) -> List[str]:
+    """Bassin versant au-delà du domaine d'emploi de la formule rationnelle."""
+    from ..formats import nombre
+
+    ha = versant.aire_totale_m2 / 1e4
+    if ha <= SURFACE_RATIONNELLE_MAX_HA:
+        return []
+    nom = versant.nom or versant.id
+    return [
+        f"« {nom} » couvre {nombre(ha, 0)} ha. Le mémento ASTEE 2017 (§III.7.1.3.1) limite en "
+        "général la formule rationnelle à quelques dizaines d'hectares : au-delà, elle "
+        "surestime les débits. Les options « grand bassin versant » (k, t_c) en corrigent une "
+        "partie. Le cours ISILL (§8.6) demande aussi, pour un bassin étendu, de vérifier une "
+        "pluie de longue durée (plus de 90 à 120 min) avec les coefficients de ruissellement "
+        "« sol gelé ou détrempé » (p. 2.23) et k = 1."]
 
 
 def avertissements_k(versant) -> List[str]:
@@ -476,6 +546,9 @@ def avertissements_k(versant) -> List[str]:
 
     nom = versant.nom or versant.id
     messages: List[str] = []
+    if versant.k_actif and versant.k_mode == K_FRUHLING and versant.longueur_bv_m <= 0:
+        messages.append(f"« {nom} » : la formule de Frühling demande la longueur du bassin "
+                        "versant L ; sans elle, k vaut 1.")
     if versant.k_actif:
         k = versant.k_applique
         if k < K_MINIMUM_RECOMMANDE:

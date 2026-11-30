@@ -549,6 +549,16 @@ def _controles(projet: Projet, res: Resultat, scenario: str) -> None:
                 "La surface d'infiltration atteint déjà 10 % de la surface de référence : "
                 "le GTI admet ce cas comme un maximum raisonnable (rejet complémentaire a prévoir)."
             )
+    if res.dimensionnable and res.duree_critique_min > 1440:
+        # Mémento ASTEE 2017, §III.6 : « Pour des Tm supérieurs à 24 heures,
+        # c'est-à-dire un débit de fuite très faible (inférieur ou égal à
+        # 2 l/s/ha), cette méthode peut sous-dimensionner le volume de stockage.»
+        res.messages.append(
+            f"Durée de pluie critique de {res.duree_critique_hm}, au-delà de 24 h : le mémento "
+            "ASTEE 2017 (§III.6) signale qu'avec un débit de fuite aussi faible (de l'ordre de "
+            "2 l/s/ha ou moins), la méthode des pluies peut sous-dimensionner le volume. Il "
+            "conseille une marge de l'ordre de 20 % ou une vérification par la méthode des "
+            "volumes (chronique de pluies).")
     for message in valeurs_hors_domaine(projet):
         # Une grandeur hors de son domaine physique n'est pas une hypothèse
         # audacieuse : c'est une saisie fausse, et le résultat qui en découle

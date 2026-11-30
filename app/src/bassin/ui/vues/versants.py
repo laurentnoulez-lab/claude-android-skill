@@ -406,11 +406,15 @@ class VueVersants(Vue):
                                                 "", "0 < k ≤ 1", decimales=3, col=colonne,
                                                 on_valide=self.maj_resultats, domaine="k_manuel"))
             else:
+                if (versant.k_mode == concentration.K_FRUHLING
+                        and versant.loi_concentration != concentration.LOI_TRAPEZE):
+                    ligne.append(theme.champ_nombre(
+                        "Longueur du bassin versant L", versant.longueur_bv_m,
+                        nombre_("longueur_bv_m"), "m", "de l'exutoire au point le plus éloigné",
+                        decimales=0, col=colonne, on_valide=self.maj_resultats,
+                        domaine="longueur_bv_m"))
                 ligne.append(ft.Container(self.texte_derive(
-                    lambda: theme.fr(
-                        f"k = {versant.k_applique:.3f} pour S = "
-                        f"{versant.aire_totale_m2 / 1e4:.2f} ha (surface totale)"
-                        + ("" if versant.aire_totale_m2 > 1e4 else " : aucune réduction sous 1 ha")),
+                    lambda: self._texte_k(versant),
                     size=13, weight=ft.FontWeight.W_600, color=theme.BLEU, no_wrap=False),
                     col=colonne, padding=ft.padding.only(top=10)))
             ligne.append(theme.champ_nombre(
@@ -535,7 +539,8 @@ class VueVersants(Vue):
                 size=12.5, weight=ft.FontWeight.W_600, color=theme.BLEU))
 
         conseils = self.bloc_derive(lambda: ft.Column(
-            [theme.message(m, "alerte") for m in concentration.avertissements_k(versant)],
+            [theme.message(m, "alerte") for m in concentration.avertissements_k(versant)]
+            + [theme.message(m, "info") for m in concentration.avertissements_domaine(versant)],
             spacing=6))
         # Le schéma suit le choix de l'utilisateur dès qu'il est fait — avant que
         # t_c ou r soient encodés, il montre déjà la forme qu'ils prendront — et
@@ -574,6 +579,33 @@ class VueVersants(Vue):
         if voir_equations:
             controles.append(self.bloc_derive(lambda: self._bloc_equations(versant)))
         return ft.Column(controles, spacing=10)
+
+    def _texte_k(self, versant: BassinVersant) -> str:
+        """k retenu et d'où il vient, selon la formule choisie."""
+        k = versant.k_applique
+        if versant.k_mode == concentration.K_FRUHLING:
+            if versant.longueur_bv_m <= 0:
+                return "Encodez la longueur L du bassin versant (k = 1 en attendant)."
+            _, brut, allonge, borne = concentration.k_fruhling_detail(
+                versant.longueur_bv_m, versant.aire_totale_m2)
+            formule = "1 − 0,006·√(L/2)" if allonge else "1 − 0,005·√L"
+            texte = (f"k = {formule} = {theme.nombre(k, 3)} — bassin "
+                     f"{'allongé (largeur moyenne S/L ≤ L/2)' if allonge else 'ramassé'}")
+            if borne:
+                texte += f" ; {theme.nombre(brut, 3)} ramené à 0,75 (borne de Nonclercq)"
+            if versant.loi_concentration == concentration.LOI_TRAPEZE:
+                texte += " ; L : longueur encodée pour le trapèze"
+            return texte
+        if versant.k_mode == concentration.K_GAUDIN_RESEAU:
+            point = self.etat.systeme.ouvrage(versant.bassin_id)
+            ou = (f"« {point.nom} »" if point is not None else "l'exutoire")
+            ha = versant.surface_drainee_m2 / 1e4
+            return theme.fr(f"k = S^-0,0625 = {k:.3f} pour S = {ha:.2f} ha : tout le bassin "
+                            f"drainé jusqu'à {ou}"
+                            + ("" if ha > 1 else " — aucune réduction sous 1 ha"))
+        ha = versant.aire_totale_m2 / 1e4
+        return theme.fr(f"k = S^-0,0625 = {k:.3f} pour S = {ha:.2f} ha (ce bassin versant)"
+                        + ("" if ha > 1 else " : aucune réduction sous 1 ha"))
 
     @staticmethod
     def _texte_trapeze(versant: BassinVersant) -> str:
