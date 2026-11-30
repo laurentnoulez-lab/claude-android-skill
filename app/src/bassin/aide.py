@@ -576,9 +576,12 @@ AIDE: List[Chapitre] = [
             Rubrique("Projet sans bassin d'orage", [
                 _t("Supprimez tous les bassins d'orage (ou raccordez les bassins versants à "
                    "« l'exutoire, sans bassin d'orage ») : le projet étudie alors les débits. "
-                   "La Synthèse et l'Accueil donnent la pointe maximale à l'exutoire et la "
-                   "pluie qui la produit ; les rapports présentent les débits de pointe durée "
-                   "par durée et les hydrogrammes à l'exutoire."),
+                   "La Synthèse, l'Accueil et les rapports donnent la pointe maximale à "
+                   "l'exutoire et la pluie qui la produit. Les rapports (PDF, Word, Excel) "
+                   "ajoutent la pointe propre de chaque bassin versant et sa part dans celle de "
+                   "l'exutoire, les débits de pointe durée par durée — la pluie la plus "
+                   "défavorable insérée à son rang et surlignée — et les hydrogrammes à "
+                   "l'exutoire, cette pluie en tête."),
                 _t("Exemple, T = 50 ans : un plateau agricole de 12 ha (C = 0,25, forme "
                    "parabolique, t_c = 20 min, décalage 25 min) et un village de 6000 m² "
                    "imperméables, rejetés au ruisseau. Pour une pluie de 30 min (39,8 mm), le "

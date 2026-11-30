@@ -282,7 +282,9 @@ def construire_classeur(dossier: Dossier) -> Workbook:
 
 def _classeur_sans_ouvrage(dossier: Dossier) -> Workbook:
     """Projet sans bassin d'orage : bassins versants et débits à l'exutoire."""
-    from .dossier import debits_sans_ouvrage, synthese_versants
+    from .dossier import (debits_sans_ouvrage, methode_pointe_exutoire, note_pointes_versants,
+                          pointe_sans_ouvrage, pointes_versants_sans_ouvrage, rang_pointe,
+                          synthese_versants)
 
     s = dossier.systeme
     wb = Workbook()
@@ -300,7 +302,41 @@ def _classeur_sans_ouvrage(dossier: Dossier) -> Workbook:
             c = ws.cell(row=ligne, column=1, value=f"« {bv.nom} » — {detail}")
             c.font = Font(italic=True, color="9A3412")
             ligne += 1
-    ligne = _tableau(ws, ligne + 1, debits_sans_ouvrage(dossier), {})
+    pointe = pointe_sans_ouvrage(dossier)
+    if pointe is not None:
+        ligne += 1
+        _titre(ws, f"A{ligne}", "Débit de pointe maximal à l'exutoire", 12)
+        ligne += 1
+        for libelle, valeur, unite in (
+                ("Débit de pointe maximal à l'exutoire", pointe.debit_ls, "l/s"),
+                ("Pluie la plus défavorable : durée", pointe.duree_min, "min"),
+                ("Pluie la plus défavorable : hauteur", pointe.hauteur_mm, "mm"),
+                ("Intensité moyenne de la pluie", pointe.intensite_mmh, "mm/h"),
+                ("Intensité moyenne de la pluie", pointe.intensite_ls_ha, "l/s/ha"),
+                ("Instant de la pointe, depuis le début de la pluie", pointe.instant_min, "min"),
+                ("Volume ruisselé par cette pluie", pointe.volume_m3, "m³")):
+            ws.cell(row=ligne, column=1, value=libelle)
+            c = ws.cell(row=ligne, column=2, value=round(valeur, 3))
+            c.number_format = "0.0"
+            if unite == "l/s" and libelle.startswith("Débit"):
+                ws.cell(row=ligne, column=1).font = Font(bold=True)
+                c.font = Font(bold=True)
+            ws.cell(row=ligne, column=3, value=unite)
+            ligne += 1
+        for texte in methode_pointe_exutoire(pointe):
+            ws.cell(row=ligne, column=1, value=texte).font = Font(italic=True, color="475569")
+            ligne += 1
+        lignes = pointes_versants_sans_ouvrage(dossier)
+        ligne = _tableau(ws, ligne + 1, lignes, {len(lignes) - 1: BLEU_PALE},
+                         colonnes_teintees=[1, 2])
+        note = note_pointes_versants(dossier)
+        if note:
+            ws.cell(row=ligne - 1, column=1, value=note).font = Font(italic=True, color="475569")
+            ligne += 1
+    lignes = debits_sans_ouvrage(dossier)
+    rang = rang_pointe(lignes)
+    ligne = _tableau(ws, ligne + 1, lignes, {rang: ORANGE_PALE} if rang else {},
+                     colonnes_teintees=[1])
     return wb
 
 

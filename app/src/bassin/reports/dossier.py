@@ -422,8 +422,182 @@ def sans_ouvrage(dossier: "Dossier") -> bool:
     return dossier.systeme is not None and not dossier.systeme.ouvrages
 
 
+#: Marque de la ligne de la pluie la plus défavorable dans le tableau des débits.
+MARQUE_POINTE = "pointe max"
+
+
+@dataclass
+class PointeVersant:
+    """Pointe propre d'un bassin versant, et sa part dans la pointe à l'exutoire."""
+
+    nom: str
+    #: Plus fort débit que ce bassin versant envoie, toutes pluies confondues [l/s].
+    debit_max_ls: float
+    #: Pluie qui produit ce débit [min] et sa hauteur [mm].
+    duree_min: float
+    hauteur_mm: float
+    #: Pluie la plus courte du GTI : le débit croît encore quand la pluie raccourcit.
+    a_la_borne: bool
+    #: Débit envoyé à l'instant de la pointe à l'exutoire [l/s].
+    debit_a_la_pointe_ls: float
+
+
+@dataclass
+class PointeExutoire:
+    """Projet sans bassin d'orage : la pluie qui donne le plus fort débit à
+    l'exutoire, ce débit, l'instant où il passe et la part de chaque bassin
+    versant."""
+
+    debit_ls: float
+    duree_min: float
+    hauteur_mm: float
+    #: Instant de la pointe, depuis le début de la pluie [min].
+    instant_min: float
+    #: Volume ruisselé par cette pluie [m³].
+    volume_m3: float
+    a_la_borne: bool
+    versants: List[PointeVersant] = field(default_factory=list)
+
+    @property
+    def intensite_mmh(self) -> float:
+        return self.hauteur_mm / self.duree_min * 60.0 if self.duree_min > 0 else 0.0
+
+    @property
+    def intensite_ls_ha(self) -> float:
+        """1 mm/h sur un hectare : 10 m³ par heure, soit 10 000 / 3600 l/s."""
+        return self.intensite_mmh * 10000.0 / 3600.0
+
+    @property
+    def libelle_duree(self) -> str:
+        from ..core import hydrogrammes as hg
+
+        return hg.libelle_duree_precise(self.duree_min)
+
+
+def pointe_sans_ouvrage(dossier: "Dossier") -> Optional[PointeExutoire]:
+    """Pluie la plus défavorable pour l'exutoire d'un projet sans bassin d'orage.
+
+    Même recherche que l'écran de synthèse (:func:`hydrogrammes.pointe_exutoire`) :
+    toutes les pluies de 10 min et plus, la pointe de chacune lue sur la somme
+    exacte des hydrogrammes des bassins versants. La part de chaque bassin
+    versant est lue sur ces mêmes hydrogrammes, à l'instant de la pointe : leur
+    somme redonne la pointe. Calculée une fois par dossier.
+    """
+    from ..core import hydrogrammes as hg
+    from ..core import reseau
+
+    deja = dossier.__dict__.get("_pointe_exutoire")
+    if deja is not None:
+        return deja
+    systeme = dossier.systeme
+    versants = systeme.versants_a_l_exutoire() if systeme is not None else []
+    if not versants:
+        return None
+    debit, duree = hg.pointe_exutoire(systeme)
+    src = rainfall.SourcePluie(systeme.commune_ins, systeme.periode_retour, systeme.source_pluie)
+    hauteur = src.hauteur(duree)
+    courbes = [reseau.courbe_versant(bv, hauteur, duree, 24) for bv in versants]
+    somme = hg._somme_exacte(courbes, [])
+    rang = max(range(len(somme)), key=lambda i: somme[i][1])
+    instant = somme[rang][0]
+    # Une marche verticale porte deux points au même instant : la pointe est
+    # l'un des deux, et chaque composante se lit du même côté.
+    cote = 0 if rang + 1 < len(somme) and abs(somme[rang + 1][0] - instant) <= 1e-9 else (
+        1 if rang > 0 and abs(somme[rang - 1][0] - instant) <= 1e-9 else 0)
+    parts = [hg._lire(c, instant)[cote] for c in courbes]
+    pointes = []
+    for bv, part in zip(versants, parts):
+        propre = hg.pointe_versant(systeme, bv.id)
+        if propre is not None:
+            q, d, h, borne = propre.debit_ls, propre.duree_min, propre.hauteur_mm, propre.a_la_borne
+        else:
+            q, d = hg.pointe_des_versants(systeme, [bv])
+            h, borne = src.hauteur(d), d <= hg.DUREE_POINTE_MIN + 1e-9
+        pointes.append(PointeVersant(bv.nom, q, d, h, borne, part))
+    sortie = PointeExutoire(
+        debit_ls=debit, duree_min=duree, hauteur_mm=hauteur, instant_min=instant,
+        volume_m3=reseau.debit_a_l_exutoire_ls(systeme, hauteur, duree).volume_m3,
+        a_la_borne=duree <= hg.DUREE_POINTE_MIN + 1e-9, versants=pointes)
+    dossier.__dict__["_pointe_exutoire"] = sortie
+    return sortie
+
+
+def texte_pointe_exutoire(p: PointeExutoire) -> str:
+    """La phrase du résultat, telle que l'encadré des rapports la donne."""
+    from ..formats import nombre
+
+    return (f"Débit de pointe maximal à l'exutoire : {nombre(p.debit_ls, 1)} l/s, pour une "
+            f"pluie de {p.libelle_duree} (h = {nombre(p.hauteur_mm, 1)} mm, i = "
+            f"{nombre(p.intensite_mmh, 1)} mm/h, soit {nombre(p.intensite_ls_ha, 1)} l/s/ha), "
+            f"atteint {_apres(p.instant_min)} après le début de la pluie.")
+
+
+def _apres(minutes: float) -> str:
+    from ..core import hydrogrammes as hg
+
+    return hg.libelle_duree_precise(minutes)
+
+
+def methode_pointe_exutoire(p: PointeExutoire) -> List[str]:
+    """Comment la pluie a été trouvée, et ce qu'il faut en savoir."""
+    from ..formats import nombre
+
+    textes = [
+        "Toutes les pluies de projet de 10 min et plus ont été examinées (pas de 0,5 min, "
+        "affiné au dixième de minute autour du maximum) ; pour chacune, la pointe est lue sur "
+        "la somme des hydrogrammes des bassins versants, décalages compris : leurs pointes ne "
+        "coïncident pas forcément, et la pluie la plus défavorable pour l'exutoire n'est pas "
+        "nécessairement celle de chaque bassin versant. Volume ruisselé par cette pluie : "
+        f"{nombre(p.volume_m3, 1)} m³."]
+    if p.a_la_borne:
+        textes.append(
+            "La pointe croît encore quand la pluie raccourcit (bassins versants sans temps de "
+            "concentration) : elle est donnée pour la plus courte pluie des tableaux du GTI, "
+            "10 min. Un temps de concentration encodé situerait la pluie la plus défavorable.")
+    return textes
+
+
+def pointes_versants_sans_ouvrage(dossier: "Dossier") -> List[List[str]]:
+    """Pointe propre de chaque bassin versant, et sa part dans la pointe à l'exutoire."""
+    p = pointe_sans_ouvrage(dossier)
+    lignes = [["Bassin versant", "Pluie la plus défavorable pour lui", "Pluie [mm]",
+               "Q max propre [l/s]", f"Débit lors de la pointe à l'exutoire [l/s]"]]
+    if p is None:
+        return lignes
+    for v in p.versants:
+        duree = _libelle(v.duree_min) + (" *" if v.a_la_borne else "")
+        lignes.append([v.nom, duree, f"{v.hauteur_mm:.1f}", f"{v.debit_max_ls:.1f}",
+                       f"{v.debit_a_la_pointe_ls:.1f}"])
+    lignes.append(["Exutoire", _libelle(p.duree_min) + (" *" if p.a_la_borne else ""),
+                   f"{p.hauteur_mm:.1f}", f"{p.debit_ls:.1f}",
+                   f"{sum(v.debit_a_la_pointe_ls for v in p.versants):.1f}"])
+    return lignes
+
+
+#: Note des pointes données pour la plus courte pluie du GTI.
+NOTE_BORNE = ("* Sans temps de concentration, le débit croît quand la pluie raccourcit : la "
+              "pointe est donnée pour la plus courte pluie des tableaux du GTI (10 min).")
+
+
+def note_pointes_versants(dossier: "Dossier") -> str:
+    p = pointe_sans_ouvrage(dossier)
+    if p is None or not (p.a_la_borne or any(v.a_la_borne for v in p.versants)):
+        return ""
+    return NOTE_BORNE
+
+
+def _libelle(minutes: float) -> str:
+    from ..core import hydrogrammes as hg
+
+    return hg.libelle_duree_precise(minutes)
+
+
 def debits_sans_ouvrage(dossier: "Dossier") -> List[List[str]]:
-    """Débits de pointe de chaque bassin versant et à l'exutoire, durée par durée."""
+    """Débits de pointe de chaque bassin versant et à l'exutoire, durée par durée.
+
+    La pluie la plus défavorable pour l'exutoire s'insère à son rang, marquée
+    « pointe max » (voir :func:`rang_pointe`) ; si elle tombe sur une durée du
+    tableau, c'est cette ligne qui est marquée."""
     from ..core import hydrogrammes as hg
 
     systeme = dossier.systeme
@@ -431,28 +605,76 @@ def debits_sans_ouvrage(dossier: "Dossier") -> List[List[str]]:
     lignes = [["Durée de pluie", "Pluie [mm]"]
               + [f"{bv.nom} : Q max [l/s]" for bv in versants]
               + ["Exutoire : Q max [l/s]", "Exutoire : volume [m³]"]]
-    for d in DUREES_SANS_OUVRAGE:
-        ex = hg.exutoire(systeme, [float(d)])
+    p = pointe_sans_ouvrage(dossier)
+    critique = round(p.duree_min, 1) if p is not None else None
+    durees = sorted({float(d) for d in DUREES_SANS_OUVRAGE} | ({critique} if critique else set()))
+    for d in durees:
+        ex = hg.exutoire(systeme, [d])
         c = ex.courbes[hg.DEBIT][0]
-        pointes = [hg.versant(systeme, bv.id, [float(d)]).courbes[hg.DEBIT][0].maximum
+        pointes = [hg.versant(systeme, bv.id, [d]).courbes[hg.DEBIT][0].maximum
                    for bv in versants]
-        lignes.append([hg.libelle_duree(d), f"{c.hauteur_mm:.1f}"]
+        maximum = c.maximum
+        libelle = hg.libelle_duree_precise(d)
+        if critique is not None and abs(d - critique) < 1e-9:
+            libelle += f" · {MARQUE_POINTE}"
+            maximum = p.debit_ls        # la pointe exacte, celle de l'encadré
+        lignes.append([libelle, f"{c.hauteur_mm:.1f}"]
                       + [f"{q:.1f}" for q in pointes]
-                      + [f"{c.maximum:.1f}", f"{ex.volumes_m3.get(float(d), 0.0):.1f}"])
+                      + [f"{maximum:.1f}", f"{ex.volumes_m3.get(d, 0.0):.1f}"])
     return lignes
 
 
+def rang_pointe(lignes: List[List[str]]) -> Optional[int]:
+    """Rang de la ligne marquée « pointe max » dans le tableau des débits."""
+    return next((i for i, l in enumerate(lignes) if i and MARQUE_POINTE in str(l[0])), None)
+
+
 def graphique_exutoire(dossier: "Dossier") -> charts.Graphique:
-    """Hydrogrammes à l'exutoire pour quelques durées de pluie."""
+    """Hydrogrammes à l'exutoire pour quelques durées de pluie, la plus
+    défavorable en tête, en rouge."""
     from ..core import hydrogrammes as hg
 
     couleurs = (charts.BLEU, charts.ORANGE, charts.VERT, charts.VIOLET)
-    ex = hg.exutoire(dossier.systeme, [float(d) for d in DUREES_TRACEES_SANS_OUVRAGE])
-    series = [charts.Serie(f"{hg.libelle_duree(c.duree_min)} · {c.hauteur_mm:.1f} mm".replace(".", ","),
-                           c.points, couleurs[i % len(couleurs)])
-              for i, c in enumerate(ex.courbes[hg.DEBIT])]
+    p = pointe_sans_ouvrage(dossier)
+    durees = [float(d) for d in DUREES_TRACEES_SANS_OUVRAGE
+              if p is None or abs(d - p.duree_min) > 1e-9]
+    if p is not None:
+        durees.insert(0, round(p.duree_min, 1))
+    ex = hg.exutoire(dossier.systeme, durees)
+    series = []
+    for i, c in enumerate(ex.courbes[hg.DEBIT]):
+        nom = f"{hg.libelle_duree_precise(c.duree_min)} · {c.hauteur_mm:.1f} mm".replace(".", ",")
+        if p is not None and i == 0:
+            series.append(charts.Serie(f"{nom} · {MARQUE_POINTE}", c.points, charts.ROUGE,
+                                       epaisseur=3))
+        else:
+            series.append(charts.Serie(nom, c.points, couleurs[(i - (p is not None)) % 4]))
     return charts.Graphique(titre="Débit à l'exutoire selon la durée de pluie",
                             axe_x="Temps [min]", axe_y="Débit [l/s]", series=series)
+
+
+def graphique_pointe_exutoire(dossier: "Dossier") -> Optional[charts.Graphique]:
+    """Pour la pluie la plus défavorable : débit de chaque bassin versant et
+    leur somme à l'exutoire — comment les pointes se composent."""
+    from ..core import hydrogrammes as hg
+    from ..core import reseau
+
+    p = pointe_sans_ouvrage(dossier)
+    if p is None:
+        return None
+    versants = dossier.systeme.versants_a_l_exutoire()
+    couleurs = (charts.BLEU, charts.VERT, charts.ORANGE, charts.VIOLET, charts.GRIS)
+    courbes = [reseau.courbe_versant(bv, p.hauteur_mm, p.duree_min) for bv in versants]
+    series = [charts.Serie(bv.nom, c, couleurs[i % len(couleurs)])
+              for i, (bv, c) in enumerate(zip(versants, courbes))]
+    series.append(charts.Serie("Exutoire", hg._alleger(hg._somme_exacte(courbes, []), 0.001),
+                               charts.ROUGE, epaisseur=3))
+    return charts.Graphique(
+        titre=f"Pluie la plus défavorable ({p.libelle_duree} · "
+              f"{p.hauteur_mm:.1f} mm)".replace(".", ","),
+        axe_x="Temps [min]", axe_y="Débit [l/s]", series=series,
+        reperes=[charts.Repere(p.instant_min, f"pointe {p.debit_ls:.1f} l/s".replace(".", ","),
+                               charts.ROUGE, vertical=True)])
 
 
 def synthese_versants(dossier: Dossier) -> List[List[str]]:

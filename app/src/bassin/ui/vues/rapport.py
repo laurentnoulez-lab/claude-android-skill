@@ -318,6 +318,35 @@ class VueRapport(Vue):
             "Logo et coordonnées repris en tête du PDF et du Word. Enregistrés sur ce poste, "
             "pour tous vos projets.")
 
+    def _recap_sans_ouvrage(self) -> List[Tuple[str, str]]:
+        """Récapitulatif d'un projet sans bassin d'orage : son dossier porte sur
+        les débits ; il n'y a ni ouvrage affiché, ni scénario, ni volume."""
+        from ...core import hydrogrammes as hg
+        from ...core import rainfall
+
+        s = self.etat.systeme
+        versants = s.versants_a_l_exutoire()
+        lignes = [
+            ("Projet", s.nom_projet or "—"),
+            ("Commune", f"{s.commune_nom} (INS {s.commune_ins})"),
+            ("Période de retour", f"{s.periode_retour} ans"),
+            ("Bassins versants", f"{len(s.bassins_versants)}, dont {len(versants)} rejeté(s) "
+                                 "à l'exutoire"),
+            ("Bassins d'orage", "aucun — rejet direct à l'exutoire"),
+            ("Surface active du système", theme.nombre(s.aire_ponderee_m2, 1, "m²")),
+            ("Portée du dossier", "débits des bassins versants et de l'exutoire"),
+        ]
+        if versants:
+            debit, duree = hg.pointe_exutoire(s)
+            hauteur = rainfall.SourcePluie(s.commune_ins, s.periode_retour,
+                                           s.source_pluie).hauteur(duree)
+            lignes += [
+                ("Pointe maximale à l'exutoire", theme.nombre(debit, 1, "l/s")),
+                ("Pluie la plus défavorable",
+                 f"{hg.libelle_duree_precise(duree)} · {theme.nombre(hauteur, 1, 'mm')}"),
+            ]
+        return lignes
+
     def construire(self) -> List[ft.Control]:
         etat = self.etat
         p = etat.projet
@@ -334,7 +363,7 @@ class VueRapport(Vue):
                                      col={"xs": 6, "md": 8}),
                     ]
                 )
-                for k, v in [
+                for k, v in (self._recap_sans_ouvrage() if not etat.systeme.ouvrages else [
                     ("Projet", etat.systeme.nom_projet or "—"),
                     ("Commune", f"{etat.systeme.commune_nom} (INS {etat.systeme.commune_ins})"),
                     ("Période de retour", f"{etat.systeme.periode_retour} ans"),
@@ -358,7 +387,7 @@ class VueRapport(Vue):
                     ("Ouvrage encodé",
                      theme.nombre(etat.bassin.volume_total_m3, 1, "m³") if etat.bassin_valide
                      else "non encodé"),
-                ]
+                ])
             ],
             spacing=2,
         )
@@ -396,11 +425,17 @@ class VueRapport(Vue):
             self._section_bureau(),
             theme.section(
                 "Composition du dossier",
-                self.editeur.carte(),
+                self.editeur.carte() if etat.systeme.ouvrages else theme.message(
+                    "Projet sans bassin d'orage : le dossier porte sur les débits — bassins "
+                    "versants, débit de pointe maximal à l'exutoire et pluie qui le produit, "
+                    "pointe de chaque bassin versant, débits durée par durée, hydrogrammes. "
+                    "Sa composition est fixe ; celle des dossiers de dimensionnement "
+                    "reviendra avec le premier bassin d'orage.", "info"),
                 ft.Icons.LIST_ALT,
                 "Décochez ce qui ne sert pas à cette étude, ajoutez vos propres rubriques — "
                 "texte mis en forme, intertitres, images — et ordonnez l'ensemble. Le plan "
-                "s'enregistre avec le projet.",
+                "s'enregistre avec le projet." if etat.systeme.ouvrages else
+                "Dossier des débits d'un projet sans bassin d'orage",
             ),
             theme.section(
                 "Générer les livrables",
@@ -418,6 +453,8 @@ class VueRapport(Vue):
                 ),
                 ft.Icons.SHARE,
                 "Le PDF et le Word suivent la composition ci-dessus ; le classeur Excel "
-                "reprend l'étude entière, rubriques décochées comprises.",
+                "reprend l'étude entière, rubriques décochées comprises." if etat.systeme.ouvrages
+                else "Les trois formats donnent la pointe maximale à l'exutoire, la pluie qui "
+                     "la produit et les débits durée par durée.",
             ),
         ]

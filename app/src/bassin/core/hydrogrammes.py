@@ -424,7 +424,15 @@ def pointe_exutoire(systeme: reseau.Systeme,
     autour du meilleur.
     """
     systeme.synchroniser()
-    versants = systeme.versants_a_l_exutoire()
+    return pointe_des_versants(systeme, systeme.versants_a_l_exutoire(), periode_retour)
+
+
+def pointe_des_versants(systeme: reseau.Systeme, versants: Sequence[reseau.BassinVersant],
+                        periode_retour: Optional[int] = None) -> Tuple[float, float]:
+    """Plus forte pointe de la somme des débits de ``versants`` [l/s] et durée
+    de pluie qui la produit [min] — voir :func:`pointe_exutoire`, dont c'est le
+    calcul. Pour un seul bassin versant sans temps de concentration, le débit
+    croît quand la pluie raccourcit : la plus courte pluie du GTI l'emporte."""
     src = _source(systeme, periode_retour)
     if not versants:
         return 0.0, DUREE_POINTE_MIN

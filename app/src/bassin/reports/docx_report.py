@@ -12,7 +12,10 @@ from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .docx_writer import Cellule, DocxBuilder
 from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS,
-                      debits_sans_ouvrage, graphique_exutoire, sans_ouvrage,
+                      debits_sans_ouvrage, graphique_exutoire, graphique_pointe_exutoire,
+                      methode_pointe_exutoire, note_pointes_versants, pointe_sans_ouvrage,
+                      pointes_versants_sans_ouvrage, rang_pointe, sans_ouvrage,
+                      texte_pointe_exutoire,
                       avertissements_grands_bassins, grands_bassins,
                       synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
                       synthese_versants)
@@ -680,6 +683,7 @@ def _ecrire_sans_ouvrage(dossier: Dossier, chemin: str) -> str:
     from ..core import concentration
 
     s = dossier.systeme
+    pointe = pointe_sans_ouvrage(dossier)
     doc = DocxBuilder(titre=f"Débits des bassins versants - {s.commune_nom}", auteur=s.auteur)
     _w_entete_bureau(doc, dossier)
     doc.titre_principal("Débits des bassins versants et de l'exutoire",
@@ -690,7 +694,11 @@ def _ecrire_sans_ouvrage(dossier: Dossier, chemin: str) -> str:
                   f"{s.periode_retour} ans"],
                  ["Auteur", s.auteur or "-", "Source des pluies", dossier.source_pluies_datee],
                  ["Date", dossier.date, "Bassins versants",
-                  f"{len(s.versants_a_l_exutoire())} raccordé(s) à l'exutoire"]],
+                  f"{len(s.versants_a_l_exutoire())} raccordé(s) à l'exutoire"]]
+                + ([[Cellule(x, fond=BLEU, gras=True) for x in (
+                    "Pointe à l'exutoire", f"{pointe.debit_ls:.1f} l/s",
+                    "Pluie la plus défavorable",
+                    f"{pointe.libelle_duree} · {pointe.hauteur_mm:.1f} mm")]] if pointe else []),
                 largeurs=[3.0, 5.5, 3.5, 5.0])
     doc.titre1("1. Bassins versants")
     lignes = synthese_versants(dossier)
@@ -699,13 +707,36 @@ def _ecrire_sans_ouvrage(dossier: Dossier, chemin: str) -> str:
         if bv.grand_bassin:
             doc.paragraphe(f"« {bv.nom} » : " + " ; ".join(concentration.details(bv)) + ".",
                            puce=True)
-    doc.titre1("2. Débits de pointe selon la durée de pluie")
+    if pointe is not None:
+        doc.titre1("2. Débit de pointe maximal à l'exutoire")
+        doc.encadre(texte_pointe_exutoire(pointe))
+        for texte in methode_pointe_exutoire(pointe):
+            doc.paragraphe(texte, taille=17, couleur="475569")
+        doc.titre2("Pointe de chaque bassin versant")
+        lignes = pointes_versants_sans_ouvrage(dossier)
+        doc.tableau(_cellules(lignes, {len(lignes) - 1: BLEU}),
+                    largeurs=[3.8, 3.4, 2.0, 2.8, 4.0])
+        doc.paragraphe("Q max propre : le plus fort débit que le bassin versant envoie seul, "
+                       "pour la pluie la plus défavorable pour lui. Dernière colonne : ce qu'il "
+                       "envoie à l'instant de la pointe à l'exutoire ; leur somme est cette "
+                       "pointe.", taille=17, couleur="475569")
+        note = note_pointes_versants(dossier)
+        if note:
+            doc.paragraphe(note, taille=17, couleur="475569")
+        graphique = graphique_pointe_exutoire(dossier)
+        if graphique is not None:
+            doc.image(charts.rendre_png(graphique, 900, 420), largeur_cm=16.0,
+                      legende=graphique.titre)
+    doc.titre1(f"{3 if pointe else 2}. Débits de pointe selon la durée de pluie")
     doc.paragraphe("Pour chaque durée, pluie de projet en bloc de hauteur h(D) : un bassin "
                    "versant ordinaire envoie Q = h · S_active / D pendant la pluie, un grand "
                    "bassin versant son hydrogramme étalé (k, t_c, décalage). L'exutoire reçoit "
-                   "la somme, sans laminage.")
-    doc.tableau(_cellules(debits_sans_ouvrage(dossier)))
-    doc.titre1("3. Hydrogrammes à l'exutoire")
+                   "la somme, sans laminage. La ligne surlignée est la pluie la plus "
+                   "défavorable pour l'exutoire.")
+    lignes = debits_sans_ouvrage(dossier)
+    rang = rang_pointe(lignes)
+    doc.tableau(_cellules(lignes, {rang: ORANGE} if rang else None))
+    doc.titre1(f"{4 if pointe else 3}. Hydrogrammes à l'exutoire")
     doc.image(charts.rendre_png(graphique_exutoire(dossier), 900, 420), largeur_cm=16.0,
               legende="Débit à l'exutoire selon la durée de pluie")
     return doc.enregistrer(chemin)

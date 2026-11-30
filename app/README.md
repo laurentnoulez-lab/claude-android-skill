@@ -105,6 +105,15 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
 * Génération des rapports nettement plus rapide (les chapitres par ouvrage ne sont
   plus recalculés pour chaque format).
 * Logo marqué d'une pastille « 3 » pour le distinguer de Pro 2.0 sur le téléphone.
+* **Dossier d'un projet sans bassin d'orage** (PDF, Word, Excel) : la **pluie qui
+  produit le débit maximal à l'exutoire** et ce débit, en tête du dossier et dans un
+  chapitre dédié (hauteur, intensité, instant de la pointe, volume ruisselé), la pointe
+  propre de chaque bassin versant et sa part dans celle de l'exutoire (leur somme redonne
+  la pointe), le graphique des débits de chaque bassin versant pour cette pluie ; dans le
+  tableau des débits par durée, cette pluie s'insère à son rang, surlignée (« pointe
+  max »), et sa courbe ouvre les hydrogrammes à l'exutoire. Même recherche que l'écran
+  de synthèse (toutes les pluies de 10 min et plus, au dixième de minute). Récapitulatif
+  de l'onglet Rapport adapté (`tests/test_rapport_sans_ouvrage.py`).
 * **Rubrique « Aide »** (dernier onglet, bouton ? de la barre du haut ou **F1**) : prise
   en main, écran par écran, fonctions avancées, sources et bases théoriques (GTI, cours
   ISILL, mémento ASTEE), avec recherche sans accents et renvoi vers l'onglet décrit.

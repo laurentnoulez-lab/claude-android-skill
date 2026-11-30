@@ -12,7 +12,10 @@ from ..core.model import LIBELLES_SCENARIOS
 from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS,
-                      debits_sans_ouvrage, graphique_exutoire, sans_ouvrage,
+                      debits_sans_ouvrage, graphique_exutoire, graphique_pointe_exutoire,
+                      methode_pointe_exutoire, note_pointes_versants, pointe_sans_ouvrage,
+                      pointes_versants_sans_ouvrage, rang_pointe, sans_ouvrage,
+                      texte_pointe_exutoire,
                       avertissements_grands_bassins, grands_bassins,
                       synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
                       synthese_versants)
@@ -283,6 +286,7 @@ def _composer_sans_ouvrage(dossier: Dossier) -> Pdf:
     from ..core import concentration
 
     s = dossier.systeme
+    pointe = pointe_sans_ouvrage(dossier)
     pdf = Pdf()
     pdf.pied = (f"Débits des bassins versants - {s.commune_nom} - T = {s.periode_retour} ans - "
                 f"{s.nom_projet or 'projet sans nom'} - {dossier.date}"
@@ -297,8 +301,12 @@ def _composer_sans_ouvrage(dossier: Dossier) -> Pdf:
          ["Localisation", s.localisation or "-", "Période de retour", f"{s.periode_retour} ans"],
          ["Auteur", s.auteur or "-", "Source des pluies", dossier.source_pluies_datee],
          ["Date", dossier.date, "Bassins versants",
-          f"{len(s.versants_a_l_exutoire())} raccordé(s) à l'exutoire"]],
-        [0.17 * L, 0.33 * L, 0.20 * L, 0.30 * L], entete=False, taille=8.5)
+          f"{len(s.versants_a_l_exutoire())} raccordé(s) à l'exutoire"]]
+        + ([["Pointe à l'exutoire", f"{pointe.debit_ls:.1f} l/s",
+             "Pluie la plus défavorable",
+             f"{pointe.libelle_duree} · {pointe.hauteur_mm:.1f} mm"]] if pointe else []),
+        [0.17 * L, 0.33 * L, 0.20 * L, 0.30 * L], entete=False, taille=8.5,
+        fonds={(4, j): BLEU_PALE for j in range(4)} if pointe else None)
 
     pdf.titre1("1. Bassins versants")
     lignes = synthese_versants(dossier)
@@ -313,19 +321,45 @@ def _composer_sans_ouvrage(dossier: Dossier) -> Pdf:
         for nom, lignes_bv in etendus:
             pdf.puce(f"« {nom} » : " + " ; ".join(lignes_bv) + ".", 8.5)
 
-    pdf.titre1("2. Débits de pointe selon la durée de pluie")
+    if pointe is not None:
+        pdf.besoin(170)      # le titre et l'encadré ne se séparent pas
+        pdf.titre1("2. Débit de pointe maximal à l'exutoire")
+        pdf.encadre(texte_pointe_exutoire(pointe), taille=9.5)
+        for texte in methode_pointe_exutoire(pointe):
+            pdf.texte(texte, 8.5, couleur=GRIS)
+        pdf.titre2("Pointe de chaque bassin versant")
+        lignes = pointes_versants_sans_ouvrage(dossier)
+        pdf.tableau(lignes, [0.26 * L, 0.22 * L, 0.12 * L, 0.16 * L, 0.24 * L], taille=7.5,
+                    fonds={(len(lignes) - 1, j): BLEU_PALE for j in range(len(lignes[0]))},
+                    alignements=["left", "left", "right", "right", "right"])
+        pdf.texte("Q max propre : le plus fort débit que le bassin versant envoie seul, pour "
+                  "la pluie la plus défavorable pour lui. Dernière colonne : ce qu'il envoie à "
+                  "l'instant de la pointe à l'exutoire ; leur somme est cette pointe.",
+                  8.0, couleur=GRIS)
+        note = note_pointes_versants(dossier)
+        if note:
+            pdf.texte(note, 8.0, couleur=GRIS)
+        graphique = graphique_pointe_exutoire(dossier)
+        if graphique is not None:
+            pdf.besoin(230)
+            dessiner_graphique(pdf, graphique, 190.0)
+
+    pdf.titre1(f"{3 if pointe else 2}. Débits de pointe selon la durée de pluie")
     pdf.texte("Pour chaque durée, pluie de projet en bloc de hauteur h(D) : un bassin versant "
               "ordinaire envoie Q = h · S_active / D pendant la pluie, un grand bassin versant "
               "son hydrogramme étalé (k, t_c, décalage). L'exutoire reçoit la somme, sans "
               "laminage : les temps de parcours dans les collecteurs sont négligés, sauf "
-              "décalage encodé.", 8.5, couleur=GRIS)
+              "décalage encodé. La ligne surlignée est la pluie la plus défavorable pour "
+              "l'exutoire.", 8.5, couleur=GRIS)
     lignes = debits_sans_ouvrage(dossier)
     n = len(lignes[0])
+    rang = rang_pointe(lignes)
     pdf.tableau(lignes, [0.16 * L] + [(0.84 / (n - 1)) * L] * (n - 1), taille=7.5,
+                fonds={(rang, j): ORANGE_PALE for j in range(n)} if rang else None,
                 alignements=["left"] + ["right"] * (n - 1))
 
     pdf.besoin(300)          # le titre ne reste pas seul en bas de page
-    pdf.titre1("3. Hydrogrammes à l'exutoire")
+    pdf.titre1(f"{4 if pointe else 3}. Hydrogrammes à l'exutoire")
     dessiner_graphique(pdf, graphique_exutoire(dossier), 200.0)
     return pdf
 
