@@ -89,14 +89,25 @@ class Domaine:
             return "valeur illisible"
         if v != v or v in (float("inf"), float("-inf")):
             return "valeur non numérique"
+        # « la valeur » pour sujet : l'accord ne dépend plus du libellé
+        # (« Surface … ne peut pas être inférieur à 0 » était fautif).
+        unite = f" {self.unite}" if self.unite else ""
         if self.mini is not None:
             if self.mini_exclu and v <= self.mini:
-                return f"doit être strictement supérieur à {self.mini:g}"
+                return f"la valeur doit être strictement supérieure à {self.mini:g}{unite}"
             if not self.mini_exclu and v < self.mini:
-                return f"ne peut pas être inférieur à {self.mini:g}"
+                return f"la valeur ne peut pas être inférieure à {self.mini:g}{unite}"
         if self.maxi is not None and v > self.maxi:
-            return f"ne peut pas dépasser {self.maxi:g}"
+            return f"la valeur ne peut pas dépasser {self.maxi:g}{unite}"
         return None
+
+    def refus(self, valeur: float) -> Optional[str]:
+        """Motif d'un refus de saisie, à afficher sous le champ — ou ``None``."""
+        ecart = self.ecart(valeur)
+        if ecart is None:
+            return None
+        texte = ecart[0].upper() + ecart[1:]
+        return fr(texte + (f" ({self.raison})." if self.raison else "."))
 
 
 #: Domaine physique de chaque grandeur encodée, par nom d'attribut.

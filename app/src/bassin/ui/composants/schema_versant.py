@@ -141,7 +141,9 @@ def _cadre(formes: List[cv.Shape], largeur: int, legende: str) -> ft.Control:
     return ft.Container(
         ft.Column([ft.Text(legende, size=11, weight=ft.FontWeight.W_600, color=theme.GRIS),
                    cv.Canvas(formes, width=largeur, height=HAUTEUR)], spacing=2, tight=True),
-        width=largeur + 12, padding=6, border_radius=10, bgcolor=ft.Colors.SURFACE,
+        # Fond clair fixe : le dessin (traits ardoise, gris, bleus) est conçu
+        # pour lui et restait illisible sur la surface sombre du mode sombre.
+        width=largeur + 12, padding=6, border_radius=10, bgcolor="#FFFFFF",
         border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT))
 
 

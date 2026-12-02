@@ -350,7 +350,11 @@ class TestCoherenceDesConfigurations(unittest.TestCase):
                     continue
                 with self.subTest(configuration=nom, ouvrage=sous.ouvrage_courant.nom):
                     self.assertAlmostEqual(sous.resultat_principal.volume_m3,
-                                           fiche.volume_minimal_m3, places=6)
+                                           fiche.resultat.volume_m3, places=6)
+                    # Le minimum de l'ouvrage encodé n'est jamais sous celui
+                    # de son scénario.
+                    self.assertGreaterEqual(fiche.volume_minimal_m3 + 1e-9,
+                                            fiche.resultat.volume_m3)
 
 
 class TestCoherenceDesVues(unittest.TestCase):

@@ -250,6 +250,8 @@ class VueReseau(Vue):
                         f"{fiche.apport_amont_m3:.1f} m³ restitués, pointe "
                         f"{fiche.q_amont_max_ls:.2f} l/s. Cet apport se poursuit après "
                         f"l'averse : il est intégré pas à pas, sans formule fermée."), "info"))
+            if fiche.note_ouvrage_encode:
+                chiffres.append(theme.message(fiche.note_ouvrage_encode, "info"))
             if not fiche.suffisant and fiche.volume_encode_m3 > 0 and fiche.minimum_defini:
                 chiffres.append(theme.message(
                     theme.fr(f"Ce bassin surverse : {fiche.volume_encode_m3:.1f} m³ encodés "
@@ -517,7 +519,8 @@ class VueReseau(Vue):
                                 "un ouvrage amont correctement dimensionné ne surverse plus, "
                                 "et l'ouvrage aval s'en trouve allégé. Les exutoires encodés "
                                 "de chaque ouvrage sont accordés à son scénario, comme le fait "
-                                "« Reprendre le dimensionnement ».",
+                                "« Reprendre le dimensionnement » ; le volume proposé (minimum "
+                                "+ 10 %) tient compte de l'eau gardée sous l'axe de l'ajutage.",
                                 size=11.5, color=theme.GRIS),
                         self.zone,
                     ],

@@ -17,6 +17,8 @@ from ..core.model import (
     SCENARIO_TEMPORISATION,
     debit_infiltration_ls,
 )
+from ..core.hydro import formater_duree
+from ..formats import nombre
 from . import charts
 
 ORDRE_SCENARIOS = (SCENARIO_TEMPORISATION, SCENARIO_DISPERSION, SCENARIO_MIXTE, SCENARIO_SEUIL)
@@ -329,6 +331,64 @@ def construire(projet: Projet, scenario_principal: str = SCENARIO_MIXTE,
         fiches=fiches,
         simulation_systeme=sim_systeme,
     )
+
+
+_STATUTS_CONCLUSION = {
+    "OK": "l'ouvrage encaisse l'averse avec la réserve voulue",
+    "LIMITE": "l'ouvrage encaisse l'averse, mais avec moins de 5 % de réserve",
+    "DEBORDEMENT": "l'ouvrage DÉBORDE",
+    "NON CONFORME": "l'ouvrage ne se vide pas dans le délai imposé (NON CONFORME)",
+}
+
+
+def phrases_ouvrage_projete(dossier: "Dossier") -> List[str]:
+    """Ce que la conclusion dit de l'ouvrage **tel qu'il est encodé**.
+
+    Le volume de dimensionnement porte sur un scénario ; l'ouvrage projeté peut
+    en différer (volume encodé, volume sous l'axe de l'ajutage, K propre au
+    fond). La conclusion n'en disait rien : un lecteur pressé n'apprenait ni
+    son remplissage, ni sa vidange, ni la récurrence qu'il encaisse.
+    """
+    sim, b = dossier.simulation, dossier.projet.bassin
+    if sim is None or b.volume_total_m3 <= 0:
+        return []
+    mort = (f", dont {nombre(b.volume_sous_ajutage_m3, 1)} m³ sous l'axe de l'ajutage"
+            if b.volume_sous_ajutage_m3 > 0 and b.debit_ajutage_ls > 0 else "")
+    phrase = (f"Ouvrage projeté : {nombre(b.volume_total_m3, 1)} m³{mort}. À son averse "
+              f"critique ({nombre(sim.hauteur_pluie_mm, 1)} mm en "
+              f"{formater_duree(sim.duree_pluie_min)}, T = {sim.periode_retour} ans), "
+              f"il se remplit à {sim.taux_remplissage_texte} % "
+              f"({nombre(sim.volume_max_m3, 1)} m³)")
+    if sim.debordement:
+        phrase += f" et déborde de {nombre(sim.volume_debordement_m3, 1)} m³"
+    phrase += (f" ; vidange : {sim.temps_vidange_h_texte}"
+               + (f" ({sim.debut_vidange_texte})" if sim.debut_vidange_texte else "")
+               + f" — {_STATUTS_CONCLUSION.get(sim.statut, sim.statut)}.")
+    phrases = [phrase]
+    if sim.note_volume_mort:
+        phrases.append(sim.note_volume_mort)
+    if dossier.table is not None:
+        rp = dossier.table.periode_retour_max_acceptee()
+        phrases.append(
+            f"Table QDF : récurrence la plus élevée encaissée sans débordement, toutes durées "
+            f"de pluie confondues : T = {rp} ans." if rp is not None else
+            "Table QDF : aucune des récurrences testées n'est encaissée sans débordement "
+            "pour toutes les durées de pluie.")
+    return phrases
+
+
+#: Statut d'un ouvrage du réseau, tel que l'écrit la conclusion.
+_STATUTS_FICHE = {"OK": "suffisant", "LIMITE": "suffisant, réserve inférieure à 5 %",
+                  "DEBORDEMENT": "INSUFFISANT (débordement)"}
+
+
+def etat_ouvrage_encode(fiche) -> str:
+    """« ; ouvrage encodé 74,9 m³ pour 68,1 m³ minimum : suffisant » — ou ``""``."""
+    if fiche is None or fiche.volume_encode_m3 <= 0 or not fiche.minimum_defini:
+        return ""
+    return (f" ; ouvrage encodé {nombre(fiche.volume_encode_m3, 1)} m³ pour "
+            f"{nombre(fiche.volume_minimal_m3, 1)} m³ minimum : "
+            f"{_STATUTS_FICHE.get(fiche.statut, fiche.statut)}")
 
 
 def _minimum(valeur: Optional[float], decimales: int) -> str:

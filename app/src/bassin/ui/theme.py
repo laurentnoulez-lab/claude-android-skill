@@ -90,6 +90,9 @@ def section(titre: str, contenu: ft.Control, icone: Optional[str] = None, sous_t
 def tuile(valeur: str, libelle: str, unite: str = "", couleur: str = BLEU,
           icone: Optional[str] = None, aide: str = "") -> ft.Control:
     """Grande tuile de resultat."""
+    # L'ardoise (quasi noir) disparaissait sur le fond sombre des tuiles en mode
+    # sombre : la couleur « neutre » suit le thème.
+    couleur = encre(couleur)
     contenu = [
         ft.Row(
             [
@@ -123,6 +126,14 @@ def tuile(valeur: str, libelle: str, unite: str = "", couleur: str = BLEU,
         border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT),
         shadow=ombre_douce(),
     )
+
+
+def encre(couleur: str) -> str:
+    """Couleur d'un texte posé sur une surface du thème (clair ou sombre).
+
+    L'ardoise est faite pour les fonds clairs ; sur une surface qui suit le
+    thème, elle devient la couleur de texte du thème."""
+    return ft.Colors.ON_SURFACE if couleur == ARDOISE else couleur
 
 
 def etiquette(texte: str, couleur: str, fond: str, icone: Optional[str] = None) -> ft.Control:
@@ -167,9 +178,13 @@ def formater_nombre(valeur: float, decimales: int = 3) -> str:
 
 
 def lire_nombre(texte: str) -> Optional[float]:
-    """Lecture tolérante : virgule ou point, espaces, notation scientifique."""
+    """Lecture tolérante : virgule ou point, espaces, notation scientifique.
+
+    Un champ vide vaut zéro. Un nombre commencé (« - », « , ») n'en est pas
+    encore un : il valait zéro, si bien que la frappe de « -50 » écrivait 0
+    dans le projet avant que la valeur finale ne soit refusée."""
     brut = (texte or "").replace(",", ".").replace(" ", "").replace("\u202f", "").strip()
-    if brut in ("", "-", ".", "-."):
+    if brut == "":
         return 0.0
     try:
         return float(brut)
@@ -186,6 +201,8 @@ def _champ_texte(libelle: str, valeur: float, unite: str, aide: str, decimales: 
         helper_text=aide or None,
         # Sans cela le texte d'aide est coupé net à droite sur téléphone.
         helper_max_lines=3,
+        # Idem pour le motif d'un refus (« … ne peut pas dépasser … »).
+        error_max_lines=3,
         keyboard_type=ft.KeyboardType.NUMBER,
         dense=True,
         border_radius=10,
@@ -221,10 +238,18 @@ def champ_nombre(libelle: str, valeur: float, on_change: Callable[[float], None]
     borne = DOMAINES.get(domaine) if domaine else None
 
     def _refus(valeur_num: float) -> Optional[str]:
-        if borne is None:
-            return None
-        ecart = borne.ecart(valeur_num)
-        return fr(f"{borne.libelle} {ecart}") if ecart else None
+        return borne.refus(valeur_num) if borne is not None else None
+
+    # Dernière valeur acceptée, et ce qui a été écrit dans le projet depuis.
+    # La frappe écrit au fil de l'eau ; une saisie finalement refusée (« -50 »,
+    # « 1500 » pour un coefficient) ne doit pas laisser dans le projet l'étape
+    # intermédiaire (« 1 ») que l'écran ne montre plus.
+    suivi = {"retenue": valeur, "provisoire": False}
+
+    def _retablir() -> None:
+        if suivi["provisoire"]:
+            on_change(suivi["retenue"])
+            suivi["provisoire"] = False
 
     def _change(e: ft.ControlEvent) -> None:
         # Pendant la frappe on reste muet : « 1e-5 » passe par « 1e » et « 1e- »,
@@ -233,21 +258,28 @@ def champ_nombre(libelle: str, valeur: float, on_change: Callable[[float], None]
         valeur_num = lire_nombre(e.control.value)
         if valeur_num is not None and _refus(valeur_num) is None:
             on_change(valeur_num)
+            suivi["provisoire"] = True
+        else:
+            _retablir()
 
     def _valide(e: ft.ControlEvent) -> None:
         valeur_num = lire_nombre(e.control.value)
         if valeur_num is None:
             # La saisie est conservée telle quelle : l'utilisateur doit pouvoir
-            # corriger ce qu'il a tapé plutôt que de le voir disparaître.
+            # corriger ce qu'il a tapé plutôt que de le voir disparaître ; le
+            # projet, lui, garde la dernière valeur acceptée.
+            _retablir()
             _signaler(e.control, "Nombre invalide")
             return
         refus = _refus(valeur_num)
         if refus is not None:
             # Même principe : on montre la raison, on ne touche pas au projet.
+            _retablir()
             _signaler(e.control, refus)
             return
         _signaler(e.control, None)
         on_change(valeur_num)
+        suivi["retenue"], suivi["provisoire"] = valeur_num, False
         texte = formater_nombre(valeur_num, decimales)
         if e.control.value != texte:
             e.control.value = texte
@@ -263,7 +295,11 @@ def champ_nombre(libelle: str, valeur: float, on_change: Callable[[float], None]
         n'expose pas de sélection programmée ; vider le zéro revient au même,
         et un champ laissé vide vaut zéro de toute façon.
         """
-        if lire_nombre(e.control.value) == 0 and e.control.value.strip() != "":
+        affiche = lire_nombre(e.control.value)
+        if (affiche is not None and not e.control.error_text and _refus(affiche) is None
+                and not suivi["provisoire"]):
+            suivi["retenue"] = affiche
+        if affiche == 0 and e.control.value.strip() != "":
             e.control.value = ""
             _rafraichir(e.control)
 
@@ -314,10 +350,7 @@ def champs_convertis(
         Les deux champs expriment la **même** grandeur : la borne se vérifie sur
         sa valeur de référence, quelle que soit l'unité employée pour la saisir.
         """
-        if borne is None:
-            return None
-        ecart = borne.ecart(valeur)
-        return fr(f"{borne.libelle} {ecart}") if ecart else None
+        return borne.refus(valeur) if borne is not None else None
 
     champ_a = _champ_texte(libelle_a, valeur_a, unite_a, aide_a, decimales_a, compact)
     valeur_b = valeur_a * facteur if facteur else 0.0
@@ -331,22 +364,46 @@ def champs_convertis(
         if champ.value != texte:
             champ.value = texte
             _rafraichir(champ)
+        # Le champ réécrit porte désormais une valeur valide : un « Nombre
+        # invalide » laissé par une saisie antérieure n'a plus lieu d'être.
+        _signaler(champ, None)
+
+    # Dernière valeur acceptée, dans les deux unités, et le champ dont la frappe
+    # a écrit dans le projet depuis (voir :func:`champ_nombre`).
+    suivi = {"a": valeur_a, "b": valeur_b, "provisoire": ""}
+
+    def _retablir() -> None:
+        if suivi["provisoire"] == "a":
+            appliquer(suivi["a"])
+            if facteur:
+                _ecrire(champ_b, suivi["b"], decimales_b)
+        elif suivi["provisoire"] == "b":
+            if appliquer_b is not None:
+                appliquer_b(suivi["b"])
+            else:
+                appliquer(suivi["a"])
+            _ecrire(champ_a, suivi["a"], decimales_a)
+        suivi["provisoire"] = ""
 
     def _sur_a(e: ft.ControlEvent, valider: bool) -> None:
         valeur = lire_nombre(e.control.value)
         if valeur is None:
             # Muet pendant la frappe, explicite une fois le champ quitté.
+            _retablir()
             _signaler(e.control, "Nombre invalide" if valider else None)
             return
         refus = _refuse(valeur)
         if refus is not None:
+            _retablir()
             _signaler(e.control, refus)
             return
         _signaler(e.control, None)
         appliquer(valeur)
+        suivi["provisoire"] = "a"
         if facteur:
             _ecrire(champ_b, valeur * facteur, decimales_b)
         if valider:
+            suivi.update(a=valeur, b=valeur * facteur if facteur else 0.0, provisoire="")
             _ecrire(champ_a, valeur, decimales_a)
             if on_valide:
                 on_valide()
@@ -354,6 +411,7 @@ def champs_convertis(
     def _sur_b(e: ft.ControlEvent, valider: bool) -> None:
         valeur = lire_nombre(e.control.value)
         if valeur is None:
+            _retablir()
             _signaler(e.control, "Nombre invalide" if valider else None)
             return
         if not facteur:
@@ -362,6 +420,7 @@ def champs_convertis(
         equivalent = valeur / facteur
         refus = _refuse(equivalent if appliquer_b is None else valeur)
         if refus is not None:
+            _retablir()
             _signaler(e.control, refus)
             return
         _signaler(e.control, None)
@@ -369,8 +428,10 @@ def champs_convertis(
             appliquer_b(valeur)
         else:
             appliquer(equivalent)
+        suivi["provisoire"] = "b"
         _ecrire(champ_a, equivalent, decimales_a)
         if valider:
+            suivi.update(a=equivalent, b=valeur, provisoire="")
             _ecrire(champ_b, valeur, decimales_b)
             if on_valide:
                 on_valide()

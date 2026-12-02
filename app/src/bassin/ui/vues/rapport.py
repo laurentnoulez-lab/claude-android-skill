@@ -446,7 +446,9 @@ class VueRapport(Vue):
                             [theme.bouton_principal("Générer les trois formats", ft.Icons.LIBRARY_ADD,
                                                     lambda _: self._generer(["xlsx", "docx", "pdf"]))],
                         ),
-                        theme.message(f"Dossier de destination : {repertoire_documents()}", "info"),
+                        # La destination s'affiche dans la zone ci-dessous, avec
+                        # « Changer… » : un second rappel montrait toujours le
+                        # dossier par défaut, même après en avoir choisi un autre.
                         self.zone,
                     ],
                     spacing=14,

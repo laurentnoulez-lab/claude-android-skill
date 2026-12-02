@@ -513,10 +513,12 @@ class TestConstructionDesVues(unittest.TestCase):
         self.assertEqual(valeurs, [12.5])
         champ.value = "abc"
         champ.on_change(_Evt())
-        self.assertEqual(valeurs, [12.5])
+        # Une saisie illisible rend au projet sa dernière valeur acceptée (0) :
+        # il ne garde pas l'étape « 12,5 » que l'écran ne montre plus.
+        self.assertEqual(valeurs, [12.5, 0.0])
         champ.value = ""
         champ.on_change(_Evt())
-        self.assertEqual(valeurs, [12.5, 0.0])
+        self.assertEqual(valeurs, [12.5, 0.0, 0.0])
 
 
 def _champs_texte(controle, trouves=None):

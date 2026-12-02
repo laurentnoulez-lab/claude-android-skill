@@ -523,6 +523,11 @@ class EtatApplication:
                 or self.minima_demandes)
 
     @property
+    def fiches_disponibles(self) -> bool:
+        """Vrai si le dimensionnement du réseau est déjà en cache."""
+        return self._fiches is not None or self._fiches_minima is not None
+
+    @property
     def fiches(self) -> List[reseau.FicheOuvrage]:
         """Dimensionnement de chaque ouvrage du réseau, mis en cache.
 
@@ -693,10 +698,14 @@ class EtatApplication:
             self.projet.debit_ajutage_ls if self.scenario_principal != SCENARIO_DISPERSION else 0.0
         )
         volume = res.volume_m3
-        if self.projet.a_un_apport_amont:
-            # Un ouvrage amont se déverse ici : le volume à prévoir est celui de
-            # l'événement critique combiné, et non celui du seul bassin versant
-            # propre — sinon l'ouvrage proposé déborderait en simulation.
+        q_inf, q_aj = simulation._debits(self.projet, b)
+        if q_inf + q_aj > 0:
+            # Le volume à prévoir est celui de l'ouvrage tel qu'il restera
+            # encodé, à son événement critique : un ouvrage amont qui se déverse
+            # ici, ou l'eau gardée sous un ajutage surélevé (que le scénario,
+            # ajutage au fond, ignore), en demandent davantage — sinon la réserve
+            # réelle tombait sous les 10 % annoncés, voire l'ouvrage proposé
+            # débordait en simulation.
             duree, hauteur = simulation.evenement_critique(self.projet, b)
             volume = max(volume, simulation.volume_requis_m3(self.projet, b, hauteur, duree))
         b.volume_total_m3 = round(volume * simulation.MARGE_PROPOSEE, 1)

@@ -68,6 +68,15 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
   critique au-delà de 24 h (marge de l'ordre de 20 %), bassin versant au-delà de quelques
   dizaines d'hectares (domaine de la formule rationnelle, vérification « pluie de longue
   durée » du cours ISILL).
+* **Audit n° 6 — ingénieur découvrant le logiciel** : deux projets recalculés de façon
+  indépendante (bassin isolé à Namur : quatre scénarios, minima, bassin réel, table QDF,
+  ajutage ; réseau à Liège avec grand bassin versant) et classeur recalculé sous
+  LibreOffice — tous conformes. Corrigés : le **volume minimal** d'un ouvrage tient compte
+  de l'eau gardée sous l'axe de son ajutage (son statut, « Retenir », la cascade et
+  « Reprendre le dimensionnement » s'y fondent, la réserve de 10 % est réelle) ; une
+  **saisie refusée** ne laisse plus d'étape intermédiaire dans le projet ; la conclusion
+  du dossier vérifie l'**ouvrage projeté** ; lisibilité en mode sombre
+  (`tests/test_ouvrage_encode.py`, `tests/test_saisie.py`, `tests/test_audit6.py`).
 * **Audit d'ingénieur** : 54 contrôles calculés à la main (pluies, quatre scénarios,
   minima, ajutage, bassin réel, table QDF, réseau en cascade, grands bassins versants)
   contre la fiche GTI officielle et le cours — écart maximal 0,04 %. Les cas essentiels
@@ -404,6 +413,14 @@ terme à terme ce que le scénario suppose et ce qui est encodé (débit d'infil
 d'ajutage, volume mort sous l'ajutage) et énonce l'écart avec ses chiffres. Sans cela, le
 bandeau annonçait « 0,0 m³ requis » au-dessus d'une table pleine de volumes.
 
+Le **volume minimal** d'un ouvrage (onglets Accueil, Réseau, Synthèse, schéma, rapports)
+est le plus grand des deux : celui du scénario, ou celui que demande l'ouvrage tel qu'il
+est encodé quand il retient davantage (eau sous l'axe de l'ajutage, K propre au fond,
+exutoires plus faibles). Le statut, « Retenir », « Dimensionner en cascade » et
+« Reprendre le dimensionnement » s'y fondent : un ouvrage de 67 m³ pour un scénario de
+66,3 m³ mais 68,1 m³ requis (10 m³ sous l'axe) n'est plus déclaré « limite » alors que la
+simulation du système le voit déborder. Le cadre de l'ouvrage dit d'où vient l'écart.
+
 ## Le dossier PDF et Word
 
 Le rapport porte sur **l'étude entière**, pas sur le seul ouvrage affiché à l'écran. Dès
@@ -563,6 +580,10 @@ que laisse sa grille d'une centaine de durées, contre 17 280 dans l'application
 * La saisie accepte indifféremment `1e-5`, `0,00001` ou `0.00001`. Une valeur fautive
   n'est signalée qu'une fois le champ quitté : taper `1e-5` passe par `1e`, qui n'est pas
   un nombre sans que l'utilisateur ait commis d'erreur.
+* Une valeur **refusée** (hors de son domaine physique, ou illisible) ne laisse rien dans
+  le projet : la frappe de `-50` passait par `-`, lu comme 0 et appliqué, et le projet
+  gardait 0 une fois `-50` refusé. Le projet garde désormais la dernière valeur acceptée,
+  et le champ dit pourquoi la saisie est refusée, sans la couper.
 * Les résultats se recalculent à la sortie du champ, et à défaut peu après la dernière
   frappe : sous Windows, un clic dans une zone non saisissable ne déclenche pas toujours
   `on_blur`, et l'écran restait alors périmé sans le dire.

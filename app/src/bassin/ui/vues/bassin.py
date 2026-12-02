@@ -105,7 +105,15 @@ class VueBassin(Vue):
         # Le bandeau doit rester une addition juste : quand le volume mort dépasse
         # le volume total, « 8,1 = 10,0 + 0,0 » n'est pas une approximation, c'est
         # une contrevérité affichée à l'utilisateur.
-        if b.ajutage_au_dessus_du_trop_plein:
+        if b.volume_total_m3 <= 0:
+            # « 0,0 m³ = 20,0 m³ sous l'ajutage + 0,0 m³ au-dessus » : fausse
+            # addition, sur un ouvrage qui n'est pas encore encodé.
+            volumes = theme.etiquette(
+                "Volume tampon total non encodé"
+                + (f" ({theme.nombre(b.volume_sous_ajutage_m3, 1)} m³ prévus sous l'ajutage)"
+                   if b.volume_sous_ajutage_m3 > 0 else ""),
+                theme.GRIS, theme.GRIS_CLAIR, ft.Icons.STACKED_LINE_CHART)
+        elif b.ajutage_au_dessus_du_trop_plein:
             volumes = theme.etiquette(
                 f"Volume sous l'ajutage {theme.nombre(b.volume_sous_ajutage_m3, 1)} m³ "
                 f"supérieur au volume tampon total {theme.nombre(b.volume_total_m3, 1)} m³ : "
@@ -251,7 +259,8 @@ class VueBassin(Vue):
                             spacing=10,
                         ),
                         ft.Text("« Reprendre le dimensionnement » pré-remplit l'ouvrage à partir du "
-                                "scénario retenu (+10 % de marge).", size=11.5, color=theme.GRIS),
+                                "scénario retenu (+10 % de marge, volume sous l'axe de l'ajutage "
+                                "compris).", size=11.5, color=theme.GRIS),
                     ],
                     spacing=14,
                 ),

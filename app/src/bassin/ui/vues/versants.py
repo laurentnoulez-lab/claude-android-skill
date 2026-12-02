@@ -658,7 +658,7 @@ class VueVersants(Vue):
                          padding=ft.padding.only(left=8, top=2, bottom=4),
                          border=ft.border.only(left=ft.BorderSide(3, theme.BLEU_CLAIR))),
             intertitre("Avec les valeurs de ce bassin versant"),
-            *[ft.Text(d, size=12, color=theme.ARDOISE, selectable=True, no_wrap=False)
+            *[ft.Text(d, size=12, color=ft.Colors.ON_SURFACE, selectable=True, no_wrap=False)
               for d in eq.donnees],
         ]
         for titre, phases, notes in eq.cas:

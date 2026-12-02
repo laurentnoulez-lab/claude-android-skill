@@ -963,6 +963,15 @@ def _feuille_ouvrages(wb: Workbook, dossier: Dossier,
         if fiche.apport_amont_m3 > 0 or o.etude.ruissellements_differes:
             c_min = ws.cell(row=r, column=17, value=round(fiche.volume_minimal_m3, 1))
             c_min.fill = orange
+        elif fiche.surcroit_ouvrage_m3 > 1e-6:
+            # L'ouvrage encodé (volume sous l'axe de l'ajutage, K propre)
+            # demande plus que son scénario : le minimum reste lié à la feuille
+            # de scénarios, relevé du volume que l'application a intégré pour
+            # l'ouvrage tel qu'il est encodé (non recalculable, d'où l'orange).
+            c_min = ws.cell(row=r, column=17,
+                            value=f"=MAX({_ref(feuille_scen)}!{col}5,"
+                                  f"{fiche.volume_requis_ouvrage_m3:.3f})")
+            c_min.fill = orange
         else:
             c_min = ws.cell(row=r, column=17, value=f"={_ref(feuille_scen)}!{col}5")
         c_min.number_format = "0.0"
@@ -1529,7 +1538,7 @@ def _feuille_ajutage(wb: Workbook, dossier: Dossier, ancrage: Optional[_Ancrage]
             _label(ws, 12, "Diamètre commercial retenu (choisi dans l'abaque)",
                    float(choisi), "mm", "0")
         else:
-            _label(ws, 12, "Diamètre commercial retenu (par defaut)",
+            _label(ws, 12, "Diamètre commercial retenu (par défaut)",
                    f"=IFERROR(INDEX($A${a0}:$A${a1},MATCH($B$10,$A${a0}:$A${a1},1)),$A${a0})",
                    "mm", "0")
         _label(ws, 13, "Débit réel du diamètre retenu",

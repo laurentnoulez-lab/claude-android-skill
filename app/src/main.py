@@ -192,12 +192,23 @@ def main(page: ft.Page) -> None:
     titre_page = ft.Text("", size=15, weight=ft.FontWeight.W_700, max_lines=1,
                          overflow=ft.TextOverflow.ELLIPSIS)
 
+    def systeme_a_des_ouvrages() -> bool:
+        return bool(etat.systeme.ouvrages)
+
     def maj_entete(calculer: bool = True) -> None:
         """Résumé permanent ; `calculer` reste faux pendant la frappe (coût du calcul)."""
         titre_page.value = vues[index["courant"]].titre
         volume = "…"
         if calculer or etat.resultats_disponibles:
             volume = f"{etat.resultat.volume_affiche} m³"
+            # Le volume minimal de l'ouvrage tel qu'il est encodé — celui des
+            # onglets Accueil et Réseau —, et non celui du seul scénario, qui
+            # l'ignore quand l'ouvrage garde de l'eau sous l'axe de l'ajutage.
+            fiche = (etat.fiche(etat.ouvrage.id)
+                     if systeme_a_des_ouvrages() and (calculer or etat.fiches_disponibles)
+                     else None)
+            if fiche is not None and fiche.resultat.dimensionnable and fiche.minimum_defini:
+                volume = f"{fiche.volume_minimal_m3:.1f} m³ minimum"
         systeme = etat.systeme
         ouvrages = len(systeme.ouvrages)
         detail = (f"{ouvrages} bassins · " if ouvrages > 1 else "")

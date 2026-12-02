@@ -17,7 +17,8 @@ from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, notation
                       pointes_versants_sans_ouvrage, rang_pointe, sans_ouvrage,
                       texte_pointe_exutoire,
                       avertissements_grands_bassins, grands_bassins,
-                      synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
+                      etat_ouvrage_encode, phrases_ouvrage_projete, synthese_reseau, synthese_scenarios,
+                      synthese_simulation_systeme,
                       synthese_versants)
 from .pdf_writer import (
     BLANC,
@@ -237,6 +238,9 @@ def section_reseau(pdf, dossier, L=None, titre=None, sous_titre=None,
     colonnes = len(lignes[0]) - 1
     pdf.tableau(lignes, [0.16 * L] + [(0.84 / colonnes) * L] * colonnes, taille=6.5,
                 fonds=fonds, alignements=["left"] + ["center"] * colonnes)
+    for fiche in dossier.fiches:
+        if fiche.note_ouvrage_encode:
+            pdf.texte(f"{fiche.nom} — {fiche.note_ouvrage_encode}", taille=8, couleur=GRIS)
 
     sim = dossier.simulation_systeme
     if sim is not None:
@@ -452,11 +456,13 @@ def _conclusion(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
         pdf.puce(f"Volume de temporisation minimal cumulé : "
                  f"{reseau_mod.volume_minimal_cumule_texte(dossier.fiches)} "
                  f"(encodé : {encode:.1f} m³).")
+        fiches = {f.ouvrage.id: f for f in dossier.fiches}
         for sous in chapitres:
             r = sous.resultat_principal
             pdf.puce(f"{sous.ouvrage_courant.nom} : {r.volume_m3:.1f} m³, pluie critique "
                      f"{r.duree_critique_hm}, vidange {r.temps_vidange_hm} "
-                     f"({'conforme' if r.conforme else 'NON CONFORME'}).")
+                     f"({'conforme' if r.conforme else 'NON CONFORME'})"
+                     f"{etat_ouvrage_encode(fiches.get(sous.ouvrage_courant.id))}.")
             if r.surface_infiltration_min_m2 is not None:
                 pdf.texte("    " + sous.phrase_minimum(
                     r.surface_infiltration_min_m2, 1, "m²",
@@ -486,6 +492,8 @@ def _conclusion(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
         if res.debit_ajutage_min_ls is not None:
             pdf.puce(dossier.phrase_minimum(res.debit_ajutage_min_ls, 3, "l/s",
                                             "Débit d'ajutage minimal", "l'infiltration"))
+        for phrase in phrases_ouvrage_projete(dossier):
+            pdf.puce(phrase)
     if p.remarques:
         pdf.titre2("Remarques")
         pdf.texte(p.remarques)

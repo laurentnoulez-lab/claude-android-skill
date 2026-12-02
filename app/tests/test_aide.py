@@ -184,6 +184,7 @@ class TestExemplePasAPas(unittest.TestCase):
         self.assertAlmostEqual(v, r.volume_m3, places=6)
         secondes = r.volume_m3 / r.debit_sortant_ls * 1000
         self.assertDit(f"{secondes:,.0f} s".replace(",", " "))
+        self.assertDit(f"et demande {nombre(f.volume_minimal_m3, 1)} m³ : c'est le volume minimal")
 
     def test_bassin_de_la_voirie(self):
         o = _voirie(self.systeme)
@@ -207,7 +208,10 @@ class TestExemplePasAPas(unittest.TestCase):
         self.assertDit(f"V = {nombre(propre, 1)} + {nombre(pendant, 1)} = "
                        f"{nombre(r.volume_m3, 1)} m³")
         self.assertDit(f"restitue {nombre(f.apport_amont_m3, 1)} m³")
-        self.assertDit(f"Retenir {nombre(r.volume_m3 * MARGE_PROPOSEE, 1)} m³")
+        # « Retenir » part du minimum de l'ouvrage encodé (15 m³ sous l'axe).
+        self.assertGreater(f.volume_minimal_m3, r.volume_m3)
+        self.assertDit(f"l'ouvrage encodé demande {nombre(f.volume_minimal_m3, 1)} m³")
+        self.assertDit(f"Retenir {nombre(f.volume_minimal_m3 * MARGE_PROPOSEE, 1)} m³")
         self.assertDit(f"ajutage minimal {nombre(r.debit_ajutage_min_ls, 3)} l/s")
         self.assertDit(f"vidange {r.temps_vidange_hm}")
 

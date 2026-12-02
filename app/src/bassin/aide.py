@@ -240,7 +240,7 @@ AIDE: List[Chapitre] = [
                    "rejette au ruisseau de la Warche. Période de retour : 25 ans."),
                 _t("Les chiffres de ce chapitre sont ceux que l'application affiche ; les "
                    "formules permettent de les refaire à la calculatrice."),
-                _i("accueil", "Accueil de l'exemple : 4265 m² actifs, 2 bassins d'orage, 182,6 m³ "
+                _i("accueil", "Accueil de l'exemple : 4265 m² actifs, 2 bassins d'orage, 188,7 m³ "
                               "de volume minimal cumulé pour 305,0 m³ encodés."),
             ], onglet="Accueil"),
             Rubrique("Étape 1 — La pluie de projet", [
@@ -272,7 +272,10 @@ AIDE: List[Chapitre] = [
                    "V = 56,1 × 1575 / 1000 − 1,6 × 230 × 0,06 = 88,4 − 22,1 = 66,3 m³",
                    "Vidange : 66,3 m³ / 1,6 l/s = 41 446 s = 11 h 31"),
                 _t("Aucune autre durée de pluie ne demande davantage : 3 h 50 est la durée "
-                   "critique. L'ouvrage encodé fait 95 m³ : il suffit, avec de la réserve."),
+                   "critique. Ce scénario suppose l'ajutage au fond ; l'ouvrage encodé garde "
+                   "10 m³ sous l'axe de son ajutage, qui ne s'évacuent que par infiltration, "
+                   "et demande 68,1 m³ : c'est le volume minimal qu'affichent les onglets "
+                   "Accueil et Réseau. Il fait 95 m³ : il suffit, avec de la réserve."),
             ], onglet="Dimensionnement"),
             Rubrique("Étape 4 — Le bassin d'orage de la voirie, en aval", [
                 _t("Il reçoit la voirie (2690 m² actifs) et ce que restitue le bassin du "
@@ -285,12 +288,15 @@ AIDE: List[Chapitre] = [
                    "Apport amont pendant la pluie : 1,0 l/s × (255 − 31) min × 0,06 = 13,4 m³",
                    "V = 102,9 + 13,4 = 116,3 m³"),
                 _t("Le bassin amont restitue 49,7 m³ en tout et continue de débiter après "
-                   "l'averse : cet apport est intégré pas à pas, sans formule fermée. Le bouton "
-                   "« Retenir 127,9 m³ (minimum + 10 %) » fixerait le volume de l'ouvrage ; "
-                   "l'exemple encode 210 m³."),
+                   "l'averse : cet apport est intégré pas à pas, sans formule fermée. Avec "
+                   "ses 15 m³ sous l'axe de l'ajutage, l'ouvrage encodé demande 120,6 m³ "
+                   "(étape 7) : c'est son volume minimal, et le bouton « Retenir 132,7 m³ "
+                   "(minimum + 10 %) » fixerait le volume de l'ouvrage ; l'exemple encode "
+                   "210 m³."),
                 _i("reseau_ouvrage", "Onglet Réseau, carte du bassin de la voirie : volume "
-                                     "minimal 116,3 m³, ajutage minimal 0,316 l/s, vidange "
-                                     "12 h 28, bouton « Retenir »."),
+                                     "minimal 120,6 m³ (116,3 m³ pour le scénario, porté à "
+                                     "120,6 m³ par les 15 m³ sous l'axe), ajutage minimal "
+                                     "0,316 l/s, vidange 12 h 28, bouton « Retenir »."),
                 _a("L'exemple montre aussi un avertissement : l'ajutage de 2,5 l/s dépasse le "
                    "débit de fuite admissible, 5 l/s/ha × 3200 m² raccordés = 1,6 l/s. Soit on "
                    "réduit l'ajutage, soit — si la surface amont doit être comptée, à convenir "
@@ -328,7 +334,8 @@ AIDE: List[Chapitre] = [
                    "débordement."),
                 _n("120,6 m³ plutôt que 116,3 : avec ses 15 m³ sous l'axe, l'ouvrage encodé "
                    "n'est pas tout à fait celui du scénario « temporisation et dispersion », "
-                   "qui suppose l'ajutage au fond. L'onglet Dimensionnement le signale."),
+                   "qui suppose l'ajutage au fond. L'onglet Dimensionnement le signale, et "
+                   "l'onglet Réseau en fait le volume minimal de l'ouvrage."),
                 _i("reel_simulation", "Onglet Bassin réel : simulation de l'événement critique, "
                                       "apport du bassin amont compris."),
                 _i("reel_debits", "Débits entrant et sortant : ruissellement direct, apport du "
@@ -406,6 +413,10 @@ AIDE: List[Chapitre] = [
                    "remarque.",
                    "Tableau du réseau : surfaces actives propre et amont, volume minimal, "
                    "volume encodé, pluie critique, vidange, minima, statut.",
+                   "Volume minimal : celui du scénario, porté au volume que demande l'ouvrage "
+                   "tel qu'il est encodé quand celui-ci retient davantage (eau gardée sous "
+                   "l'axe de l'ajutage, K propre au fond) ; le cadre de l'ouvrage le signale. "
+                   "C'est sur ce volume que se fondent le statut et la marge.",
                    f"« Retenir … m³ (minimum + {_MARGE}) » fixe le volume de l'ouvrage.",
                    "« Dimensionner en cascade » dimensionne tous les ouvrages de l'amont vers "
                    "l'aval (un ouvrage amont qui ne surverse plus allège l'aval).",
@@ -432,7 +443,9 @@ AIDE: List[Chapitre] = [
                 _l("Caractéristiques de l'ouvrage construit : volume total, volume sous l'axe "
                    "de l'ajutage (volume mort), charge sur l'ajutage, débits.",
                    "« Reprendre le dimensionnement » recopie le volume calculé (avec sa marge) "
-                   "et accorde les exutoires au scénario.",
+                   "et accorde les exutoires au scénario. Le volume tient compte de l'eau "
+                   "gardée sous l'axe de l'ajutage, qui ne s'évacue que par infiltration : "
+                   "la marge reste entière sur l'ouvrage tel qu'il est encodé.",
                    "Simulation de l'événement critique : remplissage et vidange, débits "
                    "entrant, sortant et débordement.",
                    "« Simuler une ou plusieurs pluies » : cochez des durées à comparer."),
@@ -473,7 +486,7 @@ AIDE: List[Chapitre] = [
                    "courbe par durée pour le remplissage de chaque ouvrage et le débit à "
                    "l'exutoire."),
                 _i("synthese_vue", "Vue d'ensemble et schéma du système d'exemple : 4265 m² "
-                                   "actifs, 182,6 m³ de volume minimal cumulé, pluie "
+                                   "actifs, 188,7 m³ de volume minimal cumulé, pluie "
                                    "dimensionnante de 58,7 mm en 4 h 35."),
             ], onglet="Synthèse"),
             Rubrique("Pluies GTI", [
