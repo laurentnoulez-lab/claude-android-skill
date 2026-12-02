@@ -195,32 +195,67 @@ def _alleger(points: Points, tolerance_relative: float = 0.002) -> Points:
     return [p for p, g in zip(points, garder) if g]
 
 
-def _milieux(pas: List[simulation.PasSimulation], valeur, fronts=()) -> Points:
+def _milieux(pas: List[simulation.PasSimulation], valeur, fronts=(), bascule=None) -> Points:
     """Une grandeur moyenne sur chaque pas de calcul, tracée en ligne continue.
 
     La courbe passe par le milieu de chaque pas — les pas sont fins pendant
     l'arrivée de l'eau : elle est lisse — sauf aux ``fronts`` (début et fin de
     la pluie…), où la grandeur saute vraiment : elle y reste verticale. L'aire
     sous la courbe est alors celle des pas, à la largeur près des pas voisins
-    de largeurs inégales."""
+    de largeurs inégales.
+
+    ``bascule(avant, apres)`` signale un pas au cours duquel l'ouvrage change
+    de régime : l'eau atteint l'axe de l'ajutage (ou redescend sous lui), le
+    trop-plein entre en service, le bassin se vide. Le saut est vrai, mais il
+    tombe entre deux nœuds de calcul : tracé au milieu du pas, il devenait une
+    pente de plusieurs minutes. On le place à l'instant où la moyenne du pas se
+    partage exactement entre le régime d'avant et celui d'après —
+    f·r₁ + (1 − f)·r₂ = moyenne —, ce qui conserve l'aire, donc le volume."""
     if len(pas) < 2:
         return [(0.0, 0.0)]
 
     def front(t: float) -> bool:
         return any(abs(t - f) <= 1e-9 for f in fronts)
 
+    paires = [(a, b) for a, b in zip(pas, pas[1:]) if b.t_min > a.t_min]
+    valeurs = [valeur(a, b) for a, b in paires]
     points: Points = [(pas[0].t_min, 0.0)]
-    for avant, apres in zip(pas, pas[1:]):
-        if apres.t_min <= avant.t_min:
-            continue
-        v = valeur(avant, apres)
+    for i, (avant, apres) in enumerate(paires):
+        v = valeurs[i]
         if front(avant.t_min):
             points.append((avant.t_min, v))
-        points.append(((avant.t_min + apres.t_min) / 2.0, v))
+        saut = None
+        # Chaque nœud porte la moyenne du pas qui s'y achève : le régime du pas
+        # précédent se lit sur ``avant``, celui du pas suivant sur le nœud qui
+        # le termine. Le pas mixte a une moyenne strictement entre les deux.
+        if (bascule is not None and 0 < i < len(paires) - 1
+                and bascule(avant, paires[i + 1][1])
+                and not front(avant.t_min) and not front(apres.t_min)):
+            r1, r2 = valeurs[i - 1], valeurs[i + 1]
+            tol = 1e-6 * max(1.0, abs(r1), abs(r2))
+            if abs(v - r1) > tol and abs(v - r2) > tol and (v - r1) * (v - r2) < 0:
+                f = (v - r2) / (r1 - r2)
+                saut = (avant.t_min + f * (apres.t_min - avant.t_min), r1, r2)
+        if saut is not None:
+            t, r1, r2 = saut
+            points += [(t, r1), (t, r2)]
+        else:
+            points.append(((avant.t_min + apres.t_min) / 2.0, v))
         if front(apres.t_min):
             points.append((apres.t_min, v))
     points.append((pas[-1].t_min, 0.0))
     return _alleger(points)
+
+
+def _changement_de_regime(a: simulation.PasSimulation, b: simulation.PasSimulation) -> bool:
+    """L'ouvrage change-t-il de régime entre le pas qui s'achève en ``a`` et
+    celui qui s'achève en ``b`` ?
+
+    Ajutage qui entre en service ou s'arrête (niveau à l'axe), trop-plein qui
+    déborde ou cesse, fond qui cesse d'infiltrer (bassin vide)."""
+    return ((a.q_ajutage_ls > 1e-9) != (b.q_ajutage_ls > 1e-9)
+            or (a.q_debordement_ls > 1e-9) != (b.q_debordement_ls > 1e-9)
+            or (a.q_infiltration_ls > 1e-9) != (b.q_infiltration_ls > 1e-9))
 
 
 #: Pas de calcul, au moins, pendant l'arrivée de l'eau dans un bassin d'orage
@@ -228,9 +263,12 @@ def _milieux(pas: List[simulation.PasSimulation], valeur, fronts=()) -> Points:
 PAS_ACTIFS = 150
 
 
-def _prolonger(courbes: List[Courbe], valeur_finale: Optional[float] = 0.0) -> None:
-    """Toutes les courbes d'un graphique s'étendent jusqu'au même instant."""
-    fin = max((c.points[-1][0] for c in courbes if c.points), default=0.0)
+def _prolonger(courbes: List[Courbe], valeur_finale: Optional[float] = 0.0,
+               fin: Optional[float] = None) -> None:
+    """Toutes les courbes d'un graphique s'étendent jusqu'au même instant
+    (``fin``, ou la fin de la plus longue, majorée de 3 %)."""
+    if fin is None:
+        fin = max((c.points[-1][0] for c in courbes if c.points), default=0.0)
     fin *= 1.03
     for c in courbes:
         if c.points and c.points[-1][0] < fin:
@@ -303,16 +341,60 @@ def ouvrage(systeme: reseau.Systeme, identifiant: str, durees: Sequence[float],
         # de chaque pas de calcul.
         fronts = {0.0, float(d)} | set(amont.bornes())
         par_grandeur[SORTIE].append(Courbe(d, h, _milieux(
-            pas, lambda a, b: b.q_sortant_ls + b.q_debordement_ls, fronts)))
+            pas, lambda a, b: b.q_sortant_ls + b.q_debordement_ls, fronts,
+            _changement_de_regime)))
         par_grandeur[REMPLISSAGE].append(Courbe(d, h, _milieux(
             pas, lambda a, b: ((b.volume_m3 - a.volume_m3) * 1000.0 / ((b.t_min - a.t_min) * 60.0)
-                               if b.t_min > a.t_min else 0.0), fronts)))
+                               if b.t_min > a.t_min else 0.0), fronts, _changement_de_regime)))
         par_grandeur[VOLUME].append(Courbe(d, h, _alleger([(p.t_min, p.volume_m3)
                                                            for p in res.pas])))
+    _recadrer(par_grandeur)
+    # Un même axe des temps pour l'entrée, la sortie, le remplissage et le
+    # volume : passer d'un onglet à l'autre ne change pas d'échelle.
+    fin = max((c.points[-1][0] for courbes in par_grandeur.values() for c in courbes
+               if c.points), default=0.0)
     for cle, courbes in par_grandeur.items():
-        _prolonger(courbes, None if cle == VOLUME else 0.0)
+        _prolonger(courbes, None if cle == VOLUME else 0.0, fin)
     sortie.courbes = par_grandeur
     return sortie
+
+
+def _recadrer(par_grandeur: Dict[str, List[Courbe]]) -> None:
+    """Coupe la traîne où plus rien ne se passe dans l'ouvrage.
+
+    La simulation court bien au-delà du retour à vide (marge de 25 %) : les
+    graphiques s'étendaient jusqu'à 40 h pour un ouvrage vide après 20 h, et
+    la partie utile s'en trouvait écrasée. Toutes les grandeurs de l'ouvrage
+    sont coupées au même instant — la fin de la dernière activité, sur toutes
+    les durées de pluie —, pour garder un même axe des temps d'un onglet à
+    l'autre. Un ouvrage qui ne se vide jamais (plan d'eau permanent) garde
+    toute sa simulation : son volume reste non nul jusqu'au bout."""
+    fins: List[float] = []
+    seuils: Dict[int, float] = {}
+    for cle, courbes in par_grandeur.items():
+        for c in courbes:
+            pointe = max((abs(y) for _, y in c.points), default=0.0)
+            # Le volume est allégé à 0,2 % de sa pointe près : en deçà, c'est
+            # du vide.
+            seuil = max(1e-9, 0.002 * pointe) if cle == VOLUME else 1e-9
+            seuils[id(c)] = seuil
+            actifs = [t for t, y in c.points if abs(y) > seuil]
+            if actifs:
+                fins.append(max(actifs))
+    if not fins:
+        return
+    fin = max(fins)
+    for cle, courbes in par_grandeur.items():
+        for c in courbes:
+            if not c.points or c.points[-1][0] <= fin:
+                continue
+            gardes = [pt for pt in c.points if pt[0] <= fin]
+            suivant = next(pt for pt in c.points if pt[0] > fin)
+            if gardes and gardes[-1][0] < fin:
+                (t0, y0), (t1, y1) = gardes[-1], suivant
+                y = y0 + (y1 - y0) * (fin - t0) / (t1 - t0)
+                gardes.append((fin, 0.0 if abs(y) <= seuils[id(c)] else y))
+            c.points = gardes
 
 
 def exutoire(systeme: reseau.Systeme, durees: Sequence[float],
