@@ -8,14 +8,12 @@ from typing import Dict, List, Optional, Tuple
 
 from ..core import concentration, hydro, orifice, rainfall, simulation
 from ..core.model import (
-    Bassin,
     LIBELLES_SCENARIOS,
     Projet,
     SCENARIO_DISPERSION,
     SCENARIO_MIXTE,
     SCENARIO_SEUIL,
     SCENARIO_TEMPORISATION,
-    debit_infiltration_ls,
 )
 from ..core.hydro import formater_duree
 from ..formats import nombre

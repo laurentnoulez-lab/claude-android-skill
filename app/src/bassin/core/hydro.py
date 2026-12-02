@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from . import rainfall
 from .model import (
@@ -25,7 +25,6 @@ from .model import (
     SCENARIO_SEUIL,
     SCENARIO_TEMPORISATION,
     debit_infiltration_ls,
-    surface_infiltration_requise_m2,
     LIBELLES_SCENARIOS,
     POURCENTAGE_SURFACE_INFILTRATION_LIMITE,
 )

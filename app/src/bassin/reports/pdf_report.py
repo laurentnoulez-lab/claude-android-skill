@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import math
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 from ..core import hydro, rainfall
 from ..core import rapport as mod_rapport
@@ -22,7 +21,6 @@ from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, notation
                       synthese_simulation_systeme,
                       synthese_versants)
 from .pdf_writer import (
-    BLANC,
     BLEU,
     BLEU_PALE,
     GRIS,

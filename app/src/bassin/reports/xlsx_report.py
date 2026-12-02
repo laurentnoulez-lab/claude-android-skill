@@ -8,9 +8,8 @@ de la méthode rationnelle. L'utilisateur peut modifier les données d'entrée
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -28,8 +27,7 @@ from ..core.model import (
 )
 from ..formats import fr
 from . import schema as mod_schema
-from .dossier import (Dossier, ORDRE_SCENARIOS, synthese_reseau,
-                      synthese_simulation_systeme, synthese_versants)
+from .dossier import (Dossier, ORDRE_SCENARIOS, synthese_simulation_systeme)
 
 BLEU = "1D4ED8"
 BLEU_PALE = "DBEAFE"
