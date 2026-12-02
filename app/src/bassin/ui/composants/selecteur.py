@@ -59,7 +59,7 @@ def _comparaisons(etat, fiche) -> List[ft.Control]:
         fond = theme.VERT_CLAIR if suffisant else theme.ROUGE_CLAIR
         etiquettes.append(theme.etiquette(
             theme.fr(f"{nom} {encode:.{decimales}f} {unite} {accord} / "
-                     f"{minimal:.{decimales}f} {unite} requis"),
+                     f"{minimal:.{decimales}f} {unite} minimum"),
             couleur, fond, icone))
     return etiquettes
 
@@ -95,9 +95,13 @@ def barre_ouvrage(vue) -> ft.Control:
     if fiche is not None:
         couleur, fond = theme.COULEURS_STATUT.get(fiche.statut, (theme.GRIS, theme.GRIS_CLAIR))
         etiquettes.append(theme.etiquette(
+            # Statut et volume requis de l'ouvrage projeté (simulation) ; le
+            # minimum du dimensionnement n'est rappelé que s'il en diffère.
             theme.fr(f"{fiche.volume_encode_m3:.1f} m³ encodés / "
-                     + (f"{fiche.volume_minimal_m3:.1f} m³ requis" if fiche.minimum_defini
-                        else "aucune vidange")),
+                     + (f"{fiche.volume_requis_projete_m3:.1f} m³ requis"
+                        + (f" (minimum du scénario {fiche.volume_minimal_m3:.1f} m³)"
+                           if fiche.projete_differe else "")
+                        if fiche.minimum_defini else "aucune vidange")),
             couleur, fond, ft.Icons.WATER))
         # Le volume n'est pas la seule grandeur à porter cette dualité : le
         # débit d'ajutage et la surface infiltrante l'ont aussi, et c'est ce

@@ -963,15 +963,6 @@ def _feuille_ouvrages(wb: Workbook, dossier: Dossier,
         if fiche.apport_amont_m3 > 0 or o.etude.ruissellements_differes:
             c_min = ws.cell(row=r, column=17, value=round(fiche.volume_minimal_m3, 1))
             c_min.fill = orange
-        elif fiche.surcroit_ouvrage_m3 > 1e-6:
-            # L'ouvrage encodé (volume sous l'axe de l'ajutage, K propre)
-            # demande plus que son scénario : le minimum reste lié à la feuille
-            # de scénarios, relevé du volume que l'application a intégré pour
-            # l'ouvrage tel qu'il est encodé (non recalculable, d'où l'orange).
-            c_min = ws.cell(row=r, column=17,
-                            value=f"=MAX({_ref(feuille_scen)}!{col}5,"
-                                  f"{fiche.volume_requis_ouvrage_m3:.3f})")
-            c_min.fill = orange
         else:
             c_min = ws.cell(row=r, column=17, value=f"={_ref(feuille_scen)}!{col}5")
         c_min.number_format = "0.0"

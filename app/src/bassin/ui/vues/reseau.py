@@ -54,6 +54,80 @@ def _tuile_minimum(valeur, decimales, libelle, unite, couleur, icone, autre_orga
     return theme.tuile(theme.nombre(valeur, decimales), libelle, unite, couleur, icone,
                        f"pour vidanger en {vidange_max_h:.0f} h")
 
+def _intertitre(texte: str, icone: str, detail: str) -> ft.Control:
+    """Titre d'un des deux blocs d'une carte : dimensionnement, ouvrage projeté."""
+    return ft.Row(
+        [ft.Icon(icone, size=18, color=theme.BLEU),
+         ft.Column([ft.Text(texte, size=13.5, weight=ft.FontWeight.W_700),
+                    ft.Text(detail, size=11.5, color=theme.GRIS, no_wrap=False)],
+                   spacing=0, expand=True, tight=True)],
+        spacing=8, vertical_alignment=ft.CrossAxisAlignment.START)
+
+
+def _bloc_projete(fiche, systeme) -> List[ft.Control]:
+    """Bloc « ouvrage projeté » d'une carte : sa simulation, pas son dimensionnement.
+
+    Ce que l'onglet Bassin réel montre pour l'ouvrage étudié, ici pour chaque
+    ouvrage : l'ouvrage tel qu'il est encodé, soumis à sa propre averse
+    critique. Son statut colore la carte et le tableau."""
+    from ...core.hydro import formater_duree
+
+    o = fiche.ouvrage
+    b = o.etude.bassin
+    blocs: List[ft.Control] = [_intertitre(
+        "Ouvrage existant — vérification" if o.existant else "Ouvrage projeté — vérification",
+        ft.Icons.HOME_WORK if o.existant else ft.Icons.FACT_CHECK,
+        "Tel qu'il est encodé (onglet Bassin réel), simulé sous sa propre averse critique.")]
+    sim = fiche.simulation
+    if b.volume_total_m3 <= 0:
+        blocs.append(theme.message(
+            "Ouvrage projeté pas encore encodé : « Retenir » ci-dessous lui donne un volume, "
+            "ou encodez-le dans l'onglet Bassin réel.", "info"))
+        return blocs
+    if sim is None:
+        blocs.append(theme.message(
+            "Sans débit de sortie ou sans apport, l'ouvrage projeté ne se simule pas.", "info"))
+        return blocs
+    couleur, _fond = theme.COULEURS_STATUT.get(sim.statut, (theme.GRIS, theme.GRIS_CLAIR))
+    mort = (f"dont {theme.nombre(b.volume_sous_ajutage_m3, 1)} m³ sous l'axe de l'ajutage"
+            if b.volume_sous_ajutage_m3 > 0 and b.debit_ajutage_ls > 0 else
+            "volume tampon total")
+    trop_long = sim.temps_vidange_h > systeme.temps_vidange_max_h
+    blocs.append(ft.ResponsiveRow(
+        [
+            ft.Container(theme.tuile(theme.nombre(b.volume_total_m3, 1), "Volume encodé", "m³",
+                                     theme.ARDOISE, ft.Icons.STACKED_LINE_CHART, mort),
+                         col={"xs": 12, "sm": 6, "md": 3}),
+            ft.Container(theme.tuile(
+                theme.nombre(fiche.volume_requis_projete_m3, 1), "Volume requis", "m³",
+                couleur, ft.Icons.WATER,
+                theme.fr(f"pluie critique {formater_duree(sim.duree_pluie_min)} · "
+                         f"{sim.hauteur_pluie_mm:.1f} mm")),
+                         col={"xs": 12, "sm": 6, "md": 3}),
+            ft.Container(theme.tuile(
+                sim.taux_remplissage_texte, "Remplissage", "%", couleur, ft.Icons.PERCENT,
+                theme.LIBELLES_STATUT.get(sim.statut, sim.statut)
+                + (theme.fr(f" · {sim.volume_debordement_m3:.1f} m³ débordés")
+                   if sim.debordement else "")),
+                         col={"xs": 12, "sm": 6, "md": 3}),
+            ft.Container(theme.tuile(
+                sim.temps_vidange_h_texte, "Vidange de l'ouvrage projeté", "",
+                theme.ROUGE if trop_long else theme.ARDOISE, ft.Icons.TIMELAPSE,
+                f"maximum admis : {systeme.temps_vidange_max_h:.0f} h"
+                + (f" · {sim.debut_vidange_texte}" if sim.debut_vidange_texte else "")),
+                         col={"xs": 12, "sm": 6, "md": 3}),
+        ],
+        spacing=12, run_spacing=12))
+    if fiche.note_ouvrage_projete:
+        blocs.append(theme.message(fiche.note_ouvrage_projete, "info"))
+    if sim.debordement:
+        blocs.append(theme.message(
+            theme.fr(f"L'ouvrage projeté déborde : {b.volume_total_m3:.1f} m³ encodés pour "
+                     f"{fiche.volume_requis_projete_m3:.1f} m³ requis "
+                     f"({sim.volume_debordement_m3:.1f} m³ débordés)."), "erreur"))
+    return blocs
+
+
 class VueReseau(Vue):
     titre = "Réseau"
     icone = ft.Icons.ACCOUNT_TREE
@@ -91,6 +165,11 @@ class VueReseau(Vue):
 
         def basculer_surverse(e: ft.ControlEvent) -> None:
             ouvrage.surverse_vers_milieu_naturel = bool(e.control.value)
+            etat.invalider()
+            self.rafraichir()
+
+        def basculer_existant(e: ft.ControlEvent) -> None:
+            ouvrage.existant = bool(e.control.value)
             etat.invalider()
             self.rafraichir()
 
@@ -143,7 +222,7 @@ class VueReseau(Vue):
             if fiche is None:
                 return
             ouvrage.etude.bassin.volume_total_m3 = round(
-                fiche.volume_minimal_m3 * simulation.MARGE_PROPOSEE, 1)
+                fiche.volume_a_retenir_m3 * simulation.MARGE_PROPOSEE, 1)
             etat.invalider()
             self.rafraichir()
 
@@ -180,7 +259,7 @@ class VueReseau(Vue):
             cases.append(ft.Row(
                 [
                     ft.Checkbox(value=ouvrage.surverse_vers_milieu_naturel,
-                                on_change=basculer_surverse),
+                                on_change=basculer_surverse, data="surverse"),
                     ft.Text("La surverse (trop-plein) part vers le milieu naturel plutôt que "
                             "vers le bassin aval", size=13, expand=True, no_wrap=False),
                 ],
@@ -193,7 +272,7 @@ class VueReseau(Vue):
             cases.append(ft.Row(
                 [
                     ft.Checkbox(value=ouvrage.compter_bv_amont_dans_ajutage,
-                                on_change=basculer_bv_amont),
+                                on_change=basculer_bv_amont, data="bv_amont"),
                     ft.Text("Compter les bassins versants situés en amont dans la surface "
                             "raccordée (débit de fuite admissible et ajutage en l/(s·ha))",
                             size=13, expand=True, no_wrap=False),
@@ -205,20 +284,46 @@ class VueReseau(Vue):
                          f"{ouvrage.etude.debit_fuite_admissible_ls:.3f} l/s"),
                 size=11.5, color=theme.GRIS, no_wrap=False))
 
+        # En dernier : les cases de raccordement gardent leur place.
+        cases.append(ft.Row(
+            [
+                ft.Checkbox(value=ouvrage.existant, on_change=basculer_existant,
+                            data="existant"),
+                ft.Column(
+                    [
+                        ft.Text("Ouvrage existant : à vérifier, pas à dimensionner", size=13,
+                                no_wrap=False),
+                        ft.Text("« Dimensionner en cascade » et « Retenir » le laissent tel "
+                                "qu'il est encodé ; les ouvrages qu'il alimente sont "
+                                "dimensionnés avec lui tel quel.", size=11, color=theme.GRIS,
+                                no_wrap=False),
+                    ],
+                    spacing=0, expand=True, tight=True),
+            ],
+            spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER))
+
         def chiffres_de() -> ft.Control:
             # Relu à chaque recalcul : les minima arrivent en arrière-plan.
             fiche = etat.fiche(ouvrage.id)
-            chiffres: List[ft.Control] = []
             if fiche is None:
-                return ft.Column(chiffres)
+                return ft.Column([])
             res = fiche.resultat
-            chiffres = [
+            vidange_minimal = (res.libelle_vidange.replace("Vidange ", "")
+                               + (f" · {res.debut_vidange_texte}" if res.debut_vidange_texte
+                                  else ""))
+            chiffres: List[ft.Control] = [
+                _intertitre(
+                    "Dimensionnement — ouvrage minimal", ft.Icons.ARCHITECTURE,
+                    f"Scénario « {LIBELLES_SCENARIOS[ouvrage.scenario]} » : le plus petit "
+                    f"ouvrage qui encaisse la pluie de projet ({systeme.periode_retour} ans) "
+                    "sans surverse."),
                 ft.ResponsiveRow(
                     [
                         ft.Container(theme.tuile(
                             fiche.volume_minimal_texte,
                             "Volume minimal sans surverse", "m³", theme.BLEU, ft.Icons.WATER,
-                            f"encodé : {theme.nombre(fiche.volume_encode_m3, 1)} m³"),
+                            f"pluie critique {res.duree_critique_hm}"
+                            if res.dimensionnable else ""),
                             col={"xs": 12, "sm": 6, "md": 3}),
                         ft.Container(_tuile_minimum(
                             res.surface_infiltration_min_m2, 1, "Surface d'infiltration minimale",
@@ -233,11 +338,8 @@ class VueReseau(Vue):
                             res.minima_calcules),
                             col={"xs": 12, "sm": 6, "md": 3}),
                         ft.Container(theme.tuile(
-                            res.temps_vidange_hm, res.libelle_vidange, "",
-                            theme.ARDOISE, ft.Icons.TIMELAPSE,
-                            f"pluie critique {res.duree_critique_hm}"
-                            + (f" · {res.debut_vidange_texte}" if res.debut_vidange_texte
-                               else "")),
+                            res.temps_vidange_hm, "Vidange de l'ouvrage minimal", "",
+                            theme.ARDOISE, ft.Icons.TIMELAPSE, vidange_minimal),
                             col={"xs": 12, "sm": 6, "md": 3}),
                     ],
                     spacing=12, run_spacing=12,
@@ -246,16 +348,12 @@ class VueReseau(Vue):
             if fiche.apport_amont_m3 > 0:
                 chiffres.append(theme.message(
                     theme.fr(
-                        f"Le volume minimal comprend l'apport des ouvrages amont : "
-                        f"{fiche.apport_amont_m3:.1f} m³ restitués, pointe "
-                        f"{fiche.q_amont_max_ls:.2f} l/s. Cet apport se poursuit après "
-                        f"l'averse : il est intégré pas à pas, sans formule fermée."), "info"))
-            if fiche.note_ouvrage_encode:
-                chiffres.append(theme.message(fiche.note_ouvrage_encode, "info"))
-            if not fiche.suffisant and fiche.volume_encode_m3 > 0 and fiche.minimum_defini:
-                chiffres.append(theme.message(
-                    theme.fr(f"Ce bassin surverse : {fiche.volume_encode_m3:.1f} m³ encodés "
-                             f"pour {fiche.volume_minimal_m3:.1f} m³ nécessaires."), "erreur"))
+                        f"Le dimensionnement intègre l'apport des ouvrages amont tels qu'ils "
+                        f"sont encodés (existants ou projetés) : {fiche.apport_amont_m3:.1f} m³ "
+                        f"restitués, pointe {fiche.q_amont_max_ls:.2f} l/s. Cet apport se "
+                        f"poursuit après l'averse : il est intégré pas à pas, sans formule "
+                        f"fermée."), "info"))
+            chiffres += [ft.Divider(height=10)] + _bloc_projete(fiche, systeme)
             return ft.Column(chiffres, spacing=8)
 
         couleur, fond = theme.COULEURS_STATUT.get(
@@ -326,14 +424,23 @@ class VueReseau(Vue):
                              on_change=maj_note),
                 ft.Divider(height=14),
             ] + [self.bloc_derive(chiffres_de)]
-            if fiche is not None and fiche.minimum_defini:
-                contenu.append(ft.Row(
+            if ouvrage.existant:
+                contenu.append(theme.etiquette(
+                    "Ouvrage existant : vérifié par simulation, jamais redimensionné",
+                    theme.ARDOISE, theme.GRIS_CLAIR, ft.Icons.LOCK_OUTLINE))
+            elif fiche is not None and fiche.minimum_defini:
+                # Un texte extensible dans une rangée qui passe à la ligne ne
+                # s'affiche pas (Flet) : la précision va sous le bouton.
+                contenu.append(ft.Column(
                     [
-                        theme.bouton_secondaire(
-                            f"Retenir {theme.nombre(fiche.volume_minimal_m3 * simulation.MARGE_PROPOSEE, 1)} m³ "
-                            "(minimum + 10 %)", ft.Icons.AUTO_FIX_HIGH, reprendre),
+                        ft.Row([theme.bouton_secondaire(
+                            f"Retenir {theme.nombre(fiche.volume_a_retenir_m3 * simulation.MARGE_PROPOSEE, 1)} m³ "
+                            "pour l'ouvrage projeté", ft.Icons.AUTO_FIX_HIGH, reprendre)],
+                            wrap=True),
+                        ft.Text(theme.fr(f"{fiche.base_retenue_texte} + 10 % de marge"),
+                                size=11.5, color=theme.GRIS, no_wrap=False),
                     ],
-                    wrap=True, spacing=10))
+                    spacing=4))
         return ft.Container(
             content=ft.Column(contenu, spacing=8),
             padding=16,
@@ -354,7 +461,8 @@ class VueReseau(Vue):
         if amonts:
             entrees.append(f"{len(amonts)} bassin(s) amont")
         return theme.fr(
-            f"{theme.nombre(ouvrage.etude.bassin.volume_total_m3, 1)} m³ · "
+            ("existant · " if ouvrage.existant else "")
+            + f"{theme.nombre(ouvrage.etude.bassin.volume_total_m3, 1)} m³ · "
             f"ajutage {theme.nombre(ouvrage.etude.bassin.debit_ajutage_ls, 2)} l/s · "
             + (", ".join(entrees) if entrees else "aucun apport")
             + " → " + (aval.nom if aval is not None else "exutoire"))
@@ -369,12 +477,12 @@ class VueReseau(Vue):
             couleur, fond = theme.COULEURS_STATUT.get(fiche.statut, (theme.GRIS, theme.GRIS_CLAIR))
             res = fiche.resultat
             lignes.append(ft.DataRow(cells=[
-                ft.DataCell(ft.Text(o.nom, size=12, weight=ft.FontWeight.W_600)),
+                ft.DataCell(ft.Text(o.nom + (" (existant)" if o.existant else ""), size=12,
+                                    weight=ft.FontWeight.W_600)),
                 ft.DataCell(ft.Text(aval.nom if aval is not None else "exutoire", size=12)),
                 ft.DataCell(ft.Text(theme.nombre(fiche.aire_ponderee_propre_m2, 0), size=12)),
                 ft.DataCell(ft.Text(theme.nombre(fiche.aire_ponderee_amont_m2, 0), size=12)),
                 ft.DataCell(ft.Text(fiche.volume_minimal_texte, size=12)),
-                ft.DataCell(ft.Text(theme.nombre(fiche.volume_encode_m3, 1), size=12)),
                 ft.DataCell(ft.Text(res.duree_critique_hm if res.dimensionnable else "—", size=12)),
                 ft.DataCell(ft.Text(res.temps_vidange_hm, size=12,
                                     color=theme.ROUGE
@@ -385,21 +493,31 @@ class VueReseau(Vue):
                 ft.DataCell(ft.Text(_minimum_court(res.debit_ajutage_min_ls, 3,
                                                    res.minima_calcules or not
                                                    self.etat.minima_disponibles), size=12)),
+                ft.DataCell(ft.Text(theme.nombre(fiche.volume_encode_m3, 1), size=12)),
+                ft.DataCell(ft.Text(theme.nombre(fiche.volume_requis_projete_m3, 1)
+                                    if fiche.minimum_defini else "—", size=12,
+                                    weight=ft.FontWeight.W_700 if fiche.projete_differe
+                                    else None)),
                 ft.DataCell(ft.Container(
                     ft.Text(theme.LIBELLES_STATUT.get(fiche.statut, fiche.statut), size=11,
                             color=couleur, weight=ft.FontWeight.W_700),
                     bgcolor=fond, padding=ft.padding.symmetric(3, 8), border_radius=8)),
             ]))
-        return theme.tableau_defilant(
+        tableau = theme.tableau_defilant(
             ft.DataTable(
                 columns=theme.entete_tableau(
                     ["Bassin d'orage", "Vers", "S active propre [m²]", "S active amont [m²]",
-                     "V minimal [m³]", "V encodé [m³]", "Pluie critique", "Vidange",
-                     "S infiltration min [m²]", "Q ajutage min [l/s]", "Statut"]),
+                     "V minimal [m³]", "Pluie critique", "Vidange", "S infiltration min [m²]",
+                     "Q ajutage min [l/s]", "V encodé [m³]", "V requis [m³]", "Statut"]),
                 rows=lignes, column_spacing=16, heading_row_height=38,
                 data_row_max_height=44, divider_thickness=0.4,
             )
         )
+        return ft.Column([tableau, ft.Text(
+            "Dimensionnement (ouvrage minimal du scénario) : V minimal, pluie critique, "
+            "vidange et minima. Ouvrage projeté (tel qu'il est encodé, simulé sous sa propre "
+            "averse critique) : V encodé, V requis et statut.",
+            size=11, color=theme.GRIS, no_wrap=False)], spacing=6)
 
     # ------------------------------------------------------------- actions
     def _ajouter(self, _=None) -> None:
@@ -417,8 +535,12 @@ class VueReseau(Vue):
         retenus = self.etat.dimensionner_le_reseau()
         self.rafraichir()
         traites = [r for r in retenus if r.dimensionne]
-        laisses = [r for r in retenus if not r.dimensionne]
+        existants = [r for r in retenus if r.existant]
+        laisses = [r for r in retenus if not r.dimensionne and not r.existant]
         detail = " · ".join(theme.fr(f"{r.nom} {r.volume_m3:.1f} m³") for r in traites)
+        if existants:
+            detail += (" — existant(s) conservé(s) : "
+                       + ", ".join(f"« {r.nom} »" for r in existants))
         if laisses:
             # Le bouton promet « un volume pour chacun » : taire ceux qu'on n'a
             # pas pu calculer laisserait croire le réseau dimensionné.
@@ -453,11 +575,16 @@ class VueReseau(Vue):
                     theme.etiquette(f"Volume minimal cumulé {theme.nombre(total_min, 1)} m³"
                                     if defini else
                                     "Volume minimal cumulé sans objet : un ouvrage ne se vide pas",
-                                    theme.VERT if defini and systeme.volume_total_m3 >= total_min
-                                    else theme.ROUGE,
-                                    theme.VERT_CLAIR if defini
-                                    and systeme.volume_total_m3 >= total_min
-                                    else theme.ROUGE_CLAIR, ft.Icons.RULE),
+                                    theme.BLEU if defini else theme.ROUGE,
+                                    theme.BLEU_CLAIR if defini else theme.ROUGE_CLAIR,
+                                    ft.Icons.RULE),
+                    # Le verdict, lui, vient des ouvrages projetés (simulation).
+                    theme.etiquette(
+                        "Ouvrages projetés : aucun débordement" if not insuffisants else
+                        f"Ouvrages projetés : {len(insuffisants)} débordement(s)",
+                        theme.VERT if not insuffisants else theme.ROUGE,
+                        theme.VERT_CLAIR if not insuffisants else theme.ROUGE_CLAIR,
+                        ft.Icons.FACT_CHECK),
                 ],
                 wrap=True, spacing=8, run_spacing=8,
             ),
@@ -515,12 +642,14 @@ class VueReseau(Vue):
                             ],
                             wrap=True, spacing=10,
                         ),
-                        ft.Text("« Dimensionner en cascade » calcule de l'amont vers l'aval : "
-                                "un ouvrage amont correctement dimensionné ne surverse plus, "
-                                "et l'ouvrage aval s'en trouve allégé. Les exutoires encodés "
-                                "de chaque ouvrage sont accordés à son scénario, comme le fait "
-                                "« Reprendre le dimensionnement » ; le volume proposé (minimum "
-                                "+ 10 %) tient compte de l'eau gardée sous l'axe de l'ajutage.",
+                        ft.Text("« Dimensionner en cascade » fixe, de l'amont vers l'aval, "
+                                "chaque ouvrage projeté à partir de son dimensionnement : un "
+                                "ouvrage amont correctement dimensionné ne surverse plus, et "
+                                "l'ouvrage aval s'en trouve allégé. Les exutoires de chaque "
+                                "ouvrage sont accordés à son scénario, comme le fait « Reprendre "
+                                "le dimensionnement » ; le volume retenu (+ 10 %) tient compte "
+                                "de l'eau gardée sous l'axe de l'ajutage. Les ouvrages "
+                                "existants ne sont pas modifiés.",
                                 size=11.5, color=theme.GRIS),
                         self.zone,
                     ],

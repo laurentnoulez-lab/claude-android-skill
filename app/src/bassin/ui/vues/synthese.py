@@ -15,6 +15,7 @@ import flet as ft
 
 from ...core import hydro, hydrogrammes as hg, rainfall, reseau as coeur
 from ...reports import charts, schema as schema_module
+from ...formats import heures_minutes
 from .. import graphiques, schema_flet, theme
 from ..schema_flet import indication_clic
 from .base import Vue
@@ -117,7 +118,6 @@ class VueSynthese(Vue):
         fiches = self.etat.fiches
         sim = self.etat.simulation_systeme
         minimal = sum(f.volume_minimal_m3 for f in fiches)
-        suffisant = systeme.volume_total_m3 + 1e-6 >= minimal
         # La tuile porte sur l'ouvrage **encodé**, comme le tableau qui la suit et
         # comme l'alerte des 48 h. Elle montrait le maximum des fiches de
         # dimensionnement — 12,5 h — au-dessus d'un tableau qui affichait 16 h 13
@@ -143,21 +143,23 @@ class VueSynthese(Vue):
                     col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(
                     theme.nombre(minimal, 1), "Volume minimal cumulé", "m³",
-                    theme.VERT if suffisant else theme.ROUGE, ft.Icons.WATER,
-                    f"encodé : {theme.nombre(systeme.volume_total_m3, 1)} m³"),
+                    # Une grandeur de dimensionnement : la couleur ne juge pas les
+                    # ouvrages projetés, que la simulation ci-dessous vérifie.
+                    theme.BLEU, ft.Icons.WATER,
+                    f"dimensionnement · encodé : {theme.nombre(systeme.volume_total_m3, 1)} m³"),
                     col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(
                     theme.nombre(sim.hauteur_mm, 1) if sim else "—",
                     "Pluie dimensionnante du système", "mm", theme.BLEU,
                     ft.Icons.WATER_DROP_OUTLINED,
-                    (f"{hydro.formater_duree(sim.duree_min)} · T = {sim.periode_retour} ans"
-                     if sim else "")),
+                    (f"ouvrages projetés · {hydro.formater_duree(sim.duree_min)} · "
+                     f"T = {sim.periode_retour} ans" if sim else "")),
                     col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(
-                    theme.nombre(vidange, 1), "Vidange la plus longue", "h",
+                    heures_minutes(vidange), "Vidange la plus longue", "",
                     theme.ROUGE if vidange > systeme.temps_vidange_max_h else theme.ARDOISE,
                     ft.Icons.TIMELAPSE,
-                    theme.fr(f"ouvrages encodés · maximum admis : "
+                    theme.fr(f"ouvrages projetés · maximum admis : "
                              f"{systeme.temps_vidange_max_h:.0f} h")),
                     col={"xs": 12, "sm": 6, "md": 3}),
             ],

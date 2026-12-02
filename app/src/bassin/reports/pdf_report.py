@@ -17,7 +17,8 @@ from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, notation
                       pointes_versants_sans_ouvrage, rang_pointe, sans_ouvrage,
                       texte_pointe_exutoire,
                       avertissements_grands_bassins, grands_bassins,
-                      etat_ouvrage_encode, phrases_ouvrage_projete, synthese_reseau, synthese_scenarios,
+                      LEGENDE_SYNTHESE_RESEAU, etat_ouvrage_encode,
+                      phrases_ouvrage_projete, synthese_reseau, synthese_scenarios,
                       synthese_simulation_systeme,
                       synthese_versants)
 from .pdf_writer import (
@@ -238,9 +239,10 @@ def section_reseau(pdf, dossier, L=None, titre=None, sous_titre=None,
     colonnes = len(lignes[0]) - 1
     pdf.tableau(lignes, [0.16 * L] + [(0.84 / colonnes) * L] * colonnes, taille=6.5,
                 fonds=fonds, alignements=["left"] + ["center"] * colonnes)
+    pdf.texte(LEGENDE_SYNTHESE_RESEAU, taille=8, couleur=GRIS)
     for fiche in dossier.fiches:
-        if fiche.note_ouvrage_encode:
-            pdf.texte(f"{fiche.nom} — {fiche.note_ouvrage_encode}", taille=8, couleur=GRIS)
+        if fiche.note_ouvrage_projete:
+            pdf.texte(f"{fiche.nom} — {fiche.note_ouvrage_projete}", taille=8, couleur=GRIS)
 
     sim = dossier.simulation_systeme
     if sim is not None:
@@ -459,9 +461,9 @@ def _conclusion(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
         fiches = {f.ouvrage.id: f for f in dossier.fiches}
         for sous in chapitres:
             r = sous.resultat_principal
-            pdf.puce(f"{sous.ouvrage_courant.nom} : {r.volume_m3:.1f} m³, pluie critique "
-                     f"{r.duree_critique_hm}, vidange {r.temps_vidange_hm} "
-                     f"({'conforme' if r.conforme else 'NON CONFORME'})"
+            pdf.puce(f"{sous.ouvrage_courant.nom} : ouvrage minimal {r.volume_m3:.1f} m³ "
+                     f"(pluie critique {r.duree_critique_hm}, vidange {r.temps_vidange_hm}, "
+                     f"{'conforme' if r.conforme else 'NON CONFORME'})"
                      f"{etat_ouvrage_encode(fiches.get(sous.ouvrage_courant.id))}.")
             if r.surface_infiltration_min_m2 is not None:
                 pdf.texte("    " + sous.phrase_minimum(

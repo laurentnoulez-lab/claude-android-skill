@@ -523,11 +523,6 @@ class EtatApplication:
                 or self.minima_demandes)
 
     @property
-    def fiches_disponibles(self) -> bool:
-        """Vrai si le dimensionnement du réseau est déjà en cache."""
-        return self._fiches is not None or self._fiches_minima is not None
-
-    @property
     def fiches(self) -> List[reseau.FicheOuvrage]:
         """Dimensionnement de chaque ouvrage du réseau, mis en cache.
 

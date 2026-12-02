@@ -47,6 +47,7 @@ from .model import (
     Projet,
     SCENARIO_DISPERSION,
     SCENARIO_MIXTE,
+    SCENARIO_SEUIL,
     SCENARIO_TEMPORISATION,
     SurfaceIncidente,
     TEMPS_VIDANGE_LIMITE_H,
@@ -228,6 +229,10 @@ class Ouvrage:
     scenario: str = SCENARIO_MIXTE
     note: str = ""
     etude: Projet = field(default_factory=Projet)
+    #: Ouvrage **existant** : il se vérifie (simulation) mais ne se redimensionne
+    #: pas — « Dimensionner en cascade » et « Retenir » le laissent tel qu'il est
+    #: encodé. Les ouvrages qu'il alimente sont dimensionnés avec lui tel quel.
+    existant: bool = False
 
     @property
     def bassin(self) -> Bassin:
@@ -1070,45 +1075,33 @@ class FicheOuvrage:
     aire_ponderee_amont_m2: float = 0.0
     apport_amont_m3: float = 0.0
     q_amont_max_ls: float = 0.0
+    #: Simulation de l'**ouvrage projeté** (tel qu'il est encodé) à son averse
+    #: critique ; ``None`` s'il n'est pas encodé ou ne reçoit rien.
     simulation: Optional[simulation.ResultatSimulation] = None
-    #: Volume que demande l'ouvrage **tel qu'il est encodé** (volume sous l'axe
-    #: de l'ajutage, K propre au fond, exutoires) à son averse critique, ou
-    #: ``None`` s'il ne se vide pas.
+    #: Volume que demande l'ouvrage projeté (volume sous l'axe de l'ajutage, K
+    #: propre au fond, exutoires encodés) à son averse critique, sans limite de
+    #: capacité ; ``None`` s'il ne se vide pas ou ne reçoit rien.
     volume_requis_ouvrage_m3: Optional[float] = None
+
+    # Deux questions distinctes, deux familles de grandeurs :
+    #  * le DIMENSIONNEMENT cherche l'ouvrage minimal du scénario retenu
+    #    (volume minimal, pluie critique, vidange, minima) ;
+    #  * la SIMULATION vérifie l'ouvrage projeté tel qu'il est encodé (volume
+    #    requis, remplissage, vidange, statut).
+    # Elles se rejoignent quand un ouvrage dépend d'ouvrages amont : son
+    # dimensionnement prend ceux-ci tels qu'ils sont encodés (existants ou
+    # projetés). « Retenir », la cascade et « Reprendre le dimensionnement »
+    # font passer de l'une à l'autre (:attr:`volume_a_retenir_m3`).
 
     @property
     def nom(self) -> str:
         return self.ouvrage.nom
 
+    # ------------------------------------------------ dimensionnement
     @property
     def volume_minimal_m3(self) -> float:
-        """Volume minimal à mettre en œuvre pour éviter la surverse.
-
-        C'est le volume du scénario de calcul, sauf si l'ouvrage tel qu'il est
-        encodé en demande davantage : le scénario suppose l'ajutage au fond, et
-        l'eau retenue sous un ajutage surélevé ne s'évacue que par infiltration.
-        Ignorer ce surcroît annonçait « suffisant » un ouvrage que la simulation
-        du système voyait déborder, et « Retenir » n'y laissait que 7 % de
-        réserve au lieu des 10 % annoncés."""
-        if self.volume_requis_ouvrage_m3 is None:
-            return self.resultat.volume_m3
-        return max(self.resultat.volume_m3, self.volume_requis_ouvrage_m3)
-
-    @property
-    def surcroit_ouvrage_m3(self) -> float:
-        """Ce que l'ouvrage encodé demande de plus que son scénario [m³]."""
-        return max(self.volume_minimal_m3 - self.resultat.volume_m3, 0.0)
-
-    @property
-    def note_ouvrage_encode(self) -> str:
-        """Pourquoi le volume minimal dépasse celui du scénario — ou ``""``."""
-        if self.surcroit_ouvrage_m3 < 0.05:
-            return ""
-        from ..formats import nombre
-
-        return (f"Volume minimal porté de {nombre(self.resultat.volume_m3, 1)} m³ "
-                f"(scénario de calcul) à {nombre(self.volume_minimal_m3, 1)} m³ : "
-                f"{motif_ouvrage_encode(self.ouvrage)}.")
+        """Volume de l'ouvrage minimal : celui du scénario de dimensionnement."""
+        return self.resultat.volume_m3
 
     @property
     def minimum_defini(self) -> bool:
@@ -1124,68 +1117,110 @@ class FicheOuvrage:
 
         return nombre(self.volume_minimal_m3, 1) if self.minimum_defini else "—"
 
+    # ------------------------------------------------- ouvrage projeté
     @property
     def volume_encode_m3(self) -> float:
         return self.ouvrage.etude.bassin.volume_total_m3
 
     @property
+    def volume_requis_projete_m3(self) -> float:
+        """Volume que demande l'ouvrage projeté ; à défaut, le volume minimal."""
+        if self.volume_requis_ouvrage_m3 is None:
+            return self.volume_minimal_m3
+        return self.volume_requis_ouvrage_m3
+
+    @property
+    def projete_differe(self) -> bool:
+        """L'ouvrage projeté demande-t-il un autre volume que l'ouvrage minimal ?"""
+        return (self.volume_requis_ouvrage_m3 is not None
+                and abs(self.volume_requis_ouvrage_m3 - self.volume_minimal_m3) >= 0.05)
+
+    @property
     def suffisant(self) -> bool:
-        return self.volume_encode_m3 + 1e-6 >= self.volume_minimal_m3
+        """L'ouvrage projeté encaisse-t-il son averse critique sans déborder ?"""
+        if self.simulation is not None:
+            return not self.simulation.debordement
+        return self.volume_encode_m3 + 1e-6 >= self.volume_requis_projete_m3
 
     @property
     def statut(self) -> str:
+        """Statut de l'**ouvrage projeté**, celui de sa simulation (onglet Bassin réel)."""
         if self.volume_encode_m3 <= 0:
             return "NON ENCODE"
+        if self.simulation is not None:
+            return self.simulation.statut
         if not self.suffisant:
             return "DEBORDEMENT"
-        if self.volume_minimal_m3 > 0.95 * self.volume_encode_m3:
+        if self.volume_requis_projete_m3 > 0.95 * self.volume_encode_m3:
             return "LIMITE"
         return "OK"
 
+    # ------------------------------------------------------ passerelle
+    @property
+    def volume_a_retenir_m3(self) -> float:
+        """Volume à donner à l'ouvrage projeté pour qu'il garde la marge voulue.
 
-def volume_requis_ouvrage_m3(o: Ouvrage) -> Optional[float]:
-    """Volume que demande l'ouvrage tel qu'il est encodé, à son averse critique.
+        Le volume minimal, ou davantage si l'ouvrage projeté en demande plus
+        (eau gardée sous l'axe d'un ajutage surélevé, que le scénario « ajutage
+        au fond » ignore) : sinon la réserve réelle tombait à 7 % au lieu des
+        10 % annoncés. La marge s'applique ensuite à ce volume."""
+        return max(self.volume_minimal_m3, self.volume_requis_projete_m3)
 
-    Sans limite de capacité ; ``None`` quand l'ouvrage ne se vide pas (ni
-    infiltration ni ajutage) ou ne reçoit rien : aucun volume ne s'en déduit.
+    @property
+    def base_retenue_texte(self) -> str:
+        """Sur quoi porte la marge de « Retenir » : « volume minimal (116,3 m³) »."""
+        from ..formats import nombre
+
+        if self.volume_requis_projete_m3 > self.volume_minimal_m3 + 0.05:
+            return (f"volume requis par l'ouvrage projeté "
+                    f"({nombre(self.volume_requis_projete_m3, 1)} m³)")
+        return f"volume minimal ({nombre(self.volume_minimal_m3, 1)} m³)"
+
+    @property
+    def note_ouvrage_projete(self) -> str:
+        """Pourquoi l'ouvrage projeté ne demande pas le volume minimal — ou ``""``."""
+        if not self.projete_differe:
+            return ""
+        from ..formats import fr, nombre
+
+        o = self.ouvrage
+        ecarts = hydro.differences_ouvrage_encode(o.etude, self.resultat, o.scenario)
+        if o.etude.bassin.k_propre and o.etude.bassin.k_infiltration_ms != o.etude.k_infiltration_ms:
+            ecarts.append("K propre au fond de l'ouvrage")
+        plus = self.volume_requis_ouvrage_m3 > self.volume_minimal_m3
+        texte = (f"L'ouvrage projeté n'est pas l'ouvrage minimal du scénario"
+                 + (f" ({' ; '.join(ecarts)})" if ecarts else "")
+                 + f" : il demande {nombre(self.volume_requis_ouvrage_m3, 1)} m³, "
+                 f"{'plus' if plus else 'moins'} que les {nombre(self.volume_minimal_m3, 1)} m³ "
+                 f"de l'ouvrage minimal. Son statut porte sur ce volume requis.")
+        if (plus and o.etude.bassin.volume_sous_ajutage_m3 > 0
+                and o.etude.bassin.debit_ajutage_ls > 0 and o.scenario != SCENARIO_SEUIL):
+            texte += (" Pour dimensionner d'emblée un ouvrage à ajutage surélevé, choisissez le "
+                      f"scénario « {LIBELLES_SCENARIOS[SCENARIO_SEUIL]} ».")
+        return fr(texte)
+
+
+def ouvrage_projete(o: Ouvrage, n_points: int = 160
+                    ) -> Tuple[Optional[float], Optional[simulation.ResultatSimulation]]:
+    """(volume requis, simulation) de l'ouvrage projeté, à son averse critique.
+
+    Le volume requis ne dépend pas de la capacité encodée : il se calcule aussi
+    pour un ouvrage pas encore encodé (c'est ce que « Retenir » lui donnera).
+    ``(None, None)`` quand l'ouvrage ne se vide pas ou ne reçoit rien. Les
+    volumes étant intégrés exactement, ``n_points`` ne règle que la finesse des
+    courbes, inutiles ici.
     """
     etude, bassin = o.etude, o.etude.bassin
     q_inf, q_aj = simulation._debits(etude, bassin)
-    if q_inf + q_aj <= 0 or (etude.aire_ponderee_m2 <= 0 and not etude.a_un_apport_amont):
-        return None
-    # Un ouvrage conforme à son scénario demande exactement le volume de ce
-    # scénario : inutile de rebalayer les durées de pluie (grands réseaux).
-    if not _ecarts_au_scenario(o):
-        return None
+    if q_inf + q_aj <= 0 or not etude.a_un_apport:
+        return None, None
     duree, hauteur = simulation.evenement_critique(etude, bassin)
-    return simulation.volume_requis_m3(etude, bassin, hauteur, duree)
-
-
-def _ecarts_au_scenario(o: Ouvrage) -> List[str]:
-    """Ce qui, dans l'ouvrage encodé, peut lui faire retenir plus que son scénario."""
-    from ..formats import nombre
-
-    etude, bassin = o.etude, o.etude.bassin
-    ecarts = []
-    if bassin.volume_sous_ajutage_m3 > 0 and bassin.debit_ajutage_ls > 0:
-        ecarts.append(f"{nombre(bassin.volume_sous_ajutage_m3, 1)} m³ sous l'axe de "
-                      "l'ajutage, qui ne s'évacuent que par infiltration")
-    if bassin.k_propre and bassin.k_infiltration_ms != etude.k_infiltration_ms:
-        ecarts.append("K propre au fond de l'ouvrage")
-    q_inf, q_aj = simulation._debits(etude, bassin)
-    q_inf_s = (debit_infiltration_ls(etude.surface_infiltration_m2, etude.k_infiltration_ms,
-                                     etude.coef_securite_infiltration)
-               if o.scenario != SCENARIO_TEMPORISATION else 0.0)
-    q_aj_s = etude.debit_ajutage_ls if o.scenario != SCENARIO_DISPERSION else 0.0
-    if q_inf < q_inf_s - 1e-9 or q_aj < q_aj_s - 1e-9:
-        ecarts.append("exutoires encodés plus faibles que ceux du scénario")
-    return ecarts
-
-
-def motif_ouvrage_encode(o: Ouvrage) -> str:
-    """Ce qui, dans l'ouvrage encodé, s'écarte de l'hypothèse de calcul."""
-    corps = " ; ".join(_ecarts_au_scenario(o)) or "ouvrage encodé différent du scénario"
-    return f"l'ouvrage tel qu'il est encodé demande davantage ({corps})"
+    requis = simulation.volume_requis_m3(etude, bassin, hauteur, duree)
+    sim = None
+    if bassin.volume_total_m3 > 0:
+        apport = simulation.hydrogramme_amont(etude, hauteur, duree)
+        sim = simulation.simuler(etude, bassin, hauteur, duree, n_points=n_points, apport=apport)
+    return requis, sim
 
 
 def dimensionner(systeme: Systeme, avec_minima: bool = True) -> List[FicheOuvrage]:
@@ -1212,7 +1247,7 @@ def dimensionner(systeme: Systeme, avec_minima: bool = True) -> List[FicheOuvrag
             apport = apport_amont(noeuds[o.id], res.hauteur_pluie_mm, res.duree_critique_min)
             fiche.apport_amont_m3 = apport.volume_m3
             fiche.q_amont_max_ls = max((q for _, _, q in apport.segments), default=0.0)
-        fiche.volume_requis_ouvrage_m3 = volume_requis_ouvrage_m3(o)
+        fiche.volume_requis_ouvrage_m3, fiche.simulation = ouvrage_projete(o)
         fiches.append(fiche)
     return fiches
 
@@ -1225,6 +1260,8 @@ class RetenuCascade:
     volume_m3: float
     dimensionne: bool = True
     raison: str = ""
+    #: Ouvrage existant, laissé tel qu'il est encodé.
+    existant: bool = False
 
     def __iter__(self):
         """Se laisse encore lire comme un couple ``(nom, volume)``."""
@@ -1256,6 +1293,13 @@ def dimensionner_en_cascade(systeme: Systeme,
     systeme.synchroniser()
     retenus: List[Tuple[str, float]] = []
     for o in systeme.ordre_amont_aval():
+        if o.existant:
+            # Un ouvrage existant ne se redimensionne pas : il reste tel qu'il
+            # est encodé, et l'aval est dimensionné avec lui tel quel.
+            retenus.append(RetenuCascade(o.nom, o.etude.bassin.volume_total_m3,
+                                         dimensionne=False, existant=True,
+                                         raison="ouvrage existant, conservé tel qu'il est encodé"))
+            continue
         systeme.synchroniser()   # l'amont vient d'être fixé : l'apport change
         res = hydro.dimensionner(o.etude, o.scenario, avec_minima=False)
         bassin = o.etude.bassin
@@ -1266,7 +1310,7 @@ def dimensionner_en_cascade(systeme: Systeme,
             o.etude.debit_ajutage_ls if o.scenario != SCENARIO_DISPERSION else 0.0)
         # L'ouvrage garde son volume sous l'axe de l'ajutage : le volume
         # proposé tient compte de ce qu'il retient de plus que le scénario.
-        requis = volume_requis_ouvrage_m3(o) if res.dimensionnable else None
+        requis = ouvrage_projete(o)[0] if res.dimensionnable else None
         volume = max(res.volume_m3, requis or 0.0)
         bassin.volume_total_m3 = round(volume * marge, 1) if res.dimensionnable else 0.0
         if res.dimensionnable:

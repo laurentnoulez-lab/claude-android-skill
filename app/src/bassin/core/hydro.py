@@ -550,6 +550,29 @@ def temps_vidange_h(volume_m3: float, q_infiltration_ls: float, q_ajutage_ls: fl
     return volume_m3 * 1000.0 / q_total / 3600.0
 
 
+def differences_ouvrage_encode(projet: Projet, res: Resultat, scenario: str) -> List[str]:
+    """Termes où l'ouvrage encodé diffère de ce que le scénario suppose.
+
+    « volume sous l'axe de l'ajutage 0.0 m³ supposé contre 15.0 m³ encodés » :
+    débit d'infiltration, débit d'ajutage et volume mort sous l'ajutage,
+    comparés terme à terme (écart de plus de 1 %).
+    """
+    bassin = projet.bassin
+    construit_inf = debit_infiltration_ls(bassin.surface_dispersion_m2, projet.k_bassin_ms,
+                                          projet.coef_securite_infiltration)
+    v_sous_encode = bassin.volume_sous_ajutage_m3
+    v_sous_suppose = v_sous_encode if scenario == SCENARIO_SEUIL else 0.0
+    differences: List[str] = []
+    for libelle, suppose, encode, unite, decimales in (
+            ("débit d'infiltration", res.debit_infiltration_ls, construit_inf, "l/s", 3),
+            ("débit d'ajutage", res.debit_ajutage_ls, bassin.debit_ajutage_ls, "l/s", 3),
+            ("volume sous l'axe de l'ajutage", v_sous_suppose, v_sous_encode, "m³", 1)):
+        if abs(suppose - encode) > max(abs(suppose) * 0.01, 1e-4):
+            differences.append(f"{libelle} {suppose:.{decimales}f} {unite} supposé contre "
+                               f"{encode:.{decimales}f} {unite} encodés")
+    return differences
+
+
 def _ecarts_ouvrage_encode(projet: Projet, res: Resultat, scenario: str) -> List[str]:
     """En quoi l'ouvrage encodé s'écarte-t-il de ce que ce scénario suppose ?
 
@@ -564,21 +587,9 @@ def _ecarts_ouvrage_encode(projet: Projet, res: Resultat, scenario: str) -> List
     scénario suppose et ce qui est encodé : débit d'infiltration, débit
     d'ajutage, volume mort sous l'ajutage.
     """
-    bassin = projet.bassin
-    if bassin.volume_total_m3 <= 0:
+    if projet.bassin.volume_total_m3 <= 0:
         return []                      # rien n'est encore construit
-    construit_inf = debit_infiltration_ls(bassin.surface_dispersion_m2, projet.k_bassin_ms,
-                                          projet.coef_securite_infiltration)
-    v_sous_suppose = bassin.volume_sous_ajutage_m3 if scenario == SCENARIO_SEUIL else 0.0
-    differences: List[str] = []
-    for libelle, suppose, encode, unite, decimales in (
-            ("débit d'infiltration", res.debit_infiltration_ls, construit_inf, "l/s", 3),
-            ("débit d'ajutage", res.debit_ajutage_ls, bassin.debit_ajutage_ls, "l/s", 3),
-            ("volume sous l'axe de l'ajutage", v_sous_suppose,
-             bassin.volume_sous_ajutage_m3, "m³", 1)):
-        if abs(suppose - encode) > max(abs(suppose) * 0.01, 1e-4):
-            differences.append(f"{libelle} {suppose:.{decimales}f} {unite} supposé contre "
-                               f"{encode:.{decimales}f} {unite} encodés")
+    differences = differences_ouvrage_encode(projet, res, scenario)
     if not differences:
         return []
     return ["L'ouvrage encodé ne correspond pas aux hypothèses de ce scénario : "

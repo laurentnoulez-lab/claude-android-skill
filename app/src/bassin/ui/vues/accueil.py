@@ -190,11 +190,11 @@ class VueAccueil(Vue):
                         "raccordés en réseau" if len(systeme.ouvrages) > 1 else "ouvrage unique"),
             theme.tuile(theme.fr(f"{cumul:.1f}") if fiches and defini else "—",
                         "Volume minimal cumulé", "m³", theme.VERT, ft.Icons.STRAIGHTEN,
-                        "sans surverse, pluie de projet" if defini
+                        "dimensionnement : ouvrages minimaux" if defini
                         else "sans objet : un ouvrage ne se vide pas"),
             theme.tuile(f"{encode:.1f}" if encode > 0 else "—", "Volume encodé", "m³",
                         theme.VERT if encode + 1e-6 >= cumul and encode > 0 else theme.ORANGE,
-                        ft.Icons.INVENTORY_2, "ouvrages tels que construits"),
+                        ft.Icons.INVENTORY_2, "ouvrages projetés"),
         ]
         return ft.ResponsiveRow(
             [ft.Container(t, col={"xs": 6, "md": 3}) for t in tuiles],
@@ -252,27 +252,35 @@ class VueAccueil(Vue):
                 self.etat.choisir_ouvrage(identifiant)
                 self._aller("Bassin réel")()
 
+            requis = (theme.nombre(fiche.volume_requis_projete_m3, 1)
+                      if fiche.minimum_defini and res.dimensionnable else "—")
+            encode = (theme.nombre(fiche.volume_encode_m3, 1)
+                      if fiche.volume_encode_m3 > 0 else "—")
             lignes.append(ft.DataRow(
                 cells=[
-                    ft.DataCell(ft.Text(fiche.nom, size=12.5, weight=ft.FontWeight.W_600)),
+                    ft.DataCell(ft.Text(fiche.nom + (" (existant)" if fiche.ouvrage.existant
+                                                     else ""),
+                                        size=12.5, weight=ft.FontWeight.W_600)),
                     ft.DataCell(theme.etiquette_statut(fiche.statut)),
                     ft.DataCell(ft.Text(fiche.volume_minimal_texte, size=12.5)),
-                    ft.DataCell(ft.Text(theme.fr(f"{fiche.volume_encode_m3:.1f}")
-                                        if fiche.volume_encode_m3 > 0 else "—", size=12.5)),
-                    ft.DataCell(ft.Text(res.duree_critique_hm if res.dimensionnable else "—", size=12.5)),
-                    ft.DataCell(ft.Text(res.temps_vidange_hm, size=12.5,
-                                        color=None if res.conforme else theme.ROUGE)),
+                    ft.DataCell(ft.Text(f"{encode} / {requis}", size=12.5)),
                 ],
                 on_select_changed=ouvrir,
             ))
+        # Quatre colonnes : à 1 280 px, la sixième était coupée — et c'était
+        # justement l'ouvrage encodé.
         tableau = theme.tableau_defilant(ft.DataTable(
-            columns=theme.entete_tableau(["Bassin d'orage", "État", "Requis [m³]",
-                                          "Encodé [m³]", "Pluie critique", "Vidange"]),
-            rows=lignes, column_spacing=22, heading_row_height=38, data_row_max_height=44,
+            columns=theme.entete_tableau(["Bassin d'orage", "État", "Minimal",
+                                          "Encodé / requis"]),
+            rows=lignes, column_spacing=18, heading_row_height=38, data_row_max_height=44,
             show_checkbox_column=False,
         ))
-        return theme.section("Bassins d'orage", tableau, ft.Icons.WATER,
-                             "Un clic sur une ligne ouvre l'ouvrage")
+        legende = ft.Text(
+            "Volumes en m³. Minimal : ouvrage minimal du scénario (dimensionnement). État, "
+            "encodé et requis : ouvrage projeté, simulé sous sa propre averse critique.",
+            size=11, color=theme.GRIS, no_wrap=False)
+        return theme.section("Bassins d'orage", ft.Column([tableau, legende], spacing=6),
+                             ft.Icons.WATER, "Un clic sur une ligne ouvre l'ouvrage")
 
     def _alertes(self) -> Optional[ft.Control]:
         messages: List[str] = []

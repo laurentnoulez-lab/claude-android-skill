@@ -7,6 +7,7 @@ from typing import List
 import flet as ft
 
 from ...core import hydro, rainfall, simulation
+from ...core.model import LIBELLES_SCENARIOS
 from ...reports import charts
 from .. import graphiques, theme
 from ..composants import barre_ouvrage
@@ -83,9 +84,18 @@ class VueBassin(Vue):
         )
 
     def _reprendre(self, _=None) -> None:
+        ouvrage = self.etat.ouvrage
+        if ouvrage.existant:
+            # Un ouvrage existant se vérifie, il ne se redimensionne pas.
+            self.notifier(f"« {ouvrage.nom} » est un ouvrage existant : il ne se redimensionne "
+                          "pas. Décochez « Ouvrage existant » dans l'onglet Réseau pour le "
+                          "reprendre.", "alerte")
+            return
         self.etat.reprendre_dimensionnement()
         self.rafraichir()
-        self.notifier("Ouvrage pré-rempli à partir du scénario retenu.", "succes")
+        self.notifier(theme.fr(
+            f"Ouvrage projeté pré-rempli à partir du scénario retenu : "
+            f"{self.etat.bassin.volume_total_m3:.1f} m³, exutoires du scénario."), "succes")
 
     # ------------------------------------------------------------- résultats
     def _ce_qui_manque(self) -> str:
@@ -158,8 +168,8 @@ class VueBassin(Vue):
                                          couleur, ft.Icons.WATER), col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(sim.taux_remplissage_texte, "Taux de remplissage", "%",
                                          couleur, ft.Icons.PERCENT), col={"xs": 12, "sm": 6, "md": 3}),
-                ft.Container(theme.tuile(theme.duree_h(sim.temps_vidange_h).removesuffix(" h"),
-                                         sim.libelle_vidange, "h",
+                ft.Container(theme.tuile(sim.temps_vidange_h_texte,
+                                         sim.libelle_vidange, "",
                                          theme.ARDOISE, ft.Icons.TIMELAPSE,
                                          f"maximum admis : {p.temps_vidange_max_h:.0f} h"
                                          + (f" · {sim.debut_vidange_texte}"
@@ -219,13 +229,26 @@ class VueBassin(Vue):
                 "alerte"))
         if sim.note_volume_mort:
             avis.append(theme.message(sim.note_volume_mort, "info"))
+        # Le pont avec le dimensionnement : l'ouvrage minimal du scénario, et ce
+        # qui en sépare l'ouvrage projeté.
+        fiche = self.etat.fiche(self.etat.ouvrage.id)
+        if fiche is not None and fiche.minimum_defini:
+            if fiche.note_ouvrage_projete:
+                avis.append(theme.message(fiche.note_ouvrage_projete, "info"))
+            else:
+                avis.append(theme.message(
+                    theme.fr(f"Ouvrage minimal du dimensionnement (scénario "
+                             f"« {LIBELLES_SCENARIOS[self.etat.ouvrage.scenario]} ») : "
+                             f"{fiche.volume_minimal_m3:.1f} m³ ; l'ouvrage projeté en suit les "
+                             f"hypothèses."), "info"))
 
         return [
             entete,
-            theme.section("Simulation de l'événement critique",
+            theme.section("Simulation de l'ouvrage projeté",
                           ft.Column([details, tuiles] + avis, spacing=14),
                           ft.Icons.SCIENCE,
-                          "Pluie de projet à intensité constante, durée la plus défavorable"),
+                          "Tel qu'il est encodé, sous la pluie de projet la plus défavorable "
+                          "pour lui (intensité constante)"),
             theme.section("Remplissage et vidange",
                           ft.Column(
                               [
@@ -258,9 +281,10 @@ class VueBassin(Vue):
                             wrap=True,
                             spacing=10,
                         ),
-                        ft.Text("« Reprendre le dimensionnement » pré-remplit l'ouvrage à partir du "
-                                "scénario retenu (+10 % de marge, volume sous l'axe de l'ajutage "
-                                "compris).", size=11.5, color=theme.GRIS),
+                        ft.Text("« Reprendre le dimensionnement » donne à l'ouvrage projeté les "
+                                "exutoires du scénario retenu et son volume minimal + 10 % "
+                                "(davantage si de l'eau reste sous l'axe de l'ajutage).",
+                                size=11.5, color=theme.GRIS, no_wrap=False),
                     ],
                     spacing=14,
                 ),

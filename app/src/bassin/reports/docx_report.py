@@ -17,7 +17,8 @@ from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, notation
                       pointes_versants_sans_ouvrage, rang_pointe, sans_ouvrage,
                       texte_pointe_exutoire,
                       avertissements_grands_bassins, grands_bassins,
-                      etat_ouvrage_encode, phrases_ouvrage_projete,
+                      LEGENDE_SYNTHESE_RESEAU, etat_ouvrage_encode,
+                      phrases_ouvrage_projete,
                       synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
                       synthese_versants)
 
@@ -105,9 +106,9 @@ def _w_conclusion(doc, dossier, titre, sous_titre, reseau, chapitres):
         for sous in chapitres:
             r = sous.resultat_principal
             doc.paragraphe(
-                f"{sous.ouvrage_courant.nom} : {r.volume_m3:.1f} m³, pluie critique "
-                f"{r.duree_critique_hm}, vidange {r.temps_vidange_hm} "
-                f"({'conforme' if r.conforme else 'NON CONFORME'})"
+                f"{sous.ouvrage_courant.nom} : ouvrage minimal {r.volume_m3:.1f} m³ "
+                f"(pluie critique {r.duree_critique_hm}, vidange {r.temps_vidange_hm}, "
+                f"{'conforme' if r.conforme else 'NON CONFORME'})"
                 f"{etat_ouvrage_encode(fiches.get(sous.ouvrage_courant.id))}.", puce=True)
             if r.surface_infiltration_min_m2 is not None:
                 doc.paragraphe("    " + sous.phrase_minimum(
@@ -225,10 +226,11 @@ def _section_reseau(doc, dossier, titre=None, sous_titre=None,
     fonds = {i: ROUGE for i, fiche in enumerate(dossier.fiches, start=1)
              if not fiche.suffisant and fiche.volume_encode_m3 > 0}
     doc.tableau(_cellules(synthese_reseau(dossier), fonds),
-                largeurs=[2.6, 2.0, 1.8, 1.4, 1.4, 1.3, 1.3, 1.2, 1.2, 1.2, 1.1], taille=13)
+                largeurs=[2.4, 2.0, 1.3, 1.3, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.3], taille=13)
+    doc.paragraphe(LEGENDE_SYNTHESE_RESEAU, taille=17, couleur="475569")
     for fiche in dossier.fiches:
-        if fiche.note_ouvrage_encode:
-            doc.paragraphe(f"{fiche.nom} — {fiche.note_ouvrage_encode}", taille=17,
+        if fiche.note_ouvrage_projete:
+            doc.paragraphe(f"{fiche.nom} — {fiche.note_ouvrage_projete}", taille=17,
                            couleur="475569")
 
     sim = dossier.simulation_systeme

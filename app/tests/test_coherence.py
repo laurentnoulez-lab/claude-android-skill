@@ -323,9 +323,11 @@ class TestCoherenceDesConfigurations(unittest.TestCase):
         for controle in VueSynthese(PageFactice(), etat).construire():
             parcourir(controle)
         affiche = textes[textes.index("VIDANGE LA PLUS LONGUE") + 1]
-        self.assertEqual(affiche, theme.nombre(sim.temps_vidange_max_h, 1),
+        from bassin.formats import heures_minutes
+
+        self.assertEqual(affiche, heures_minutes(sim.temps_vidange_max_h),
                          "la tuile ne montre pas la vidange des ouvrages encodés")
-        self.assertNotEqual(affiche, theme.nombre(dimensionnement, 1))
+        self.assertNotEqual(affiche, heures_minutes(dimensionnement))
 
     def test_la_synthese_totalise_bien_ses_ouvrages(self):
         for nom, systeme in configurations():

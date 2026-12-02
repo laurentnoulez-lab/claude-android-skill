@@ -1102,7 +1102,7 @@ class TestReseauDansLInterface(unittest.TestCase):
         vue = VueReseau(PageFactice(), etat)
         vue._ouvert = amont.id
         vue.afficher()
-        cases = [c for c in _rechercher(vue.corps, ft.Checkbox)]
+        cases = [c for c in _rechercher(vue.corps, ft.Checkbox) if c.data == "surverse"]
         self.assertTrue(cases, "la case de surverse est absente")
         cases[0].on_change(_Evenement(_Controle(True)))
         self.assertTrue(amont.surverse_vers_milieu_naturel)
@@ -1147,6 +1147,25 @@ class TestReseauDansLInterface(unittest.TestCase):
         self.assertEqual(etat.systeme.anomalies(), [])
         self.assertEqual(len(etat.ouvrages), 0, "aucun ouvrage ne doit être recréé")
 
+    def test_case_ouvrage_existant(self):
+        """Cochée, la case protège l'ouvrage de « Retenir » et de la cascade."""
+        etat = self._etat()
+        amont = [o for o in etat.ouvrages if o.nom == "Bassin amont"][0]
+        amont.etude.bassin.volume_total_m3 = 10.0
+        etat.invalider()
+        vue = VueReseau(PageFactice(), etat)
+        vue._ouvert = amont.id
+        vue.afficher()
+        cases = [c for c in _rechercher(vue.corps, ft.Checkbox) if c.data == "existant"]
+        self.assertTrue(cases, "la case « ouvrage existant » est absente")
+        cases[0].on_change(_Evenement(_Controle(True)))
+        self.assertTrue(amont.existant)
+        contenu = " | ".join(textes(vue.corps))
+        self.assertIn("Ouvrage existant : vérifié par simulation, jamais redimensionné", contenu)
+        self.assertNotIn("Retenir", contenu.split("Bassin amont")[-1].split("Bassin")[0])
+        etat.dimensionner_le_reseau()
+        self.assertEqual(amont.etude.bassin.volume_total_m3, 10.0)
+
     def test_compter_les_bassins_versants_amont_dans_l_ajutage(self):
         """5 l/(s·ha) encodés, 10 000 m² amont : l'ajutage aval passe à 7,5 l/s."""
         etat = self._etat()
@@ -1161,7 +1180,7 @@ class TestReseauDansLInterface(unittest.TestCase):
         vue = VueReseau(PageFactice(), etat)
         vue._ouvert = aval.id
         vue.afficher()
-        cases = [c for c in _rechercher(vue.corps, ft.Checkbox)]
+        cases = [c for c in _rechercher(vue.corps, ft.Checkbox) if c.data == "bv_amont"]
         self.assertTrue(cases, "la case du bassin versant amont est absente")
         cases[-1].on_change(_Evenement(_Controle(True)))
         self.assertTrue(aval.compter_bv_amont_dans_ajutage)

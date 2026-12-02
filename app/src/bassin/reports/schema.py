@@ -212,12 +212,20 @@ def _lignes_ouvrage(systeme, ouvrage, fiche, simulation_systeme) -> List[str]:
     bassin = etude.bassin
     lignes = [fr(f"Volume {bassin.volume_total_m3:.1f} m³")]
     if fiche is not None:
+        # D'abord l'ouvrage projeté (la couleur de la boîte est son statut),
+        # puis le dimensionnement qui sert de référence : « minimum », pluie
+        # critique et hauteur sont ceux de l'ouvrage minimal du scénario.
+        if fiche.projete_differe:
+            lignes.append(fr(f"requis {fiche.volume_requis_projete_m3:.1f} m³"))
+        if fiche.simulation is not None:
+            lignes.append(fr(f"vidange {fiche.simulation.temps_vidange_h_texte}"))
         lignes.append(fr(f"minimum {fiche.volume_minimal_m3:.1f} m³") if fiche.minimum_defini
                       else "minimum : sans objet (aucune vidange)")
         if fiche.resultat.duree_critique_min:
             lignes.append(fr(f"pluie critique {fiche.resultat.duree_critique_hm}"))
             lignes.append(fr(f"hauteur {fiche.resultat.hauteur_pluie_mm:.1f} mm"))
-        lignes.append(fr(f"vidange {fiche.resultat.temps_vidange_hm}"))
+        if fiche.simulation is None:
+            lignes.append(fr(f"vidange {fiche.resultat.temps_vidange_hm}"))
     lignes.append(fr(f"Q ajutage {bassin.debit_ajutage_ls:.2f} l/s"))
     q_inf = ouvrage.debit_infiltration_ls()
     if q_inf > 0:
@@ -409,7 +417,8 @@ def _notes(systeme, fiches, simulation_systeme) -> List[str]:
                          + " ne se vide pas (ni infiltration ni ajutage).")
         else:
             total = sum(f.volume_minimal_m3 for f in fiches)
-            notes.append(fr(f"Volume minimal cumulé pour éviter toute surverse : {total:.1f} m³."))
+            notes.append(fr(f"Volume minimal cumulé (dimensionnement, ouvrages minimaux) : "
+                            f"{total:.1f} m³."))
     if simulation_systeme is not None:
         notes.append(fr(
             f"Averse la plus défavorable du système : {simulation_systeme.hauteur_mm:.1f} mm "
@@ -432,7 +441,8 @@ def arbre_texte(systeme, fiches=None) -> List[str]:
         if fiche is not None:
             detail += (f" (minimum {fiche.volume_minimal_m3:.1f} m³)" if fiche.minimum_defini
                        else " (minimum sans objet : aucune vidange)")
-        lignes.append(fr(f"{marge}+-- {ouvrage.nom} : {detail}"))
+        existant = " (existant)" if ouvrage.existant else ""
+        lignes.append(fr(f"{marge}+-- {ouvrage.nom}{existant} : {detail}"))
         for bv in systeme.versants_de(ouvrage.id):
             lignes.append(fr(f"{marge}    |   bassin versant « {bv.nom} » : "
                              f"{bv.aire_totale_m2:.0f} m², C moyen {bv.coefficient_moyen:.2f}, "

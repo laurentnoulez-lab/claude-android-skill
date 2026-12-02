@@ -377,17 +377,22 @@ def phrases_ouvrage_projete(dossier: "Dossier") -> List[str]:
     return phrases
 
 
-#: Statut d'un ouvrage du réseau, tel que l'écrit la conclusion.
+#: Statut d'un ouvrage projeté, tel que l'écrit la conclusion.
 _STATUTS_FICHE = {"OK": "suffisant", "LIMITE": "suffisant, réserve inférieure à 5 %",
-                  "DEBORDEMENT": "INSUFFISANT (débordement)"}
+                  "DEBORDEMENT": "INSUFFISANT (débordement)",
+                  "NON CONFORME": "vidange trop longue (NON CONFORME)"}
 
 
 def etat_ouvrage_encode(fiche) -> str:
-    """« ; ouvrage encodé 74,9 m³ pour 68,1 m³ minimum : suffisant » — ou ``""``."""
+    """« ; ouvrage projeté 210,0 m³ pour 120,6 m³ requis : suffisant » — ou ``""``.
+
+    C'est la vérification de l'ouvrage projeté (simulation), à distinguer du
+    volume minimal du dimensionnement qui la précède dans la même phrase."""
     if fiche is None or fiche.volume_encode_m3 <= 0 or not fiche.minimum_defini:
         return ""
-    return (f" ; ouvrage encodé {nombre(fiche.volume_encode_m3, 1)} m³ pour "
-            f"{nombre(fiche.volume_minimal_m3, 1)} m³ minimum : "
+    return (f" ; ouvrage {'existant' if fiche.ouvrage.existant else 'projeté'} "
+            f"{nombre(fiche.volume_encode_m3, 1)} m³ pour "
+            f"{nombre(fiche.volume_requis_projete_m3, 1)} m³ requis : "
             f"{_STATUTS_FICHE.get(fiche.statut, fiche.statut)}")
 
 
@@ -769,11 +774,23 @@ def synthese_versants(dossier: Dossier) -> List[List[str]]:
     return lignes
 
 
+#: Statut de l'ouvrage projeté, tel que l'écrivent les tableaux du dossier.
+LIBELLES_STATUT = {"OK": "OK", "LIMITE": "Limite", "DEBORDEMENT": "Débordement",
+                   "NON CONFORME": "Non conforme", "NON ENCODE": "Non encodé"}
+
+#: Ce que distinguent les colonnes du tableau de synthèse du réseau.
+LEGENDE_SYNTHESE_RESEAU = (
+    "Dimensionnement (ouvrage minimal du scénario de chaque ouvrage) : V minimal, pluie "
+    "critique, vidange et minima. Ouvrage projeté (tel qu'il est encodé, simulé sous sa "
+    "propre averse critique) : V encodé, V requis et statut.")
+
+
 def synthese_reseau(dossier: Dossier) -> List[List[str]]:
     """Tableau du dimensionnement ouvrage par ouvrage (entête + lignes)."""
-    lignes = [["Bassin d'orage", "Se déverse vers", "Surverse", "S active propre [m²]",
-               "S active amont [m²]", "V minimal [m³]", "V encodé [m³]", "Pluie critique",
-               "Vidange", "S infiltration min [m²]", "Q ajutage min [l/s]"]]
+    lignes = [["Bassin d'orage", "Se déverse vers", "S active propre [m²]",
+               "S active amont [m²]", "V minimal [m³]", "Pluie critique", "Vidange",
+               "S infiltration min [m²]", "Q ajutage min [l/s]", "V encodé [m³]",
+               "V requis [m³]", "Statut"]]
     systeme = dossier.systeme
     if systeme is None:
         return lignes
@@ -781,19 +798,22 @@ def synthese_reseau(dossier: Dossier) -> List[List[str]]:
         o = fiche.ouvrage
         aval = systeme.aval(o.id)
         res = fiche.resultat
+        vers = aval.nom if aval is not None else "exutoire"
+        if aval is not None and o.surverse_vers_milieu_naturel:
+            vers += " (surverse : milieu naturel)"
         lignes.append([
-            o.nom,
-            aval.nom if aval is not None else "exutoire",
-            ("milieu naturel" if o.surverse_vers_milieu_naturel or aval is None
-             else f"vers {aval.nom}"),
+            o.nom + (" (existant)" if o.existant else ""),
+            vers,
             f"{fiche.aire_ponderee_propre_m2:.0f}",
             f"{fiche.aire_ponderee_amont_m2:.0f}",
             f"{fiche.volume_minimal_m3:.1f}" if fiche.minimum_defini else "—",
-            f"{fiche.volume_encode_m3:.1f}",
             res.duree_critique_hm,
             res.temps_vidange_hm if res.temps_vidange_h != float("inf") else "-",
             _minimum(res.surface_infiltration_min_m2, 1),
             _minimum(res.debit_ajutage_min_ls, 3),
+            f"{fiche.volume_encode_m3:.1f}",
+            f"{fiche.volume_requis_projete_m3:.1f}" if fiche.minimum_defini else "—",
+            LIBELLES_STATUT.get(fiche.statut, fiche.statut),
         ])
     return lignes
 

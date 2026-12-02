@@ -173,9 +173,13 @@ class TestAffichage(unittest.TestCase):
         vue = VueReseau(PageFactice(), etat)
         controles = list(vue.construire()) + list(vue.resultats())
         contenu = " | ".join(t for c in controles for t in textes(c))
-        # Les tuiles écrivent leur libellé en capitales.
-        self.assertIn("vidange après la fin du ruissellement", contenu.lower())
-        self.assertIn("comptée dès 5 h 05, fin du ruissellement", contenu)
+        # Les tuiles écrivent leur libellé en capitales. La vidange de l'ouvrage
+        # minimal (dimensionnement) et celle de l'ouvrage projeté (simulation)
+        # disent toutes deux d'où elles se comptent.
+        self.assertIn("vidange de l'ouvrage minimal", contenu.lower())
+        self.assertIn("après la fin du ruissellement · comptée dès 5 h 05, fin du ruissellement",
+                      contenu)
+        self.assertIn("vidange de l'ouvrage projeté", contenu.lower())
         del ft
 
 

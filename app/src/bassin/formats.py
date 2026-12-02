@@ -52,3 +52,21 @@ def duree_h(heures: float, decimales: int = 1) -> str:
     if valeur != valeur:                       # NaN
         return "indéterminé"
     return fr(f"{valeur:.{decimales}f} h")
+
+
+def heures_minutes(heures: float) -> str:
+    """Durée en « 16 h 13 », le format des temps de vidange partout à l'écran.
+
+    « 16,2 h » à un endroit et « 16 h 13 » à un autre, pour la même vidange,
+    obligeaient le lecteur à convertir pour vérifier qu'il s'agissait bien du
+    même chiffre."""
+    valeur = float(heures)
+    if valeur == float("inf"):
+        return "infini"
+    if valeur != valeur:                       # NaN
+        return "indéterminé"
+    h = int(valeur)
+    m = int(round((valeur - h) * 60))
+    if m == 60:
+        h, m = h + 1, 0
+    return f"{h} h {m:02d}"

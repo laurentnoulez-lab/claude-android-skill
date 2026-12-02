@@ -200,12 +200,14 @@ Les volumes proposés valent pour les capacités **encodées** des ouvrages amon
 ouvrages supposés parfaits : c'est ce qui permet de voir, et de chiffrer, le coût d'un amont
 sous-dimensionné.
 
-Chaque volume proposé vaut 1,10 fois le **volume minimal** de l'ouvrage : celui de son
-scénario, ou celui que demande l'ouvrage tel qu'il est encodé s'il retient davantage. Un
-scénario « temporisation et dispersion » suppose l'ajutage au fond ; l'eau gardée sous
-l'axe d'un ajutage surélevé ne s'évacue que par infiltration et l'ouvrage en demande plus
+La cascade fixe les **ouvrages projetés** à partir de leur dimensionnement. Chaque volume
+proposé vaut 1,10 fois le **volume minimal** (ouvrage minimal du scénario), ou 1,10 fois le
+volume que requiert l'ouvrage projeté s'il en demande davantage. Un scénario
+« temporisation et dispersion » suppose l'ajutage au fond ; l'eau gardée sous l'axe d'un
+ajutage surélevé ne s'évacue que par infiltration et l'ouvrage projeté en demande plus
 (68,1 m³ au lieu de 66,3 m³ pour le bassin du lotissement de l'exemple, 10 m³ sous l'axe).
-Appliquer la marge au seul volume du scénario ne laissait que 7 % de réserve réelle.
+Appliquer la marge au seul volume minimal ne laissait que 7 % de réserve réelle. Les
+ouvrages **existants** ne sont pas modifiés : l'aval est dimensionné avec eux tels quels.
 
 ### Durée critique du système
 

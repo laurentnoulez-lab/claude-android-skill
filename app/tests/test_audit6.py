@@ -154,12 +154,16 @@ class TestConclusion(unittest.TestCase):
         s.synchroniser()
         fiche = next(f for f in reseau.dimensionner(s) if "voirie" in f.nom)
         self.assertEqual(mod_dossier.etat_ouvrage_encode(fiche),
-                         " ; ouvrage encodé 210,0 m³ pour 120,6 m³ minimum : suffisant")
+                         " ; ouvrage projeté 210,0 m³ pour 120,6 m³ requis : suffisant")
+        fiche.ouvrage.existant = True
+        self.assertIn("ouvrage existant 210,0 m³", mod_dossier.etat_ouvrage_encode(fiche))
 
 
 class TestClasseur(unittest.TestCase):
 
-    def test_le_minimum_reste_lie_aux_scenarios(self):
+    def test_le_minimum_reste_celui_des_scenarios(self):
+        """Le volume minimal est une grandeur de dimensionnement : la formule de
+        la feuille de scénarios, sans rien de l'ouvrage projeté."""
         import openpyxl
         from bassin.reports import xlsx_report
 
@@ -170,9 +174,8 @@ class TestClasseur(unittest.TestCase):
         ws = openpyxl.load_workbook(chemin)["Ouvrages"]
         lot = next(i for i, f in enumerate(dos.fiches, start=5) if "lotissement" in f.nom)
         formule = ws.cell(row=lot, column=17).value
-        self.assertTrue(formule.startswith("=MAX('Scénarios"), formule)
-        fiche = dos.fiches[lot - 5]
-        self.assertIn(f"{fiche.volume_requis_ouvrage_m3:.3f}", formule)
+        self.assertTrue(formule.startswith("='Scénarios"), formule)
+        self.assertNotIn("MAX", formule)
 
 
 if __name__ == "__main__":

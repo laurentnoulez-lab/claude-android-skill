@@ -90,7 +90,7 @@ class TestContenu(unittest.TestCase):
         self.assertIn(f"{TEMPS_VIDANGE_LIMITE_H:.0f} h", tout)
         self.assertIn(f"{nombre(DEBIT_FUITE_SPECIFIQUE_MAX_LS_HA, 0)} l/s/ha", tout)
         self.assertIn(f"au moins {PERIODE_RETOUR_MINIMALE} ans", tout)
-        self.assertIn(f"minimum + {(MARGE_PROPOSEE - 1) * 100:.0f} %", tout)
+        self.assertIn(f"volume minimal + {(MARGE_PROPOSEE - 1) * 100:.0f} %", tout)
 
     def test_recherche_sans_accents_ni_casse(self):
         self.assertEqual(len(aide.chercher("")), len(aide.rubriques()))
@@ -184,7 +184,8 @@ class TestExemplePasAPas(unittest.TestCase):
         self.assertAlmostEqual(v, r.volume_m3, places=6)
         secondes = r.volume_m3 / r.debit_sortant_ls * 1000
         self.assertDit(f"{secondes:,.0f} s".replace(",", " "))
-        self.assertDit(f"et demande {nombre(f.volume_minimal_m3, 1)} m³ : c'est le volume minimal")
+        self.assertDit(f"{nombre(r.volume_m3, 1)} m³ le volume de l'ouvrage minimal")
+        self.assertDit(f"Il demande donc {nombre(f.volume_requis_projete_m3, 1)} m³")
 
     def test_bassin_de_la_voirie(self):
         o = _voirie(self.systeme)
@@ -208,10 +209,16 @@ class TestExemplePasAPas(unittest.TestCase):
         self.assertDit(f"V = {nombre(propre, 1)} + {nombre(pendant, 1)} = "
                        f"{nombre(r.volume_m3, 1)} m³")
         self.assertDit(f"restitue {nombre(f.apport_amont_m3, 1)} m³")
-        # « Retenir » part du minimum de l'ouvrage encodé (15 m³ sous l'axe).
-        self.assertGreater(f.volume_minimal_m3, r.volume_m3)
-        self.assertDit(f"l'ouvrage encodé demande {nombre(f.volume_minimal_m3, 1)} m³")
-        self.assertDit(f"Retenir {nombre(f.volume_minimal_m3 * MARGE_PROPOSEE, 1)} m³")
+        # « Retenir » part du volume requis par l'ouvrage projeté (15 m³ sous l'axe).
+        self.assertGreater(f.volume_requis_projete_m3, f.volume_minimal_m3)
+        self.assertDit(f"{nombre(f.volume_minimal_m3, 1)} m³ est le volume de l'ouvrage minimal")
+        self.assertDit(f"il demande {nombre(f.volume_requis_projete_m3, 1)} m³")
+        self.assertDit(f"Retenir {nombre(f.volume_a_retenir_m3 * MARGE_PROPOSEE, 1)} m³ pour "
+                       "l'ouvrage projeté")
+        self.assertDit(f"{nombre(f.volume_encode_m3, 0)} m³ encodés, "
+                       f"{nombre(f.volume_requis_projete_m3, 1)} m³ requis, "
+                       f"{f.simulation.taux_remplissage_texte} % de remplissage, vidange "
+                       f"{f.simulation.temps_vidange_h_texte}")
         self.assertDit(f"ajutage minimal {nombre(r.debit_ajutage_min_ls, 3)} l/s")
         self.assertDit(f"vidange {r.temps_vidange_hm}")
 

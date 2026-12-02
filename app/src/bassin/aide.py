@@ -171,13 +171,42 @@ AIDE: List[Chapitre] = [
                    "minimaux et dimensionnement en cascade.",
                    "Dimensionnement — sol (perméabilité K, surface d'infiltration) et "
                    "ajutage de l'ouvrage étudié ; comparaison des scénarios.",
-                   "Bassin réel — l'ouvrage tel qu'il sera construit, et sa simulation.",
+                   "Bassin réel — l'ouvrage projeté (tel qu'il sera construit), et sa "
+                   "simulation.",
                    "Table QDF et Ajutage — pluies encaissées sans débordement ; diamètre de "
                    "l'orifice.",
                    "Synthèse — schéma du réseau et simulation de tout le système.",
                    "Rapport — composition du dossier et génération des livrables."),
                 _n("Dans les onglets Dimensionnement, Bassin réel, Table QDF et Ajutage, la "
                    "barre du haut choisit le bassin d'orage étudié."),
+            ]),
+            Rubrique("Dimensionner, vérifier : deux questions", [
+                _t("L'application répond à deux questions distinctes, et ses écrans les "
+                   "séparent :"),
+                _l("Dimensionner — quel est l'ouvrage minimal ? Pour le scénario retenu "
+                   "(infiltration, ajutage, ou les deux), le plus petit volume qui encaisse la "
+                   "pluie de projet sans surverse, sa pluie critique, sa vidange, et les "
+                   "surface d'infiltration et débit d'ajutage minimaux. Onglets "
+                   "Dimensionnement et Réseau (bloc « Dimensionnement — ouvrage minimal »).",
+                   "Vérifier — que fait l'ouvrage projeté ? L'ouvrage tel qu'il est encodé "
+                   "(volume, volume sous l'axe de l'ajutage, surface et K du fond, ajutage), "
+                   "simulé sous sa propre averse critique : volume requis, remplissage, "
+                   "vidange, débordement, statut. Onglets Bassin réel, Table QDF, Synthèse, et "
+                   "Réseau (bloc « Ouvrage projeté — vérification »)."),
+                _t("L'ouvrage projeté peut différer de l'ouvrage minimal : plus grand, par "
+                   "prudence ; ajutage surélevé, qui garde de l'eau sous son axe ; sol mesuré "
+                   "en fond de fouille. L'application le dit et chiffre ce que l'ouvrage "
+                   "projeté demande. Les statuts (OK, Limite, Débordement, Non conforme) "
+                   "portent toujours sur l'ouvrage projeté."),
+                _t("Passer de l'un à l'autre : « Retenir » (onglet Réseau), « Reprendre le "
+                   f"dimensionnement » (onglet Bassin réel) et « Dimensionner en cascade » "
+                   f"donnent à l'ouvrage projeté le volume minimal + {_MARGE}, ou davantage si "
+                   "l'ouvrage projeté en demande plus."),
+                _t("Les deux questions se rejoignent dans un réseau : un ouvrage se dimensionne "
+                   "avec les ouvrages amont tels qu'ils sont encodés. Pour dimensionner un "
+                   "ouvrage en aval d'ouvrages existants, cochez « Ouvrage existant » sur ceux-ci "
+                   "(onglet Réseau) : ils sont vérifiés, jamais redimensionnés, et la cascade "
+                   "les laisse tels quels."),
             ]),
             Rubrique("Commencer avec l'exemple", [
                 _t("Le bouton « Charger l'exemple » de l'Accueil (ou Ctrl+E) remplit "
@@ -240,8 +269,10 @@ AIDE: List[Chapitre] = [
                    "rejette au ruisseau de la Warche. Période de retour : 25 ans."),
                 _t("Les chiffres de ce chapitre sont ceux que l'application affiche ; les "
                    "formules permettent de les refaire à la calculatrice."),
-                _i("accueil", "Accueil de l'exemple : 4265 m² actifs, 2 bassins d'orage, 188,7 m³ "
-                              "de volume minimal cumulé pour 305,0 m³ encodés."),
+                _i("accueil", "Accueil de l'exemple : 4265 m² actifs, 2 bassins d'orage, 182,6 m³ "
+                              "de volume minimal cumulé pour 305,0 m³ encodés ; le tableau "
+                              "donne, pour chaque ouvrage, l'état de l'ouvrage projeté, son "
+                              "volume minimal, puis le volume encodé et le volume requis."),
             ], onglet="Accueil"),
             Rubrique("Étape 1 — La pluie de projet", [
                 _t("Onglet Projet : commune de Bütgenbach, période de retour 25 ans, formule de "
@@ -272,10 +303,10 @@ AIDE: List[Chapitre] = [
                    "V = 56,1 × 1575 / 1000 − 1,6 × 230 × 0,06 = 88,4 − 22,1 = 66,3 m³",
                    "Vidange : 66,3 m³ / 1,6 l/s = 41 446 s = 11 h 31"),
                 _t("Aucune autre durée de pluie ne demande davantage : 3 h 50 est la durée "
-                   "critique. Ce scénario suppose l'ajutage au fond ; l'ouvrage encodé garde "
-                   "10 m³ sous l'axe de son ajutage, qui ne s'évacuent que par infiltration, "
-                   "et demande 68,1 m³ : c'est le volume minimal qu'affichent les onglets "
-                   "Accueil et Réseau. Il fait 95 m³ : il suffit, avec de la réserve."),
+                   "critique, et 66,3 m³ le volume de l'ouvrage minimal. L'ouvrage projeté de "
+                   "l'exemple fait 95 m³, dont 10 m³ sous l'axe de son ajutage, qui ne "
+                   "s'évacuent que par infiltration — le scénario, lui, suppose l'ajutage au "
+                   "fond. Il demande donc 68,1 m³, et les encaisse avec de la réserve."),
             ], onglet="Dimensionnement"),
             Rubrique("Étape 4 — Le bassin d'orage de la voirie, en aval", [
                 _t("Il reçoit la voirie (2690 m² actifs) et ce que restitue le bassin du "
@@ -288,15 +319,16 @@ AIDE: List[Chapitre] = [
                    "Apport amont pendant la pluie : 1,0 l/s × (255 − 31) min × 0,06 = 13,4 m³",
                    "V = 102,9 + 13,4 = 116,3 m³"),
                 _t("Le bassin amont restitue 49,7 m³ en tout et continue de débiter après "
-                   "l'averse : cet apport est intégré pas à pas, sans formule fermée. Avec "
-                   "ses 15 m³ sous l'axe de l'ajutage, l'ouvrage encodé demande 120,6 m³ "
-                   "(étape 7) : c'est son volume minimal, et le bouton « Retenir 132,7 m³ "
-                   "(minimum + 10 %) » fixerait le volume de l'ouvrage ; l'exemple encode "
-                   "210 m³."),
-                _i("reseau_ouvrage", "Onglet Réseau, carte du bassin de la voirie : volume "
-                                     "minimal 120,6 m³ (116,3 m³ pour le scénario, porté à "
-                                     "120,6 m³ par les 15 m³ sous l'axe), ajutage minimal "
-                                     "0,316 l/s, vidange 12 h 28, bouton « Retenir »."),
+                   "l'averse : cet apport est intégré pas à pas, sans formule fermée. "
+                   "116,3 m³ est le volume de l'ouvrage minimal. L'ouvrage projeté garde 15 m³ "
+                   "sous l'axe de son ajutage : il demande 120,6 m³ (étape 7). Le bouton "
+                   "« Retenir 132,7 m³ pour l'ouvrage projeté » lui donnerait ce volume requis "
+                   "+ 10 % ; l'exemple encode 210 m³."),
+                _i("reseau_ouvrage", "Onglet Réseau, carte du bassin de la voirie : le "
+                                     "dimensionnement (volume minimal 116,3 m³, ajutage minimal "
+                                     "0,316 l/s, vidange 12 h 28), puis l'ouvrage projeté "
+                                     "(210 m³ encodés, 120,6 m³ requis, 57 % de remplissage, "
+                                     "vidange 16 h 13) et le bouton « Retenir »."),
                 _a("L'exemple montre aussi un avertissement : l'ajutage de 2,5 l/s dépasse le "
                    "débit de fuite admissible, 5 l/s/ha × 3200 m² raccordés = 1,6 l/s. Soit on "
                    "réduit l'ajutage, soit — si la surface amont doit être comptée, à convenir "
@@ -327,15 +359,15 @@ AIDE: List[Chapitre] = [
                 _i("ajutage", "Onglet Ajutage : 34,6 mm théoriques, 30 mm commercial, et le "
                               "détail du calcul sous les tuiles."),
             ], onglet="Ajutage"),
-            Rubrique("Étape 7 — Vérifier l'ouvrage construit", [
+            Rubrique("Étape 7 — Vérifier l'ouvrage projeté", [
                 _t("Le bassin de la voirie tel que construit : 210 m³, dont 15 m³ sous l'axe "
                    "de l'ajutage. Sa pluie la plus défavorable dure 290 min (59,5 mm) : il "
                    "stocke au plus 120,6 m³ (57 % de remplissage) et se vide en 16,2 h, sans "
                    "débordement."),
-                _n("120,6 m³ plutôt que 116,3 : avec ses 15 m³ sous l'axe, l'ouvrage encodé "
-                   "n'est pas tout à fait celui du scénario « temporisation et dispersion », "
-                   "qui suppose l'ajutage au fond. L'onglet Dimensionnement le signale, et "
-                   "l'onglet Réseau en fait le volume minimal de l'ouvrage."),
+                _n("120,6 m³ plutôt que 116,3 : avec ses 15 m³ sous l'axe, l'ouvrage projeté "
+                   "n'est pas l'ouvrage minimal du scénario « temporisation et dispersion », "
+                   "qui suppose l'ajutage au fond. L'onglet Réseau montre les deux chiffres "
+                   "côte à côte, chacun dans son bloc ; le statut porte sur l'ouvrage projeté."),
                 _i("reel_simulation", "Onglet Bassin réel : simulation de l'événement critique, "
                                       "apport du bassin amont compris."),
                 _i("reel_debits", "Débits entrant et sortant : ruissellement direct, apport du "
@@ -410,16 +442,20 @@ AIDE: List[Chapitre] = [
             Rubrique("Réseau", [
                 _l("Ajouter un bassin d'orage ; pour chacun : nom, « Se déverse vers » (un "
                    "autre bassin ou l'exutoire), scénario, surverse vers le milieu naturel, "
-                   "remarque.",
-                   "Tableau du réseau : surfaces actives propre et amont, volume minimal, "
-                   "volume encodé, pluie critique, vidange, minima, statut.",
-                   "Volume minimal : celui du scénario, porté au volume que demande l'ouvrage "
-                   "tel qu'il est encodé quand celui-ci retient davantage (eau gardée sous "
-                   "l'axe de l'ajutage, K propre au fond) ; le cadre de l'ouvrage le signale. "
-                   "C'est sur ce volume que se fondent le statut et la marge.",
-                   f"« Retenir … m³ (minimum + {_MARGE}) » fixe le volume de l'ouvrage.",
-                   "« Dimensionner en cascade » dimensionne tous les ouvrages de l'amont vers "
-                   "l'aval (un ouvrage amont qui ne surverse plus allège l'aval).",
+                   "ouvrage existant, remarque.",
+                   "Tableau du réseau : d'abord le dimensionnement (volume minimal, pluie "
+                   "critique, vidange et minima de l'ouvrage minimal), puis l'ouvrage projeté "
+                   "(volume encodé, volume requis, statut).",
+                   "Carte de chaque ouvrage : bloc « Dimensionnement — ouvrage minimal » et bloc "
+                   "« Ouvrage projeté — vérification » ; quand ils diffèrent, la carte dit "
+                   "pourquoi (par exemple de l'eau gardée sous l'axe de l'ajutage).",
+                   f"« Retenir … m³ pour l'ouvrage projeté » lui donne le volume minimal + "
+                   f"{_MARGE}, ou le volume qu'il requiert + {_MARGE} s'il en demande plus.",
+                   "« Dimensionner en cascade » fixe tous les ouvrages projetés de l'amont vers "
+                   "l'aval (un ouvrage amont qui ne surverse plus allège l'aval) ; les "
+                   "ouvrages existants ne sont pas modifiés.",
+                   "« Ouvrage existant » : l'ouvrage est vérifié, jamais redimensionné ; les "
+                   "ouvrages qu'il alimente sont dimensionnés avec lui tel quel.",
                    "Schéma du réseau : un clic sur un bassin versant, un bassin d'orage, "
                    "l'exutoire ou une flèche ouvre ses débits en fonction du temps."),
                 _i("reseau_schema", "Tableau et schéma du réseau d'exemple : le bassin du "
@@ -431,8 +467,9 @@ AIDE: List[Chapitre] = [
                    "surface d'infiltration, débit d'ajutage (l/s ou l/s/ha).",
                    "Scénarios étudiés : les quatre scénarios du GTI comparés côte à côte ; le "
                    "scénario retenu (onglet Réseau) est détaillé.",
-                   "Tuiles : volume à mettre en œuvre, durée de pluie critique, surface "
-                   "d'infiltration minimale, débit d'ajutage minimal, temps de vidange.",
+                   "Tuiles de l'ouvrage minimal : volume minimal, durée de pluie critique, "
+                   "surface d'infiltration minimale, débit d'ajutage minimal, temps de "
+                   "vidange. L'ouvrage projeté se vérifie dans l'onglet Bassin réel.",
                    "Comparaison des périodes de retour : le même ouvrage sous d'autres "
                    "périodes de retour."),
                 _i("dim_sol", "Sol et exutoire du bassin de la voirie : K = 1·10⁻⁵ m/s, 180 m² "
@@ -440,14 +477,15 @@ AIDE: List[Chapitre] = [
                               "s'affichent dessous."),
             ], onglet="Dimensionnement"),
             Rubrique("Bassin réel", [
-                _l("Caractéristiques de l'ouvrage construit : volume total, volume sous l'axe "
+                _l("Caractéristiques de l'ouvrage projeté : volume total, volume sous l'axe "
                    "de l'ajutage (volume mort), charge sur l'ajutage, débits.",
-                   "« Reprendre le dimensionnement » recopie le volume calculé (avec sa marge) "
-                   "et accorde les exutoires au scénario. Le volume tient compte de l'eau "
-                   "gardée sous l'axe de l'ajutage, qui ne s'évacue que par infiltration : "
-                   "la marge reste entière sur l'ouvrage tel qu'il est encodé.",
-                   "Simulation de l'événement critique : remplissage et vidange, débits "
-                   "entrant, sortant et débordement.",
+                   "« Reprendre le dimensionnement » donne à l'ouvrage projeté les exutoires du "
+                   f"scénario et le volume minimal + {_MARGE} ; davantage s'il garde de l'eau "
+                   "sous l'axe de l'ajutage, qui ne s'évacue que par infiltration. Sans effet "
+                   "sur un ouvrage existant.",
+                   "Simulation de l'ouvrage projeté sous son averse critique : remplissage et "
+                   "vidange, débits entrant, sortant et débordement ; rappel de l'ouvrage "
+                   "minimal du dimensionnement et de ce qui l'en sépare.",
                    "« Simuler une ou plusieurs pluies » : cochez des durées à comparer."),
                 _i("reel_remplissage", "Remplissage et vidange du bassin de la voirie : le "
                                        "volume culmine à la fin de la pluie (trait vertical), "
@@ -486,7 +524,7 @@ AIDE: List[Chapitre] = [
                    "courbe par durée pour le remplissage de chaque ouvrage et le débit à "
                    "l'exutoire."),
                 _i("synthese_vue", "Vue d'ensemble et schéma du système d'exemple : 4265 m² "
-                                   "actifs, 188,7 m³ de volume minimal cumulé, pluie "
+                                   "actifs, 182,6 m³ de volume minimal cumulé, pluie "
                                    "dimensionnante de 58,7 mm en 4 h 35."),
             ], onglet="Synthèse"),
             Rubrique("Pluies GTI", [
