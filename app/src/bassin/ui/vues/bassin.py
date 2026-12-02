@@ -6,7 +6,7 @@ from typing import List
 
 import flet as ft
 
-from ...core import hydro, rainfall, simulation
+from ...core import hydro, hydrogrammes as hg, rainfall, simulation
 from ...core.model import LIBELLES_SCENARIOS
 from ...reports import charts
 from .. import graphiques, theme
@@ -301,7 +301,7 @@ class VueBassin(Vue):
             titre="Niveau de remplissage du bassin",
             axe_x="Temps [min]",
             axe_y="Volume stocké [m³]",
-            series=[charts.Serie("Volume stocké", [(p.t_min, p.volume_m3) for p in sim.pas],
+            series=[charts.Serie("Volume stocké", hg.courbe_volume(sim),
                                  charts.BLEU, aire=True)],
             reperes=[charts.Repere(b.volume_total_m3, theme.nombre(b.volume_total_m3, 1, "m³ de capacité"), charts.ROUGE)],
         )

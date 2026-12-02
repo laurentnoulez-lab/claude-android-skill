@@ -240,7 +240,9 @@ class Dossier:
         if not self.simulation or not self.simulation.pas:
             return None
         sim = self.simulation
-        pts = [(p.t_min, p.volume_m3) for p in sim.pas]
+        from ..core import hydrogrammes as hg
+
+        pts = hg.courbe_volume(sim)
         g = charts.Graphique(
             titre="Remplissage et vidange du bassin",
             axe_x="Temps [min]",

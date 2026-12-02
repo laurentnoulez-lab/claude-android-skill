@@ -47,9 +47,28 @@ def _cadrer(courbes: List[hg.Courbe], volume: bool) -> List[hg.Courbe]:
     """
     if not courbes:
         return courbes
-    sommet = max((c.maximum for c in courbes), default=0.0)
+    # En valeur absolue : le débit de remplissage est négatif pendant toute la
+    # vidange. Seules les valeurs positives comptaient, et la fenêtre se
+    # refermait à la fin de la pluie — la vidange disparaissait du graphique.
+    sommet = max((abs(y) for c in courbes for _, y in c.points), default=0.0)
     seuil = sommet * 0.005
-    derniers = [max((t for t, y in c.points if y > seuil), default=0.0) for c in courbes]
+
+    def dernier_actif(points) -> float:
+        """Dernier instant où |y| dépasse le seuil — sur les segments, pas
+        seulement aux sommets d'une polyligne simplifiée (un volume qui
+        décroît en ligne droite reste actif jusqu'au bout du segment)."""
+        fin_ = 0.0
+        for (t0, y0), (t1, y1) in zip(points, points[1:]):
+            if abs(y1) > seuil:
+                fin_ = max(fin_, t1)
+            elif abs(y0) > seuil and t1 > t0:
+                # Le segment repasse sous le seuil : instant du croisement.
+                fin_ = max(fin_, t0 + (abs(y0) - seuil) / (abs(y0) - abs(y1)) * (t1 - t0))
+            elif abs(y0) > seuil:
+                fin_ = max(fin_, t0)
+        return fin_
+
+    derniers = [dernier_actif(c.points) for c in courbes]
     fin = max(derniers) * 1.10 if max(derniers) > 0 else max(
         (c.points[-1][0] for c in courbes if c.points), default=0.0)
     for c in courbes:
@@ -57,10 +76,15 @@ def _cadrer(courbes: List[hg.Courbe], volume: bool) -> List[hg.Courbe]:
         if not garde:
             garde = [(0.0, 0.0)]
         if garde[-1][0] < fin:
-            # Valeur à l'instant de coupure : celle du point suivant s'il existe.
-            suite = next((y for t, y in c.points if t > fin), None)
-            final = (suite if suite is not None else garde[-1][1]) if volume else (
-                suite if suite is not None else 0.0)
+            # Valeur à l'instant de coupure, interpolée sur le segment coupé :
+            # prendre celle du point suivant faisait tomber un volume à zéro
+            # trois heures trop tôt.
+            suite = next(((t, y) for t, y in c.points if t > fin), None)
+            if suite is None:
+                final = garde[-1][1] if volume else 0.0
+            else:
+                (t0, y0), (t1, y1) = garde[-1], suite
+                final = y0 + (y1 - y0) * (fin - t0) / (t1 - t0) if t1 > t0 else y1
             garde.append((fin, final))
         c.points = garde
     return courbes

@@ -1497,7 +1497,8 @@ def simuler_evenement_critique(systeme: Systeme, periode_retour: Optional[int] =
 
 def debit_a_l_exutoire_ls(systeme: Systeme, hauteur_mm: float, duree_min: float,
                           paliers: Optional[int] = None) -> Apport:
-    """Hydrogramme rejeté au milieu naturel par les ouvrages terminaux."""
+    """Hydrogramme rejeté au milieu naturel : ouvrages terminaux, surverses
+    dirigées vers le milieu naturel, bassins versants raccordés directement."""
     sorties = sorties_des_ouvrages_terminaux(systeme, hauteur_mm, duree_min)
     # Bassins versants raccordés directement : leur ruissellement arrive tel
     # quel — en bloc, ou étalé s'ils sont réglés en grand bassin versant.
@@ -1528,6 +1529,20 @@ def sorties_des_ouvrages_terminaux(systeme: Systeme, hauteur_mm: float,
             duree_min, entrant(noeud, hauteur_mm, duree_min, paliers),
             noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
             noeud.volume_total_m3, surverse_vers_aval=True, plan_d_eau=True))
+    # Un ouvrage intermédiaire dont la surverse « part vers le milieu naturel »
+    # y rejette son trop-plein : il ne va pas à l'ouvrage aval, mais il ne
+    # disparaît pas pour autant. L'oublier faisait sortir cette eau du bilan et
+    # sous-estimait la pointe rejetée (de 28 l/s sur 30 pour une averse de
+    # 30 min sur l'exemple, bassin du lotissement réduit à 30 m³).
+    for o in systeme.ouvrages:
+        if o.aval_id and o.surverse_vers_milieu_naturel:
+            noeud = noeuds[o.id]
+            v_in_m3 = hauteur_mm * noeud.aire_ponderee_m2 / 1000.0
+            sorties.append(simulation.hydrogramme_sortant(
+                v_in_m3 * 1000.0 / (duree_min * 60.0) if duree_min > 0 else 0.0,
+                duree_min, entrant(noeud, hauteur_mm, duree_min, paliers),
+                noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
+                noeud.volume_total_m3, plan_d_eau=True, surverse_seule=True))
     return [s for s in sorties if s.segments]
 
 

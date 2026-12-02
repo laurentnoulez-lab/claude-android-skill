@@ -288,6 +288,24 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
         series.append(Serie(f"Total entrant{suffixe}", [(p.t_min, p.q_entrant_ls)
                                                          for p in sim.pas], BLEU_CLAIR,
                             pointilles=True))
+    elif sim.avec_amont and sim.composantes and sim.composantes[-1][0] == "Ouvrages amont":
+        # Tracés exacts : le ruissellement direct est un créneau, l'apport amont
+        # un escalier dont les marches tombent aux instants où l'ouvrage amont
+        # change de régime. Reliés de nœud en nœud, ils devenaient des pentes
+        # (6,9 l/s d'écart à la fin de la pluie sur l'exemple).
+        from ..core.hydrogrammes import _somme_exacte
+
+        fin = sim.pas[-1].t_min if sim.pas else 0.0
+        amont = sim.composantes[-1][1]
+        directs = [c for c in exactes[:-1] if c]
+        series = [
+            Serie(f"Ruissellement direct{suffixe}", _jusqu_a(_somme_exacte(directs, []), fin)
+                  if directs else [(0.0, 0.0), (fin, 0.0)], BLEU),
+            Serie(f"Apport du bassin amont{suffixe}",
+                  _jusqu_a(_somme_exacte([], [amont]), fin), VIOLET),
+            Serie(f"Total entrant{suffixe}", _jusqu_a(_somme_exacte(directs, [amont]), fin),
+                  BLEU_CLAIR, pointilles=True),
+        ]
     elif sim.avec_amont:
         series = [
             Serie(f"Ruissellement direct{suffixe}",
@@ -302,9 +320,42 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
         # Une pluie en bloc : un créneau, fronts verticaux compris.
         series = [Serie(f"Débit entrant{suffixe}", _jusqu_a(exactes[0], sim.pas[-1].t_min),
                         BLEU)]
+    elif sim.pas and len(exactes) == len(sim.composantes) and sim.composantes:
+        # Entrée exacte dans tous les autres cas (un apport amont nul, par
+        # exemple) : reliée de nœud en nœud, la fin de la pluie devenait une
+        # pente de plusieurs minutes.
+        from ..core.hydrogrammes import _somme_exacte
+
+        lisses = [c for c in exactes if c]
+        marches = [a for (_n, a), c in zip(sim.composantes, exactes) if c is None]
+        series = [Serie(f"Débit entrant{suffixe}",
+                        _jusqu_a(_somme_exacte(lisses, marches), sim.pas[-1].t_min), BLEU)]
     else:
         series = [Serie(f"Débit entrant{suffixe}",
                                [(p.t_min, p.q_entrant_ls) for p in sim.pas], BLEU)]
+    if getattr(sim, "regimes", None):
+        # Débits sortants régime par régime : la mise en service de l'ajutage,
+        # le débordement et le retour à vide tombent à leur instant exact ; un
+        # niveau calé sur un seuil suit l'entrée exacte.
+        from ..core import hydrogrammes as hg
+
+        fin = sim.pas[-1].t_min if sim.pas else 0.0
+        entree = next((x.points for x in series
+                       if x.nom in (f"Total entrant{suffixe}", f"Débit entrant{suffixe}")), None)
+        exacte = entree is not None and not (len(entree) == len(sim.pas) and all(
+            abs(t - p.t_min) <= 1e-12 for (t, _), p in zip(entree, sim.pas)))
+        if exacte:
+            sortie = hg.courbe_exacte(sim.regimes, entree, (hg.INFILTRATION, hg.AJUTAGE))
+            debord = hg.courbe_exacte(sim.regimes, entree, (hg.TROP_PLEIN,))
+        else:
+            fronts = {0.0, sim.duree_pluie_min}
+            for _nom, apport in sim.composantes:
+                fronts.update(apport.bornes())
+            sortie = hg.courbe_par_regimes(sim.regimes, lambda r: r[3] + r[4], fronts)
+            debord = hg.courbe_par_regimes(sim.regimes, lambda r: r[5], fronts)
+        series.append(Serie(f"Débit sortant{suffixe}", _jusqu_a(sortie, fin), VERT))
+        series.append(Serie(f"Débordement{suffixe}", _jusqu_a(debord, fin), ROUGE))
+        return series
     series.append(Serie(f"Débit sortant{suffixe}",
                                [(p.t_min, p.q_sortant_ls) for p in sim.pas], VERT))
     series.append(Serie(f"Débordement{suffixe}",

@@ -77,6 +77,12 @@ class ResultatSimulation:
     volume_amont_m3: float = 0.0
     q_amont_max_ls: float = 0.0
     pas: List[PasSimulation] = field(default_factory=list)
+    #: Régimes exacts, découpés aux instants où l'ajutage démarre ou s'arrête,
+    #: où l'ouvrage déborde ou se vide : (début, fin [min], débit entrant,
+    #: infiltré, ajuté, débordé [l/s], volume en fin de régime [m³]). Les pas
+    #: ne portent que des moyennes ; les tracés partent d'ici.
+    regimes: List[Tuple[float, float, float, float, float, float, float]] = field(
+        default_factory=list)
     #: Hydrogrammes entrants, composante par composante : ruissellement en
     #: bloc, chaque bassin versant étendu par son nom, ouvrages amont. Pour les
     #: graphiques : leur somme est le débit entrant des pas de calcul.
@@ -506,8 +512,12 @@ HORIZON_MAX_MIN = 30 * 1440.0
 
 def hydrogramme_sortant(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
                         q_inf_ls: float, q_aj_ls: float, v_sous_m3: float, v_cap_m3: float,
-                        surverse_vers_aval: bool = True, plan_d_eau: bool = False) -> Apport:
+                        surverse_vers_aval: bool = True, plan_d_eau: bool = False,
+                        surverse_seule: bool = False) -> Apport:
     """Débit restitué vers l'aval par un ouvrage, pendant et après l'averse.
+
+    ``surverse_seule`` ne rend que le trop-plein : c'est ce qu'un ouvrage dont
+    la surverse rejoint le milieu naturel y rejette directement.
 
     L'ouvrage reçoit son ruissellement direct pendant l'averse et, le cas
     échéant, l'apport des ouvrages situés plus haut dans le réseau. Il le
@@ -546,7 +556,13 @@ def hydrogramme_sortant(q_direct_ls: float, duree_pluie_min: float, apport: Appo
     if fond > 0:
         # Plan d'eau permanent, déjà plein : l'ajutage débite dès que l'eau arrive.
         return hydrogramme_sortant(q_direct_ls, duree_pluie_min, apport, q_inf_ls, q_aj_ls,
-                                   0.0, max(v_cap_m3 - fond, 1e-9), surverse_vers_aval)
+                                   0.0, max(v_cap_m3 - fond, 1e-9), surverse_vers_aval,
+                                   surverse_seule=surverse_seule)
+
+    def _rejet(q_aj_eff: float, q_deb: float) -> float:
+        if surverse_seule:
+            return q_deb
+        return q_aj_eff + (q_deb if surverse_vers_aval else 0.0)
 
     v = 0.0
     t = instants[0] if instants else 0.0
@@ -559,7 +575,7 @@ def hydrogramme_sortant(q_direct_ls: float, duree_pluie_min: float, apport: Appo
         for duree, _q_inf_eff, q_aj_eff, q_deb in journal:
             if duree <= 1e-12:
                 continue
-            segments.append((t, t + duree, q_aj_eff + (q_deb if surverse_vers_aval else 0.0)))
+            segments.append((t, t + duree, _rejet(q_aj_eff, q_deb)))
             t += duree
     # Plus rien n'arrive : l'ouvrage finit de se vider, et continue donc de
     # déverser vers l'aval bien après la pluie. Le temps restant est exact (les
@@ -572,7 +588,7 @@ def hydrogramme_sortant(q_direct_ls: float, duree_pluie_min: float, apport: Appo
         for duree, _q_inf_eff, q_aj_eff, q_deb in journal:
             if duree <= 1e-12:
                 continue
-            segments.append((t, t + duree, q_aj_eff + (q_deb if surverse_vers_aval else 0.0)))
+            segments.append((t, t + duree, _rejet(q_aj_eff, q_deb)))
             t += duree
     return Apport(_fusionner(segments))
 
@@ -1008,6 +1024,7 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     pas: List[PasSimulation] = [
         PasSimulation(0.0, fond, q_in + apport.debit_ls(0.0), 0.0, 0.0, 0.0,
                       amont_seul.debit_ls(0.0), _detail(0.0))]
+    regimes: List[Tuple[float, float, float, float, float, float, float]] = []
 
     for t0, t1 in zip(noeuds, noeuds[1:]):
         pluie = t0 < duree_pluie_min - 1e-9
@@ -1028,6 +1045,13 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
             v_max = sommet
             t_vmax = t1 if v >= v_avant else t0
         duree_pas = t1 - t0
+        t_r, v_r = t0, v_avant
+        for d, qi_eff, qa, qd in journal:
+            if d <= 1e-12:
+                continue
+            v_r = min(max(v_r + (qi - qi_eff - qa - qd) * d * 0.06, 0.0), v_cap_c)
+            regimes.append((t_r, t_r + d, qi, qi_eff, qa, qd, v_r + fond))
+            t_r += d
         if duree_pas > 0 and journal:
             q_infiltre = sum(d * qi_eff for d, qi_eff, _, _ in journal) / duree_pas
             q_ajute = sum(d * qa for d, _, qa, _ in journal) / duree_pas
@@ -1041,6 +1065,7 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
                                  _detail(t0)))
 
     res.pas = pas
+    res.regimes = regimes
     res.volume_max_m3 = v_max + fond
     res.t_volume_max_min = t_vmax
     res.volume_debordement_m3 = v_debord

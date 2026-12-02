@@ -99,6 +99,36 @@ class TestRemplissageDeLaVoirie(unittest.TestCase):
         self.assertLess(fins[hg.VOLUME], 22 * 60)
 
 
+class TestFenetreDuDialogue(unittest.TestCase):
+    """La fenêtre de temps de la fenêtre « Débits » (capture de l'utilisateur :
+    la courbe de remplissage s'arrêtait à 4 h 40, sans la vidange)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from bassin.ui.composants.hydrogrammes import _cadrer
+
+        s = _systeme()
+        courbes = hg.ouvrage(s, _ouvrage(s, "voirie").id, [D]).courbes
+        cls.cadrees = {cle: _cadrer([hg.Courbe(c.duree_min, c.hauteur_mm, list(c.points))
+                                     for c in courbes[cle]], cle == hg.VOLUME)[0].points
+                       for cle in courbes}
+
+    def test_le_remplissage_montre_toute_la_vidange(self):
+        pts = self.cadrees[hg.REMPLISSAGE]
+        self.assertGreater(pts[-1][0], 1227.0)          # vide à 1227,2 min
+        self.assertLess(min(y for _, y in pts), -3.3)   # −3,4 l/s après l'amont
+
+    def test_le_volume_n_est_pas_coupe_trop_tot(self):
+        pts = self.cadrees[hg.VOLUME]
+        self.assertGreater(pts[-1][0], 1227.0)
+        # À 17 h le bassin contient encore une dizaine de m³ (vidange à 0,9 l/s
+        # depuis 15,0 m³ à 949 min).
+        t = 17 * 60.0
+        v = next(y0 + (y1 - y0) * (t - t0) / (t1 - t0)
+                 for (t0, y0), (t1, y1) in zip(pts, pts[1:]) if t0 <= t <= t1 and t1 > t0)
+        self.assertAlmostEqual(v, 15.0 - 0.9 * (t - 949.4) * 0.06, delta=0.1)
+
+
 class TestOuvrageQuiNeSeVidePas(unittest.TestCase):
 
     def test_un_plan_d_eau_garde_toute_sa_simulation(self):

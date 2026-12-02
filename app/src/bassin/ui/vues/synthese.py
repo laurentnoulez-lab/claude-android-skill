@@ -378,7 +378,7 @@ class VueSynthese(Vue):
                         series.append(charts.Serie(
                             theme.fr(f"{self._libelle_sim(critique, sim)} · "
                                      f"{sim.hauteur_mm:.1f} mm"),
-                            [(p.t_min, p.volume_m3) for p in res.pas], couleur))
+                            hg.courbe_volume(res), couleur))
                 if series:
                     controles.append(graphiques.construire(charts.Graphique(
                         titre=f"Remplissage — {ouvrage.nom}", axe_x="Temps [min]",
@@ -525,7 +525,7 @@ class VueSynthese(Vue):
                     charts.GRIS)
         series = []
         for i, (ouvrage, res) in enumerate(sim.resultats):
-            series.append(charts.Serie(ouvrage.nom, [(p.t_min, p.volume_m3) for p in res.pas],
+            series.append(charts.Serie(ouvrage.nom, hg.courbe_volume(res),
                                        couleurs[i % len(couleurs)]))
         g = charts.Graphique(
             titre="Remplissage des bassins du réseau",

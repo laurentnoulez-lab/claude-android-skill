@@ -247,6 +247,181 @@ def _milieux(pas: List[simulation.PasSimulation], valeur, fronts=(), bascule=Non
     return _alleger(points)
 
 
+def _drapeaux(r) -> Tuple[bool, bool, bool]:
+    """Organes en service pendant un régime : ajutage, trop-plein, fond."""
+    return r[4] > 1e-9, r[5] > 1e-9, r[3] > 1e-9
+
+
+def courbe_par_regimes(regimes, valeur, fronts=()) -> Points:
+    """Un débit tracé régime par régime, à partir du journal exact de la simulation.
+
+    Chaque régime a un débit constant. Entre deux régimes, la courbe saute à la
+    verticale quand un organe entre en service ou s'arrête (l'eau atteint l'axe
+    de l'ajutage, le trop-plein déborde, le bassin se vide) ou à un front de
+    l'entrée (début et fin de la pluie, marche de l'apport amont) : ces
+    instants sont exacts, ils ne dépendent pas de la grille de calcul. Ailleurs
+    — paliers d'un hydrogramme de bassin versant étendu — la courbe joint les
+    milieux des paliers et reste lisse."""
+    segments: List[List] = []
+    for r in regimes:
+        if r[1] - r[0] <= 1e-12:
+            continue
+        v, dr = valeur(r), _drapeaux(r)
+        if segments and abs(segments[-1][2] - v) <= 1e-9 and segments[-1][3] == dr:
+            segments[-1][1] = r[1]
+            segments[-1][4] = r[2]
+        else:
+            segments.append([r[0], r[1], v, dr, r[2]])
+    if not segments:
+        return [(0.0, 0.0)]
+
+    def front(t: float) -> bool:
+        return any(abs(t - f) <= 1e-6 for f in fronts)
+
+    def verticale(k: int) -> bool:
+        """Saut entre le segment k et le suivant ?
+
+        Un organe qui démarre ou s'arrête, un front de l'entrée — ou, à débit
+        entrant inchangé, n'importe quel changement : il ne peut venir que d'un
+        seuil (ajutage qui, le niveau redescendu à l'axe, ne laisse plus passer
+        que l'excédent de l'apport, par exemple)."""
+        g, d = segments[k], segments[k + 1]
+        return g[3] != d[3] or front(g[1]) or abs(g[4] - d[4]) <= 1e-9
+
+    n = len(segments)
+    points: Points = [(segments[0][0], 0.0)]
+    for k, (a, b, v, _dr, _qi) in enumerate(segments):
+        gauche = k == 0 or verticale(k - 1)
+        droite = k == n - 1 or verticale(k)
+        if gauche:
+            points.append((a, v))
+        if not (gauche and droite):
+            points.append(((a + b) / 2.0, v))
+        if droite:
+            points.append((b, v))
+    points.append((segments[-1][1], 0.0))
+    return _alleger(points)
+
+
+def _valeur(points: Points, t: float, cote: str = "droite") -> float:
+    """Valeur d'une polyligne en t ; à un saut vertical, celle d'avant
+    (``gauche``) ou celle d'après (``droite``)."""
+    if not points:
+        return 0.0
+    au_point = [y for x, y in points if abs(x - t) <= 1e-9]
+    if au_point:
+        return au_point[-1] if cote == "droite" else au_point[0]
+    if t < points[0][0] or t > points[-1][0]:
+        return 0.0
+    for (t0, y0), (t1, y1) in zip(points, points[1:]):
+        if t0 < t < t1:
+            return y0 + (y1 - y0) * (t - t0) / (t1 - t0)
+    return points[-1][1]
+
+
+def _morceau(points: Points, a: float, b: float, decalage: float = 0.0) -> Points:
+    """La polyligne entre a et b (sauts intérieurs compris), moins ``decalage``."""
+    morceau = [(a, _valeur(points, a, "droite") - decalage)]
+    morceau += [(t, y - decalage) for t, y in points if a + 1e-9 < t < b - 1e-9]
+    morceau.append((b, _valeur(points, b, "gauche") - decalage))
+    return morceau
+
+
+def _croisement(points: Points, niveau: float, debut: float, fin: float,
+                pres_de: float) -> Optional[float]:
+    """Instant, entre ``debut`` et ``fin``, où la polyligne passe ``niveau`` —
+    le plus proche de ``pres_de``."""
+    instants = []
+    for (t0, y0), (t1, y1) in zip(points, points[1:]):
+        if t1 < debut - 1e-9 or t0 > fin + 1e-9:
+            continue
+        if (y0 - niveau) * (y1 - niveau) <= 0 and abs(y1 - y0) > 1e-12:
+            t = t0 if abs(t1 - t0) <= 1e-12 else t0 + (niveau - y0) * (t1 - t0) / (y1 - y0)
+            if debut - 1e-9 <= t <= fin + 1e-9:
+                instants.append(t)
+    return min(instants, key=lambda t: abs(t - pres_de)) if instants else None
+
+
+#: Composantes du débit sortant d'un régime, dans l'ordre du journal.
+INFILTRATION, AJUTAGE, TROP_PLEIN = 3, 4, 5
+
+
+def courbe_exacte(regimes, entree: Points, composantes=(INFILTRATION, AJUTAGE, TROP_PLEIN),
+                  remplissage: bool = False) -> Points:
+    """Débit sortant (ou de remplissage) exact, appuyé sur l'entrée exacte.
+
+    Deux sortes de régimes :
+
+    * niveau **libre** (le bassin se remplit ou se vide) : chaque organe débite
+      un débit constant, le remplissage vaut l'entrée exacte moins ce débit ;
+    * niveau **calé** sur un seuil — bassin vide, niveau à l'axe de l'ajutage,
+      bassin plein : l'organe du seuil (fond, ajutage, trop-plein) évacue tout
+      ce qui arrive, la sortie suit l'entrée exacte et le remplissage est nul.
+
+    Les instants où un niveau libre atteint un seuil viennent du journal de la
+    simulation, exacts. Ceux où il s'en décolle dépendent de l'entrée : ils
+    sont relus sur l'entrée exacte (le journal ne voit que les paliers d'un
+    hydrogramme de bassin versant étendu, et arrondissait l'angle)."""
+    segments = []
+    for r in regimes:
+        if r[1] - r[0] <= 1e-12:
+            continue
+        sortie = r[3] + r[4] + r[5]
+        cale = abs(r[2] - sortie) <= 1e-6 * max(1.0, r[2])
+        suit = (TROP_PLEIN if r[5] > 1e-9 else AJUTAGE if r[4] > 1e-9 else INFILTRATION
+                ) if cale else None
+        cle = (cale, suit, _drapeaux(r)) if cale else (False, round(sortie, 9), _drapeaux(r))
+        constantes = {i: r[i] for i in (INFILTRATION, AJUTAGE, TROP_PLEIN)}
+        if segments and segments[-1]["cle"] == cle and (
+                cale or all(abs(segments[-1]["c"][i] - constantes[i]) <= 1e-9
+                            for i in constantes)):
+            segments[-1]["b"] = r[1]
+        else:
+            segments.append({"a": r[0], "b": r[1], "cle": cle, "cale": cale, "suit": suit,
+                             "c": constantes})
+    if not segments:
+        return [(0.0, 0.0)]
+    # Un niveau calé qui se décolle : à l'instant où l'entrée exacte franchit
+    # le débit du régime libre qui suit.
+    for k in range(len(segments) - 1):
+        g, d = segments[k], segments[k + 1]
+        if g["cale"] and not d["cale"]:
+            niveau = sum(d["c"].values())
+            t = _croisement(entree, niveau, g["a"], d["b"], g["b"])
+            if t is not None and g["a"] < t < d["b"]:
+                g["b"] = d["a"] = t
+    points: Points = [(segments[0]["a"], 0.0)]
+    for seg in segments:
+        a, b = seg["a"], seg["b"]
+        if b - a <= 1e-12:
+            continue
+        if remplissage:
+            if seg["cale"]:
+                points += [(a, 0.0), (b, 0.0)]
+            else:
+                points += _morceau(entree, a, b, sum(seg["c"].values()))
+            continue
+        fixe = sum(v for i, v in seg["c"].items() if i in composantes)
+        if seg["cale"] and seg["suit"] in composantes:
+            autres = sum(v for i, v in seg["c"].items() if i not in composantes)
+            points += _morceau(entree, a, b, autres)
+        else:
+            points += [(a, fixe), (b, fixe)]
+    points.append((segments[-1]["b"], 0.0))
+    return _alleger(points)
+
+
+def courbe_volume(res: simulation.ResultatSimulation) -> Points:
+    """Volume stocké, exact à chaque changement de régime.
+
+    Les nœuds de calcul seuls coupaient les angles : un bassin qui atteint son
+    trop-plein entre deux nœuds était tracé en dessous de sa capacité."""
+    if not res.regimes:
+        return [(p.t_min, p.volume_m3) for p in res.pas]
+    depart = res.pas[0].volume_m3 if res.pas else 0.0
+    return [(res.regimes[0][0], depart)] + [(r[1], r[6]) for r in res.regimes]
+
+
 def _changement_de_regime(a: simulation.PasSimulation, b: simulation.PasSimulation) -> bool:
     """L'ouvrage change-t-il de régime entre le pas qui s'achève en ``a`` et
     celui qui s'achève en ``b`` ?
@@ -340,14 +515,11 @@ def ouvrage(systeme: reseau.Systeme, identifiant: str, durees: Sequence[float],
         # amont. Ils restent verticaux ; ailleurs la courbe passe par le milieu
         # de chaque pas de calcul.
         fronts = {0.0, float(d)} | set(amont.bornes())
-        par_grandeur[SORTIE].append(Courbe(d, h, _milieux(
-            pas, lambda a, b: b.q_sortant_ls + b.q_debordement_ls, fronts,
-            _changement_de_regime)))
-        par_grandeur[REMPLISSAGE].append(Courbe(d, h, _milieux(
-            pas, lambda a, b: ((b.volume_m3 - a.volume_m3) * 1000.0 / ((b.t_min - a.t_min) * 60.0)
-                               if b.t_min > a.t_min else 0.0), fronts, _changement_de_regime)))
-        par_grandeur[VOLUME].append(Courbe(d, h, _alleger([(p.t_min, p.volume_m3)
-                                                           for p in res.pas])))
+        entree = par_grandeur[ENTREE][-1].points
+        par_grandeur[SORTIE].append(Courbe(d, h, courbe_exacte(res_fin.regimes, entree)))
+        par_grandeur[REMPLISSAGE].append(Courbe(d, h, courbe_exacte(
+            res_fin.regimes, entree, remplissage=True)))
+        par_grandeur[VOLUME].append(Courbe(d, h, _alleger(courbe_volume(res))))
     _recadrer(par_grandeur)
     # Un même axe des temps pour l'entrée, la sortie, le remplissage et le
     # volume : passer d'un onglet à l'autre ne change pas d'échelle.
