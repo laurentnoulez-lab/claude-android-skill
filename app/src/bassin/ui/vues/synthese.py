@@ -382,7 +382,7 @@ class VueSynthese(Vue):
                 if series:
                     controles.append(graphiques.construire(charts.Graphique(
                         titre=f"Remplissage — {ouvrage.nom}", axe_x="Temps [min]",
-                        axe_y="Volume stocké [m³]", series=series), 260))
+                        axe_y="Volume stocké [m³]", series=charts.recadrer(series)), 260))
         series = [charts.Serie(theme.fr(f"{self._libelle_sim(c, sim)} · {sim.hauteur_mm:.1f} mm"),
                                courbe or [(0.0, 0.0)], couleur)
                   for (c, sim), courbe, couleur in zip(sims, exutoires, couleurs)]
@@ -507,6 +507,18 @@ class VueSynthese(Vue):
             graphiques.construire(self._graphique_exutoire(sim, exutoire), 240),
         ]
 
+    def _fenetre(self, sim) -> float:
+        """Fenêtre de temps commune au remplissage des ouvrages et au débit à
+        l'exutoire : peu après la fin de toute activité, pas à la fin de la
+        simulation (40 h pour un réseau vide après 20 h)."""
+        cle = (id(sim), sim.duree_min)
+        if getattr(self, "_fenetre_cache", (None, 0.0))[0] != cle:
+            series = [charts.Serie(o.nom, hg.courbe_volume(r), charts.BLEU)
+                      for o, r in sim.resultats]
+            series.append(charts.Serie("q", self._courbe_exutoire(sim), charts.VERT))
+            self._fenetre_cache = (cle, charts.fin_d_activite(series))
+        return self._fenetre_cache[1]
+
     def _courbe_exutoire(self, sim) -> List[tuple]:
         """Débit à l'exutoire pour l'averse simulée, tracé sans paliers.
 
@@ -531,7 +543,7 @@ class VueSynthese(Vue):
             titre="Remplissage des bassins du réseau",
             axe_x="Temps [min]",
             axe_y="Volume stocké [m³]",
-            series=series,
+            series=charts.couper(series, self._fenetre(sim)),
             reperes=[charts.Repere(sim.duree_min, "Fin de la pluie", charts.GRIS,
                                    vertical=True)],
         )
@@ -547,6 +559,8 @@ class VueSynthese(Vue):
             points = self._courbe_exutoire(sim)
         if not points:
             points = [(0.0, 0.0), (sim.duree_min, 0.0)]
+        points = charts.couper([charts.Serie("q", list(points), charts.VERT)],
+                               self._fenetre(sim))[0].points
         return charts.Graphique(
             titre="Débit rejeté à l'exutoire",
             axe_x="Temps [min]",

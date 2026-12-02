@@ -363,6 +363,56 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
     return series
 
 
+def fin_d_activite(series: List[Serie], marge: float = 1.10) -> float:
+    """Instant de coupure d'un graphique : 110 % du dernier instant où une
+    série vaut encore quelque chose (0,5 % de son maximum, en valeur absolue,
+    groupe par groupe). 0 si rien ne s'arrête — un plan d'eau permanent."""
+    fin = 0.0
+    for x in series:
+        sommet = max((abs(y) for _, y in x.points), default=0.0)
+        if sommet <= 0:
+            continue
+        seuil = 0.005 * sommet
+        for (t0, y0), (t1, y1) in zip(x.points, x.points[1:]):
+            if abs(y1) > seuil:
+                fin = max(fin, t1)
+            elif abs(y0) > seuil and t1 > t0:
+                fin = max(fin, t0 + (abs(y0) - seuil) / (abs(y0) - abs(y1)) * (t1 - t0))
+    return fin * marge
+
+
+def couper(series: List[Serie], fin: float) -> List[Serie]:
+    """Coupe les séries à l'instant ``fin`` (valeur interpolée à la coupure)."""
+    if fin <= 0:
+        return series
+    for x in series:
+        if not x.points or x.points[-1][0] <= fin:
+            continue
+        garde = [pt for pt in x.points if pt[0] <= fin]
+        suite = next(pt for pt in x.points if pt[0] > fin)
+        if garde:
+            (t0, y0), (t1, y1) = garde[-1], suite
+            garde.append((fin, y0 + (y1 - y0) * (fin - t0) / (t1 - t0) if t1 > t0 else y1))
+        x.points = garde
+    return series
+
+
+def recadrer(series: List[Serie], marge: float = 1.10) -> List[Serie]:
+    """Coupe les séries peu après la fin de toute activité.
+
+    Une simulation court bien au-delà du retour à vide : le graphique d'un
+    bassin vide après 20 h s'étendait sur 40 h. Un plan d'eau permanent, qui
+    ne revient jamais à zéro, garde toute sa simulation."""
+    return couper(series, fin_d_activite(series, marge))
+
+
+def fenetre_simulation(sim) -> float:
+    """Fenêtre commune aux graphiques d'une simulation (volume et débits)."""
+    from ..core import hydrogrammes as hg
+
+    return fin_d_activite([Serie("v", hg.courbe_volume(sim), BLEU)] + series_debits(sim))
+
+
 def _jusqu_a(points, fin: float):
     """Une courbe prolongée à zéro jusqu'à la fin de la simulation."""
     points = list(points)

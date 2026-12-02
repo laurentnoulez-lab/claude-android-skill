@@ -31,6 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from ..core.hydro import formater_duree
 from ..formats import duree_h, fr
 
 #: Genres de boîte, pour le style.
@@ -215,15 +216,21 @@ def _lignes_ouvrage(systeme, ouvrage, fiche, simulation_systeme) -> List[str]:
         # D'abord l'ouvrage projeté (la couleur de la boîte est son statut),
         # puis le dimensionnement qui sert de référence : « minimum », pluie
         # critique et hauteur sont ceux de l'ouvrage minimal du scénario.
+        # Chaque pluie critique est accolée au volume qu'elle détermine : sous
+        # « requis », une ligne « pluie critique » isolée passait pour celle de
+        # l'ouvrage projeté alors qu'elle était celle de l'ouvrage minimal.
         if fiche.projete_differe:
-            lignes.append(fr(f"requis {fiche.volume_requis_projete_m3:.1f} m³"))
+            sim = fiche.simulation
+            lignes.append(fr(f"requis {fiche.volume_requis_projete_m3:.1f} m³"
+                             + (f" ({formater_duree(sim.duree_pluie_min)})"
+                                if sim is not None else "")))
         if fiche.simulation is not None:
             lignes.append(fr(f"vidange {fiche.simulation.temps_vidange_h_texte}"))
         lignes.append(fr(f"minimum {fiche.volume_minimal_m3:.1f} m³") if fiche.minimum_defini
                       else "minimum : sans objet (aucune vidange)")
         if fiche.resultat.duree_critique_min:
-            lignes.append(fr(f"pluie critique {fiche.resultat.duree_critique_hm}"))
-            lignes.append(fr(f"hauteur {fiche.resultat.hauteur_pluie_mm:.1f} mm"))
+            lignes.append(fr(f"(pluie {fiche.resultat.duree_critique_hm} · "
+                             f"{fiche.resultat.hauteur_pluie_mm:.1f} mm)"))
         if fiche.simulation is None:
             lignes.append(fr(f"vidange {fiche.resultat.temps_vidange_hm}"))
     lignes.append(fr(f"Q ajutage {bassin.debit_ajutage_ls:.2f} l/s"))

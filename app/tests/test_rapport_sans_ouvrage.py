@@ -263,6 +263,27 @@ class TestOngletRapport(unittest.TestCase):
         self.assertIn("Scénario de cet ouvrage", contenu)
         self.assertNotIn("Pointe maximale à l'exutoire", contenu)
 
+    def test_recapitulatif_nomme_ouvrage_minimal_et_projete(self):
+        """Audit n° 7 : la vidange et la durée critique affichées sont celles de
+        l'ouvrage minimal ; celles de l'ouvrage projeté figurent à part, nommées."""
+        from bassin.ui.vues.rapport import VueRapport
+        from test_ui import PageFactice, textes
+
+        etat = EtatApplication()
+        etat.systeme = exemple.systeme_demonstration()
+        etat.invalider()
+        o = next(o for o in etat.systeme.ouvrages if "voirie" in o.nom)
+        etat.choisir_ouvrage(o.id)
+        contenu = " | ".join(t for c in VueRapport(PageFactice(), etat).construire()
+                             for t in textes(c))
+        fiche = etat.fiche(o.id)
+        self.assertIn("Ouvrage minimal (dimensionnement) | 116,3 m³", contenu)
+        self.assertIn("Ouvrage projeté (encodé) | 210,0 m³", contenu)
+        requis = f"{fiche.volume_requis_projete_m3:.1f}".replace(".", ",")
+        self.assertIn(f"volume requis (simulation) | {requis} m³", contenu)
+        self.assertIn(fiche.simulation.temps_vidange_h_texte, contenu)
+        self.assertNotIn("Volume de temporisation", contenu)
+
 
 if __name__ == "__main__":
     unittest.main()

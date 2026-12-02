@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Tuple
 
 import flet as ft
 
+from ...core.hydro import formater_duree
 from ...core.model import LIBELLES_SCENARIOS
 from ...reports import docx_report, pdf_report, xlsx_report
 from .. import theme
@@ -318,6 +319,27 @@ class VueRapport(Vue):
             "Logo et coordonnées repris en tête du PDF et du Word. Enregistrés sur ce poste, "
             "pour tous vos projets.")
 
+    def _recap_projete(self) -> List[Tuple[str, str]]:
+        """Lignes du récapitulatif propres à l'ouvrage projeté (simulé)."""
+        etat = self.etat
+        if not etat.bassin_valide:
+            return [("Ouvrage projeté (encodé)", "non encodé")]
+        lignes = [("Ouvrage projeté (encodé)",
+                   theme.nombre(etat.bassin.volume_total_m3, 1, "m³"))]
+        try:
+            fiche = etat.fiche(etat.ouvrage.id)
+        except Exception:
+            fiche = None
+        sim = getattr(fiche, "simulation", None)
+        if fiche is None or sim is None or not fiche.minimum_defini:
+            return lignes
+        lignes.append(("    volume requis (simulation)",
+                       theme.nombre(fiche.volume_requis_projete_m3, 1, "m³")
+                       + f" · pluie critique {formater_duree(sim.duree_pluie_min)}"))
+        lignes.append(("    " + sim.libelle_vidange[:1].lower() + sim.libelle_vidange[1:],
+                       sim.temps_vidange_h_texte))
+        return lignes
+
     def _recap_sans_ouvrage(self) -> List[Tuple[str, str]]:
         """Récapitulatif d'un projet sans bassin d'orage : son dossier porte sur
         les débits ; il n'y a ni ouvrage affiché, ni scénario, ni volume."""
@@ -379,14 +401,17 @@ class VueRapport(Vue):
                     ("Ouvrage affiché à l'écran", etat.ouvrage.nom),
                     ("Surface active raccordée", theme.nombre(p.aire_ponderee_m2, 1, "m²")),
                     ("Scénario de cet ouvrage", LIBELLES_SCENARIOS[etat.scenario_principal]),
-                    ("Volume de temporisation",
+                    # Dimensionnement (ouvrage minimal du scénario) et simulation
+                    # (ouvrage projeté) : deux ouvrages, deux jeux de valeurs,
+                    # chacun nommé — mêlés sans titre, la vidange de l'un
+                    # semblait être celle de l'autre.
+                    ("Ouvrage minimal (dimensionnement)",
                      theme.nombre(res.volume_m3, 1, "m³") if res.dimensionnable
                      else "— (aucun débit de sortie)"),
-                    ("Durée critique", res.duree_critique_hm if res.dimensionnable else "—"),
-                    (res.libelle_vidange, res.temps_vidange_hm if res.dimensionnable else "—"),
-                    ("Ouvrage encodé",
-                     theme.nombre(etat.bassin.volume_total_m3, 1, "m³") if etat.bassin_valide
-                     else "non encodé"),
+                    ("    durée critique", res.duree_critique_hm if res.dimensionnable else "—"),
+                    ("    " + res.libelle_vidange[:1].lower() + res.libelle_vidange[1:],
+                     res.temps_vidange_hm if res.dimensionnable else "—"),
+                    *self._recap_projete(),
                 ])
             ],
             spacing=2,

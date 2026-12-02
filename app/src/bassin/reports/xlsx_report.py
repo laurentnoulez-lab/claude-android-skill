@@ -388,30 +388,59 @@ def _feuille_simulation(wb: Workbook, dossier: Dossier, rang: int = 0) -> None:
     nom = dossier.ouvrage_courant.nom if dossier.ouvrage_courant is not None else "Bassin d'orage"
     _titre(ws, "A1", f"{nom} - simulation de l'événement critique", 14)
     ws["A2"] = fr(f"Pluie de {sim.hauteur_pluie_mm:.1f} mm en {sim.duree_pluie_min:.0f} min "
-                  f"(T = {sim.periode_retour} ans). Valeurs issues de l'intégration pas à pas "
-                  "de l'application : elles ne se recalculent pas.")
+                  f"(T = {sim.periode_retour} ans). Valeurs issues de l'intégration exacte de "
+                  "l'application (elles ne se recalculent pas) : débits constants par régime, "
+                  "deux lignes par régime — son début et sa fin —, coupés aux instants exacts où "
+                  "l'ajutage démarre ou s'arrête, où l'ouvrage déborde ou se vide.")
     ws["A2"].font = Font(italic=True, color="475569")
+    # Les pas de calcul ne portent que des moyennes : un pas où l'ajutage
+    # démarre affichait 1,182 l/s pour un ajutage qui débite 0 ou 2,5 l/s, et
+    # le graphique en tirait une pente. Le journal des régimes est exact.
+    lignes: List[Tuple[float, float, float, float, float, float, float]] = []
+    if sim.regimes:
+        # Régimes consécutifs aux débits identiques : un seul (le volume y
+        # varie linéairement, ses deux bornes suffisent).
+        fusion: List[List[float]] = []
+        for t0, t1, qi, qinf, qaj, qdeb, v_fin in sim.regimes:
+            if t1 - t0 <= 1e-9:
+                continue
+            if fusion and all(abs(a - b) <= 1e-9 for a, b in
+                              zip(fusion[-1][2:6], (qi, qinf, qaj, qdeb))):
+                fusion[-1][1], fusion[-1][6] = t1, v_fin
+            else:
+                fusion.append([t0, t1, qi, qinf, qaj, qdeb, v_fin])
+        v_debut = sim.pas[0].volume_m3
+        for t0, t1, qi, qinf, qaj, qdeb, v_fin in fusion:
+            lignes.append((t0, qi, qinf, qaj, qdeb, v_debut, t0))
+            lignes.append((t1, qi, qinf, qaj, qdeb, v_fin, t0))
+            v_debut = v_fin
+    else:
+        lignes = [(p.t_min, p.q_entrant_ls, p.q_infiltration_ls, p.q_ajutage_ls,
+                   p.q_debordement_ls, p.volume_m3, p.t_min) for p in sim.pas]
+    amont = (sim.composantes[-1][1] if sim.composantes
+             and sim.composantes[-1][0] == "Ouvrages amont" else None)
     colonnes: List[Tuple[str, List[float]]] = []
     if sim.avec_grands_bassins:
-        for i, (libelle, _a) in enumerate(sim.composantes):
-            colonnes.append((f"{libelle} [l/s]", [p.q_composantes[i] for p in sim.pas]))
-    elif sim.avec_amont:
-        colonnes.append(("Ruissellement direct [l/s]", [p.q_direct_ls for p in sim.pas]))
-        colonnes.append(("Apport du bassin amont [l/s]", [p.q_amont_ls for p in sim.pas]))
-    colonnes.append(("Débit entrant total [l/s]", [p.q_entrant_ls for p in sim.pas]))
-    colonnes.append(("Infiltration [l/s]", [p.q_infiltration_ls for p in sim.pas]))
-    colonnes.append(("Ajutage [l/s]", [p.q_ajutage_ls for p in sim.pas]))
-    colonnes.append(("Débit sortant total [l/s]", [p.q_sortant_ls for p in sim.pas]))
-    colonnes.append(("Débordement [l/s]", [p.q_debordement_ls for p in sim.pas]))
-    colonnes.append(("Volume stocké [m³]", [p.volume_m3 for p in sim.pas]))
+        for i, (libelle, apport) in enumerate(sim.composantes):
+            colonnes.append((f"{libelle} [l/s]", [apport.debit_ls(l[6]) for l in lignes]))
+    elif sim.avec_amont and amont is not None:
+        colonnes.append(("Ruissellement direct [l/s]",
+                         [max(l[1] - amont.debit_ls(l[6]), 0.0) for l in lignes]))
+        colonnes.append(("Apport du bassin amont [l/s]", [amont.debit_ls(l[6]) for l in lignes]))
+    colonnes.append(("Débit entrant total [l/s]", [l[1] for l in lignes]))
+    colonnes.append(("Infiltration [l/s]", [l[2] for l in lignes]))
+    colonnes.append(("Ajutage [l/s]", [l[3] for l in lignes]))
+    colonnes.append(("Débit sortant total [l/s]", [l[2] + l[3] for l in lignes]))
+    colonnes.append(("Débordement [l/s]", [l[4] for l in lignes]))
+    colonnes.append(("Volume stocké [m³]", [l[5] for l in lignes]))
     _entete(ws, 4, ["Temps [min]"] + [c for c, _ in colonnes])
     ws.row_dimensions[4].height = 46
-    for i, p in enumerate(sim.pas):
+    for i, ligne in enumerate(lignes):
         r = 5 + i
-        ws.cell(row=r, column=1, value=round(p.t_min, 3)).number_format = "0.0"
+        ws.cell(row=r, column=1, value=round(ligne[0], 3)).number_format = "0.0"
         for j, (_c, valeurs) in enumerate(colonnes, start=2):
             ws.cell(row=r, column=j, value=round(valeurs[i], 4)).number_format = "0.000"
-    derniere = 4 + len(sim.pas)
+    derniere = 4 + len(lignes)
     _largeurs(ws, {get_column_letter(j): 16 for j in range(1, len(colonnes) + 2)})
     ws.freeze_panes = "B5"
 

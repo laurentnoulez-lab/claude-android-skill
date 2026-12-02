@@ -654,20 +654,20 @@ def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
 
     if dossier.reseau_multiple and dossier.fiches:
         encode_total = sum(f.volume_encode_m3 for f in dossier.fiches)
-        vidange = max((f.resultat.temps_vidange_h for f in dossier.fiches), default=0.0)
+        plus_longue = max(dossier.fiches, key=lambda f: f.resultat.temps_vidange_h)
         conforme = all(f.resultat.conforme for f in dossier.fiches)
         doc.encadre(
             f"Volume minimal cumulé : {reseau_mod.volume_minimal_cumule_texte(dossier.fiches)}"
             "   |   "
             f"Volume encodé : {encode_total:.1f} m³   |   "
-            f"Vidange la plus longue : {duree_h(vidange)}",
+            f"Vidange la plus longue des ouvrages minimaux : {plus_longue.resultat.temps_vidange_hm}",
             fond=BLEU if conforme else ROUGE,
         )
     else:
         doc.encadre(
-            f"Volume de temporisation à mettre en oeuvre : {res.volume_m3:.1f} m³   |   "
+            f"Volume minimal (dimensionnement) : {res.volume_m3:.1f} m³   |   "
             f"Durée de pluie critique : {res.duree_critique_hm}   |   "
-            f"{res.libelle_vidange} : {res.temps_vidange_hm}",
+            f"{res.libelle_vidange} de l'ouvrage minimal : {res.temps_vidange_hm}",
             fond=BLEU if res.conforme else ROUGE,
         )
 

@@ -182,3 +182,87 @@ class TestBilanDeMasse(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFeuilleSimulationExcel(unittest.TestCase):
+    """Audit n° 7 : la feuille « Simulation » reprend les régimes exacts du moteur.
+
+    Deux lignes par régime (début, fin) : le volume y varie linéairement, de
+    sorte que (entrant − sortant − débordement) × durée doit redonner, à chaque
+    régime, la variation du volume stocké ; et la pointe doit être celle du moteur.
+    """
+
+    def test_bilan_de_masse_par_regime(self):
+        import os
+        import tempfile
+
+        import openpyxl
+
+        from bassin.core import exemple
+        from bassin.reports import dossier as mod_dossier, xlsx_report
+
+        s = exemple.systeme_demonstration()
+        s.synchroniser()
+        s.ouvrage_courant = next(o for o in s.ouvrages if "voirie" in o.nom).id
+        dos = mod_dossier.construire(s.courant.etude, systeme=s)
+        chemin = xlsx_report.ecrire(dos, os.path.join(tempfile.mkdtemp(), "r.xlsx"))
+        wb = openpyxl.load_workbook(chemin)
+        feuilles = [w for w in wb if w.title.startswith("Simulation")]
+        self.assertTrue(feuilles)
+        pointes = []
+        for ws in feuilles:
+            entetes = [c.value for c in ws[4]]
+            col = {nom: i for i, nom in enumerate(entetes)}
+            lignes = []
+            for row in ws.iter_rows(min_row=5, values_only=True):
+                if row[0] is None:
+                    break
+                lignes.append(row)
+            self.assertGreaterEqual(len(lignes), 4, ws.title)
+            self.assertEqual(len(lignes) % 2, 0, ws.title)
+            v_max = 0.0
+            for debut, fin in zip(lignes[0::2], lignes[1::2]):
+                with self.subTest(feuille=ws.title, t0=debut[0]):
+                    self.assertEqual(debut[1:-1], fin[1:-1])   # débits constants
+                    duree_s = (fin[0] - debut[0]) * 60.0
+                    entree = debut[col["Débit entrant total [l/s]"]]
+                    sortie = debut[col["Débit sortant total [l/s]"]]
+                    deb = debut[col["Débordement [l/s]"]]
+                    dv = fin[-1] - debut[-1]
+                    attendu = (entree - sortie - deb) * duree_s / 1000.0
+                    self.assertAlmostEqual(dv, attendu, delta=0.002 + 1e-3 * abs(attendu))
+                    v_max = max(v_max, fin[-1])
+            # Continuité d'un régime au suivant
+            for fin, debut in zip(lignes[1::2], lignes[2::2]):
+                self.assertAlmostEqual(fin[0], debut[0], places=3)
+                self.assertAlmostEqual(fin[-1], debut[-1], places=3)
+            pointes.append(v_max)
+        # La pointe de l'ouvrage du rapport figure dans l'une des feuilles.
+        self.assertTrue(any(abs(v - dos.simulation.volume_max_m3) <= 0.01 for v in pointes),
+                        (pointes, dos.simulation.volume_max_m3))
+
+
+class TestSchemaPluiesCritiques(unittest.TestCase):
+    """Audit n° 7 : dans le schéma du réseau, chaque pluie critique est accolée
+    au volume qu'elle détermine (requis de l'ouvrage projeté, ou minimum)."""
+
+    def test_lignes_des_boites(self):
+        from bassin.core.hydro import formater_duree
+        from bassin.formats import fr
+        from bassin.reports import schema
+
+        s = exemple.systeme_demonstration()
+        s.synchroniser()
+        fiches = reseau.dimensionner(s)
+        sc = schema.construire(s, fiches)
+        for f in fiches:
+            lignes = next(b.lignes for b in sc.boites if b.titre == f.nom)
+            with self.subTest(ouvrage=f.nom):
+                self.assertFalse(any(l.startswith("pluie critique") for l in lignes), lignes)
+                self.assertTrue(f.projete_differe)
+                requis = fr(f"requis {f.volume_requis_projete_m3:.1f} m³ "
+                            f"({formater_duree(f.simulation.duree_pluie_min)})")
+                self.assertIn(requis, lignes)
+                i = lignes.index(fr(f"minimum {f.volume_minimal_m3:.1f} m³"))
+                self.assertEqual(lignes[i + 1], fr(f"(pluie {f.resultat.duree_critique_hm} · "
+                                                   f"{f.resultat.hauteur_pluie_mm:.1f} mm)"))

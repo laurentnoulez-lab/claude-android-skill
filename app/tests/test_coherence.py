@@ -194,7 +194,7 @@ class TestCoherenceDesConfigurations(unittest.TestCase):
                 alertes = hydro.dimensionner(p, fiche.ouvrage.scenario).alertes
                 with self.subTest(configuration=nom, ouvrage=fiche.nom):
                     self.assertTrue(
-                        any("ne correspond pas aux hypothèses" in a for a in alertes),
+                        any("n'est pas l'ouvrage minimal de ce scénario" in a for a in alertes),
                         f"bandeau {bandeau:.1f} m³ contre table {requis:.1f} m³, "
                         f"sans que rien ne l'explique")
 

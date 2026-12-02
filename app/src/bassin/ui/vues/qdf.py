@@ -6,7 +6,7 @@ from typing import List
 
 import flet as ft
 
-from ...core import rainfall
+from ...core import hydro, rainfall
 from .. import theme
 from ..composants import barre_ouvrage
 from .base import Vue
@@ -125,10 +125,23 @@ class VueTableQDF(Vue):
         # chiffre, sans quoi « 0,0 m³ requis » surmonte une table pleine de
         # volumes sans que rien ne l'explique.
         requis = table.volume_requis_max_m3(p.periode_retour)
-        exige = theme.etiquette(
-            theme.fr(f"Ouvrage encodé : {requis:.1f} m³ requis à {p.periode_retour} ans "
-                     f"pour {table.capacite_m3:.1f} m³ encodés"),
-            theme.BLEU, theme.BLEU_CLAIR, ft.Icons.STRAIGHTEN)
+        # La table ne connaît que ses durées : à 25 ans, son maximum (119,8 m³
+        # à 6 h) restait sous le volume requis à la durée critique exacte
+        # (120,6 m³ à 4 h 50), affiché dans le bandeau au-dessus. Deux
+        # « requis » différents sans explication : on dit d'où vient chacun.
+        fiche = self.etat.fiche(self.etat.ouvrage.id)
+        exact = fiche.volume_requis_projete_m3 if fiche is not None else None
+        sim = fiche.simulation if fiche is not None else None
+        if exact is not None and sim is not None and abs(exact - requis) >= 0.05:
+            texte = (f"Ouvrage projeté : {exact:.1f} m³ requis à {p.periode_retour} ans (pluie "
+                     f"critique de {hydro.formater_duree(sim.duree_pluie_min)}), "
+                     f"{requis:.1f} m³ au plus aux durées du tableau, pour "
+                     f"{table.capacite_m3:.1f} m³ encodés")
+        else:
+            texte = (f"Ouvrage projeté : {requis:.1f} m³ requis à {p.periode_retour} ans pour "
+                     f"{table.capacite_m3:.1f} m³ encodés")
+        exige = theme.etiquette(theme.fr(texte), theme.BLEU, theme.BLEU_CLAIR,
+                                ft.Icons.STRAIGHTEN)
 
         legende = ft.Row(
             [
@@ -153,7 +166,7 @@ class VueTableQDF(Vue):
                 f"{self.etat.projet.commune_nom}",
             ),
             theme.section(
-                f"{src.titre_tableau_volumes} — ouvrage encodé",
+                f"{src.titre_tableau_volumes} — ouvrage projeté",
                 ft.Column([selecteur, ft.Container(tableau, padding=ft.padding.only(top=8))], spacing=10),
                 ft.Icons.GRID_ON,
                 "Lignes : durée de pluie · Colonnes : période de retour",

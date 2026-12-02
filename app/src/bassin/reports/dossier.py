@@ -242,7 +242,8 @@ class Dossier:
         sim = self.simulation
         from ..core import hydrogrammes as hg
 
-        pts = hg.courbe_volume(sim)
+        pts = charts.couper([charts.Serie("v", hg.courbe_volume(sim), charts.BLEU)],
+                            charts.fenetre_simulation(sim))[0].points
         g = charts.Graphique(
             titre="Remplissage et vidange du bassin",
             axe_x="Temps [min]",
@@ -266,7 +267,8 @@ class Dossier:
             titre="Débits entrant et sortant",
             axe_x="Temps [min]",
             axe_y="Débit [l/s]",
-            series=charts.series_debits(sim, unites=True),
+            series=charts.couper(charts.series_debits(sim, unites=True),
+                                 charts.fenetre_simulation(sim)),
             reperes=[charts.Repere(sim.duree_pluie_min, "Fin de la pluie", charts.GRIS,
                                    vertical=True)],
         )

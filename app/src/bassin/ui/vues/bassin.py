@@ -301,8 +301,8 @@ class VueBassin(Vue):
             titre="Niveau de remplissage du bassin",
             axe_x="Temps [min]",
             axe_y="Volume stocké [m³]",
-            series=[charts.Serie("Volume stocké", hg.courbe_volume(sim),
-                                 charts.BLEU, aire=True)],
+            series=charts.couper([charts.Serie("Volume stocké", hg.courbe_volume(sim),
+                                 charts.BLEU, aire=True)], charts.fenetre_simulation(sim)),
             reperes=[charts.Repere(b.volume_total_m3, theme.nombre(b.volume_total_m3, 1, "m³ de capacité"), charts.ROUGE)],
         )
         if b.volume_sous_ajutage_m3 > 0:
@@ -317,7 +317,7 @@ class VueBassin(Vue):
             titre="Débits entrant et sortant",
             axe_x="Temps [min]",
             axe_y="Débit [l/s]",
-            series=charts.series_debits(sim),
+            series=charts.couper(charts.series_debits(sim), charts.fenetre_simulation(sim)),
         )
         g.reperes.append(charts.Repere(sim.duree_pluie_min, "Fin de la pluie", charts.GRIS,
                                        vertical=True))

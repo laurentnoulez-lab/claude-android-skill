@@ -190,7 +190,7 @@ class VueAccueil(Vue):
                         "raccordés en réseau" if len(systeme.ouvrages) > 1 else "ouvrage unique"),
             theme.tuile(theme.fr(f"{cumul:.1f}") if fiches and defini else "—",
                         "Volume minimal cumulé", "m³", theme.VERT, ft.Icons.STRAIGHTEN,
-                        "dimensionnement : ouvrages minimaux" if defini
+                        "dimensionnement" if defini
                         else "sans objet : un ouvrage ne se vide pas"),
             theme.tuile(f"{encode:.1f}" if encode > 0 else "—", "Volume encodé", "m³",
                         theme.VERT if encode + 1e-6 >= cumul and encode > 0 else theme.ORANGE,

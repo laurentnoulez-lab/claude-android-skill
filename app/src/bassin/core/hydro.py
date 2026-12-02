@@ -592,10 +592,11 @@ def _ecarts_ouvrage_encode(projet: Projet, res: Resultat, scenario: str) -> List
     differences = differences_ouvrage_encode(projet, res, scenario)
     if not differences:
         return []
-    return ["L'ouvrage encodé ne correspond pas aux hypothèses de ce scénario : "
+    return ["L'ouvrage projeté (encodé) n'est pas l'ouvrage minimal de ce scénario : "
             + " ; ".join(differences)
-            + ". La vérification de l'ouvrage, la table des pluies absorbées et la synthèse "
-              "portent sur l'ouvrage encodé : leurs volumes diffèrent donc de celui-ci."]
+            + ". Sa vérification (onglet Bassin réel), la table des pluies absorbées et la "
+              "synthèse portent sur l'ouvrage projeté : leurs volumes diffèrent donc de "
+              "celui-ci."]
 
 
 def _controles(projet: Projet, res: Resultat, scenario: str) -> None:

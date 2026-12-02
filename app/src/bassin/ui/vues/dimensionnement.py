@@ -342,7 +342,7 @@ class VueDimensionnement(Vue):
 
         tuiles = ft.ResponsiveRow(
             [
-                ft.Container(theme.tuile(res.volume_affiche, "Volume à mettre en œuvre", "m³",
+                ft.Container(theme.tuile(res.volume_affiche, "Volume minimal", "m³",
                                          theme.BLEU, ft.Icons.WATER),
                              col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(
@@ -383,12 +383,18 @@ class VueDimensionnement(Vue):
             # Sans le dire, l'utilisateur ne peut pas savoir que ces volumes
             # comprennent l'apport d'ouvrages déclarés dans l'onglet Réseau.
             noms = ", ".join(f"« {o.nom} »" for o in amonts)
-            restitue = sum(o.debit_sortant_ls() for o in amonts)
+            # Ce que l'amont envoie vraiment : son ajutage (et sa surverse), pas
+            # ce qu'il infiltre — « jusqu'à 1,600 l/s » additionnait les deux,
+            # là où l'apport culmine à 1,000 l/s.
+            fiche = self.etat.fiche(self.etat.ouvrage.id)
+            restitue = (fiche.q_amont_max_ls if fiche is not None and fiche.q_amont_max_ls > 0
+                        else sum(o.etude.bassin.debit_ajutage_ls for o in amonts))
             alertes.insert(0, theme.message(
                 theme.fr(
                     f"Ces volumes comprennent l'apport des bassins d'orage amont ({noms}) : "
                     f"{self.etat.systeme.aire_ponderee_amont_m2(self.etat.ouvrage.id):.0f} m² "
-                    f"actifs en amont, restituant jusqu'à {restitue:.3f} l/s au fil de l'eau. "
+                    f"actifs en amont, restituant au plus {restitue:.3f} l/s (ajutage et "
+                    f"surverse ; ce qu'ils infiltrent ne vient pas ici). "
                     f"Cet apport varie dans le temps et se poursuit après l'averse : le volume "
                     f"est obtenu par intégration exacte, et non par la formule fermée."), "info"))
         if getattr(res, "grands_bassins", ()):
