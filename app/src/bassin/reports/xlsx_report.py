@@ -1428,7 +1428,8 @@ def _feuille_bassin(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
                f"=IF({ancrage.v_bassin}<=0,0,$B$14/{ancrage.v_bassin})", "[-]", "0.0%")
         _label(ws, 16, "Volume débordé", sim.volume_debordement_m3, "m³", "0.00")
         _label(ws, 17, "Temps de " + sim.libelle_vidange[0].lower() + sim.libelle_vidange[1:],
-               sim.temps_vidange_h, "h", "0.0")
+               sim.temps_vidange_h if sim.temps_vidange_h != float("inf") else "jamais",
+               "h", "0.0")
         _label(ws, 18, "Statut", sim.statut,
                fond=VERT_PALE if not sim.debordement else ROUGE_PALE)
         ws.cell(row=19, column=1,
@@ -1816,7 +1817,11 @@ def _feuille_reseau(wb: Workbook, dossier: Dossier,
             # La vidange s'écrit comme une DURÉE et non comme du texte : même
             # affichage (« 16 h 13 »), mais la ligne du bas peut en prendre le
             # maximum au lieu de recopier un nombre.
-            c_vid = ws.cell(row=r, column=7, value=_res.temps_vidange_h / 24.0)
+            # Un ouvrage sans aucun débit de sortie ne se vide jamais : « inf »
+            # n'est pas une valeur qu'un tableur sait lire.
+            c_vid = ws.cell(row=r, column=7,
+                            value=(_res.temps_vidange_h / 24.0
+                                   if _res.temps_vidange_h != float("inf") else "jamais"))
             c_vid.number_format = '[h]" h "mm'
             c_vid.border = _BORDURE
         derniere = premiere + len(sim.resultats) - 1

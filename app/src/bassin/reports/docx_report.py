@@ -119,7 +119,7 @@ def _w_conclusion(doc, dossier, titre, sous_titre, reseau, chapitres):
             doc.paragraphe(f"Simulation d'ensemble : averse la plus défavorable "
                            f"{sim.hauteur_mm:.1f} mm en {sim.duree_min:.0f} min, "
                            f"débordement total {sim.volume_debordement_m3:.2f} m³, "
-                           f"vidange la plus longue {sim.temps_vidange_max_h:.1f} h.",
+                           f"vidange la plus longue {duree_h(sim.temps_vidange_max_h)}.",
                            puce=True)
         for anomalie in systeme.anomalies():
             doc.paragraphe(anomalie, puce=True)
@@ -239,7 +239,7 @@ def _section_reseau(doc, dossier, titre=None, sous_titre=None,
         doc.encadre(
             f"Volume stocké : {sim.volume_stocke_m3:.1f} m³   |   "
             f"Débordement total : {sim.volume_debordement_m3:.2f} m³   |   "
-            f"Vidange la plus longue : {sim.temps_vidange_max_h:.1f} h",
+            f"Vidange la plus longue : {duree_h(sim.temps_vidange_max_h)}",
             fond=ROUGE if sim.ouvrages_en_debordement else VERT)
     for anomalie in systeme.anomalies():
         doc.paragraphe(anomalie, puce=True)
@@ -486,10 +486,14 @@ def _w_verification(doc, dossier, titre, sous_titre):
             ["Volume débordé", f"{sim.volume_debordement_m3:.2f} m³"],
             ["Temps de vidange", duree_h(sim.temps_vidange_h)],
             [Cellule("Statut", gras=True),
-             Cellule(sim.statut, gras=True, fond=ROUGE if sim.debordement else VERT)],
+             Cellule(sim.statut, gras=True,
+                     fond={"OK": VERT, "LIMITE": ORANGE, "NON ENCODE": GRIS}.get(sim.statut,
+                                                                                 ROUGE))],
         ],
         largeurs=[8.0, 8.0],
     )
+    if sim.note_volume_mort:
+        doc.paragraphe(sim.note_volume_mort, taille=17, couleur="475569")
     g = dossier.graphique_simulation()
     if g:
         doc.image(charts.rendre_png(g, 900, 420), largeur_cm=16.0,
@@ -645,7 +649,7 @@ def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
             f"Volume minimal cumulé : {reseau_mod.volume_minimal_cumule_texte(dossier.fiches)}"
             "   |   "
             f"Volume encodé : {encode_total:.1f} m³   |   "
-            f"Vidange la plus longue : {vidange:.1f} h",
+            f"Vidange la plus longue : {duree_h(vidange)}",
             fond=BLEU if conforme else ROUGE,
         )
     else:

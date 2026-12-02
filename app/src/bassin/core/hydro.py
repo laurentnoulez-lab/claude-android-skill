@@ -499,6 +499,33 @@ def temps_vidange_apres_pluie_h(projet: Projet, volume_m3: float, duree_min: flo
     return vidange / 60.0 if vidange != float("inf") else float("inf")
 
 
+def volume_mort_permanent_m3(q_infiltration_ls: float, volume_sous_ajutage_m3: float) -> float:
+    """Volume sous l'axe de l'ajutage qui reste en eau d'une pluie à l'autre [m³].
+
+    Sous l'axe, seule l'infiltration vide l'ouvrage. Un ouvrage étanche (sans
+    infiltration) dont l'ajutage est surélevé garde donc ce volume en
+    permanence : ce n'est pas un volume à vidanger mais un plan d'eau permanent.
+    Sa vidange s'arrête au niveau de l'axe, et chaque pluie le trouve déjà
+    plein. Attendre qu'il se vide donnait un temps de vidange infini et un
+    ouvrage « non conforme » alors qu'il se vide normalement jusqu'à l'axe.
+    """
+    if volume_sous_ajutage_m3 > 0 and q_infiltration_ls <= 1e-12:
+        return volume_sous_ajutage_m3
+    return 0.0
+
+
+def temps_vidange_ouvrage_h(volume_m3: float, q_infiltration_ls: float, q_ajutage_ls: float,
+                            volume_sous_ajutage_m3: float = 0.0) -> float:
+    """Temps de vidange d'un ouvrage [h] : jusqu'au vide, ou jusqu'à l'axe de
+    l'ajutage quand le volume dessous reste en eau (voir
+    :func:`volume_mort_permanent_m3`). ``q_infiltration_ls`` est le débit
+    d'infiltration réel de l'ouvrage, jamais un débit net d'un apport."""
+    fond = volume_mort_permanent_m3(q_infiltration_ls, volume_sous_ajutage_m3)
+    if fond > 0:
+        return temps_vidange_h(max(volume_m3 - fond, 0.0), 0.0, q_ajutage_ls, 0.0)
+    return temps_vidange_h(volume_m3, q_infiltration_ls, q_ajutage_ls, volume_sous_ajutage_m3)
+
+
 def temps_vidange_h(volume_m3: float, q_infiltration_ls: float, q_ajutage_ls: float,
                     volume_sous_ajutage_m3: float = 0.0) -> float:
     """Temps de vidange gravitaire du volume stocké [h]."""

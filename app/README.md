@@ -105,6 +105,15 @@ défaut** : un projet existant donne exactement les mêmes résultats qu'avec Pr
 * Génération des rapports nettement plus rapide (les chapitres par ouvrage ne sont
   plus recalculés pour chaque format).
 * Logo marqué d'une pastille « 3 » pour le distinguer de Pro 2.0 sur le téléphone.
+* **Ouvrage étanche à ajutage surélevé** : sans infiltration, le volume sous l'axe de
+  l'ajutage ne peut pas se vider ; c'est un plan d'eau permanent. La simulation de
+  l'ouvrage construit (bassin réel, table QDF, synthèse, réseau) le prend désormais plein
+  au début de la pluie et compte la vidange jusqu'au retour à l'axe, au lieu d'annoncer une
+  vidange infinie et un ouvrage « non conforme » (note affichée à l'écran et au dossier).
+  Les scénarios de dimensionnement ne changent pas : « dispersion avec temporisation
+  au-delà d'un seuil » suppose toujours ce volume infiltré. Vidanges infinies écrites en
+  français (« jamais »), plus de « inf h » ; statut « non conforme » en rouge dans le
+  dossier (`tests/test_volume_mort.py`).
 * **Vidange d'un ouvrage alimenté par un grand bassin versant** : le ruissellement
   arrive encore après la pluie, jusqu'à r + D + t_c ; le temps de vidange se compte donc
   à partir de la fin de son arrivée, **D + max(r + t_c)** sur les bassins versants

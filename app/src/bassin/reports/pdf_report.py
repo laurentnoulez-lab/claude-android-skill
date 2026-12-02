@@ -257,7 +257,7 @@ def section_reseau(pdf, dossier, L=None, titre=None, sous_titre=None,
         pdf.encadre(
             f"Volume stocké : {sim.volume_stocke_m3:.1f} m³    |    "
             f"Débordement total : {sim.volume_debordement_m3:.2f} m³    |    "
-            f"Vidange la plus longue : {sim.temps_vidange_max_h:.1f} h",
+            f"Vidange la plus longue : {duree_h(sim.temps_vidange_max_h)}",
             fond=ROUGE_PALE if sim.ouvrages_en_debordement else VERT_PALE)
     for anomalie in systeme.anomalies():
         pdf.puce(anomalie, 8.5, couleur=rgb(180, 83, 9))
@@ -470,7 +470,7 @@ def _conclusion(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
             pdf.puce(f"Simulation d'ensemble : averse la plus défavorable "
                      f"{sim.hauteur_mm:.1f} mm en {sim.duree_min:.0f} min, "
                      f"débordement total {sim.volume_debordement_m3:.2f} m³, "
-                     f"vidange la plus longue {sim.temps_vidange_max_h:.1f} h.")
+                     f"vidange la plus longue {duree_h(sim.temps_vidange_max_h)}.")
         anomalies = systeme.anomalies()
         for anomalie in anomalies:
             pdf.puce(anomalie)
@@ -750,8 +750,10 @@ def _section_verification(pdf, dossier, L, titre, sous_titre):
          ["Volume ruisselé", f"{sim.volume_ruissele_m3:.1f} m³", "Volume débordé", f"{sim.volume_debordement_m3:.2f} m³"],
          ["Temps de vidange", duree_h(sim.temps_vidange_h), "Statut", sim.statut]],
         [0.27 * L, 0.23 * L, 0.27 * L, 0.23 * L], taille=8.5,
-        fonds={(4, 3): ROUGE_PALE if sim.debordement else VERT_PALE},
+        fonds={(4, 3): _COULEURS_STATUT.get(sim.statut, GRIS_CLAIR)},
     )
+    if sim.note_volume_mort:
+        pdf.texte(sim.note_volume_mort, 8.5, couleur=GRIS)
     g = dossier.graphique_simulation()
     if g:
         dessiner_graphique(pdf, g, 165)
@@ -958,7 +960,7 @@ def _identification(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
             f"Volume minimal cumulé : {reseau_mod.volume_minimal_cumule_texte(dossier.fiches)}"
             "    |    "
             f"Volume encodé : {encode_total:.1f} m³    |    "
-            f"Vidange la plus longue : {vidange:.1f} h",
+            f"Vidange la plus longue : {duree_h(vidange)}",
             fond=BLEU_PALE if conforme else ROUGE_PALE,
         )
     else:

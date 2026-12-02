@@ -209,6 +209,8 @@ class VueBassin(Vue):
                 f"maximum admis ({p.temps_vidange_max_h:.0f} h)"
                 + (f", {sim.precision_vidange}." if sim.vidange_apres_ruissellement else "."),
                 "alerte"))
+        if sim.note_volume_mort:
+            avis.append(theme.message(sim.note_volume_mort, "info"))
 
         return [
             entete,

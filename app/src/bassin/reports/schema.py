@@ -31,7 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from ..formats import fr
+from ..formats import duree_h, fr
 
 #: Genres de boîte, pour le style.
 VERSANT = "versant"
@@ -414,7 +414,7 @@ def _notes(systeme, fiches, simulation_systeme) -> List[str]:
         notes.append(fr(
             f"Averse la plus défavorable du système : {simulation_systeme.hauteur_mm:.1f} mm "
             f"en {simulation_systeme.duree_min:.0f} min ; vidange la plus longue "
-            f"{simulation_systeme.temps_vidange_max_h:.1f} h."))
+            f"{duree_h(simulation_systeme.temps_vidange_max_h)}."))
     notes.extend(systeme.anomalies())
     return notes
 

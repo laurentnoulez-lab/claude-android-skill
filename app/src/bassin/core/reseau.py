@@ -880,7 +880,7 @@ def restitution(noeud: Noeud, hauteur_mm: float, duree_min: float) -> Apport:
     return simulation.hydrogramme_sortant(
         q_direct, duree_min, entrant(noeud, hauteur_mm, duree_min),
         noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
-        noeud.volume_total_m3, surverse_vers_aval=noeud.surverse_vers_aval)
+        noeud.volume_total_m3, surverse_vers_aval=noeud.surverse_vers_aval, plan_d_eau=True)
 
 
 def _brancher(noeud: Noeud):
@@ -1337,7 +1337,7 @@ def duree_critique_systeme(systeme: Systeme, periode_retour: Optional[int] = Non
             # système doit s'accorder au volume annoncé ouvrage par ouvrage.
             requis = simulation.pic_volume_m3(q_direct, duree, apport,
                                               noeud.q_infiltration_ls, noeud.q_ajutage_ls,
-                                              noeud.volume_sous_ajutage_m3)
+                                              noeud.volume_sous_ajutage_m3, plan_d_eau=True)
             stocke += requis
             if noeud.volume_total_m3 > 0:
                 debord += max(requis - noeud.volume_total_m3, 0.0)
@@ -1404,7 +1404,7 @@ def sorties_des_ouvrages_terminaux(systeme: Systeme, hauteur_mm: float,
             v_in_m3 * 1000.0 / (duree_min * 60.0) if duree_min > 0 else 0.0,
             duree_min, entrant(noeud, hauteur_mm, duree_min, paliers),
             noeud.q_infiltration_ls, noeud.q_ajutage_ls, noeud.volume_sous_ajutage_m3,
-            noeud.volume_total_m3, surverse_vers_aval=True))
+            noeud.volume_total_m3, surverse_vers_aval=True, plan_d_eau=True))
     return [s for s in sorties if s.segments]
 
 

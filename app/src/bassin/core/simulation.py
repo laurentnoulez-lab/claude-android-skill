@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from . import rainfall
 from .model import Bassin, Projet, TEMPS_VIDANGE_LIMITE_H, debit_infiltration_ls
 from .hydro import (debut_vidange_texte, formater_duree, libelle_vidange, precision_vidange,
-                    temps_vidange_h)
+                    temps_vidange_h, temps_vidange_ouvrage_h, volume_mort_permanent_m3)
 
 
 @dataclass
@@ -67,6 +67,9 @@ class ResultatSimulation:
     #: Instant d'où se compte la vidange [min] : la fin de la pluie, ou celle de
     #: l'arrivée du ruissellement des bassins versants étendus (D + max(r + t_c)).
     debut_vidange_min: float = 0.0
+    #: Volume sous l'axe de l'ajutage qui reste en eau d'une pluie à l'autre
+    #: (ouvrage étanche à ajutage surélevé) : la vidange s'arrête à l'axe.
+    volume_mort_permanent_m3: float = 0.0
     q_entrant_ls: float = 0.0
     q_infiltration_ls: float = 0.0
     q_ajutage_ls: float = 0.0
@@ -148,6 +151,18 @@ class ResultatSimulation:
         """La vidange se compte-t-elle après la fin du ruissellement, plus tard
         que la fin de la pluie ?"""
         return self.debut_vidange_min > self.duree_pluie_min + 1e-6
+
+    @property
+    def note_volume_mort(self) -> str:
+        """Ce qu'il faut savoir d'un plan d'eau permanent sous l'ajutage."""
+        if self.volume_mort_permanent_m3 <= 0:
+            return ""
+        from ..formats import nombre
+
+        return (f"Ouvrage sans infiltration : les {nombre(self.volume_mort_permanent_m3, 1)} m³ "
+                "situés sous l'axe de l'ajutage ne peuvent pas se vider et restent en eau en "
+                "permanence. Chaque pluie les trouve pleins (l'ajutage débite dès que l'eau "
+                "arrive) et la vidange se compte jusqu'au retour au niveau de l'axe.")
 
     @property
     def libelle_vidange(self) -> str:
@@ -240,6 +255,10 @@ def volume_necessaire(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_m
     if duree_min <= 0 or v_in <= 0:
         return 0.0
     v_sous = bassin.volume_sous_ajutage_m3
+    fond = volume_mort_permanent_m3(q_inf, v_sous)
+    if fond > 0:
+        # Plan d'eau permanent : la pluie le trouve plein, l'ajutage débite d'emblée.
+        return fond + max(v_in - q_aj * duree_min * 60.0 / 1000.0, 0.0)
     if v_sous > 0:
         from .hydro import volume_pointe_seuil
 
@@ -487,7 +506,7 @@ HORIZON_MAX_MIN = 30 * 1440.0
 
 def hydrogramme_sortant(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
                         q_inf_ls: float, q_aj_ls: float, v_sous_m3: float, v_cap_m3: float,
-                        surverse_vers_aval: bool = True) -> Apport:
+                        surverse_vers_aval: bool = True, plan_d_eau: bool = False) -> Apport:
     """Débit restitué vers l'aval par un ouvrage, pendant et après l'averse.
 
     L'ouvrage reçoit son ruissellement direct pendant l'averse et, le cas
@@ -523,6 +542,11 @@ def hydrogramme_sortant(q_direct_ls: float, duree_pluie_min: float, apport: Appo
     # dans un bassin de capacité nulle ne décrit rien.
     if v_cap_m3 <= 0:
         v_sous_m3 = 0.0
+    fond = volume_mort_permanent_m3(q_inf_ls, v_sous_m3) if plan_d_eau else 0.0
+    if fond > 0:
+        # Plan d'eau permanent, déjà plein : l'ajutage débite dès que l'eau arrive.
+        return hydrogramme_sortant(q_direct_ls, duree_pluie_min, apport, q_inf_ls, q_aj_ls,
+                                   0.0, max(v_cap_m3 - fond, 1e-9), surverse_vers_aval)
 
     v = 0.0
     t = instants[0] if instants else 0.0
@@ -711,7 +735,8 @@ def pic_volume_debit_constant_m3(q_direct_ls: float, duree_pluie_min: float, app
 
 
 def pic_volume_m3(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
-                  q_inf_ls: float, q_aj_ls: float, v_sous_m3: float) -> float:
+                  q_inf_ls: float, q_aj_ls: float, v_sous_m3: float,
+                  plan_d_eau: bool = False) -> float:
     """Volume stocké maximal dans un ouvrage de capacité illimitée.
 
     Version allégée de :func:`simuler` pour le balayage des durées : elle ne
@@ -724,6 +749,9 @@ def pic_volume_m3(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
     maximum est donc atteint au plus tard à cet instant, inutile d'aller
     au-delà.
     """
+    fond = volume_mort_permanent_m3(q_inf_ls, v_sous_m3) if plan_d_eau else 0.0
+    if fond > 0:
+        return fond + pic_volume_m3(q_direct_ls, duree_pluie_min, apport, q_inf_ls, q_aj_ls, 0.0)
     bornes = {0.0, max(duree_pluie_min, 0.0)}
     bornes.update(b for b in apport.bornes() if b >= 0.0)
     instants = sorted(bornes)
@@ -764,7 +792,8 @@ def fin_du_ruissellement_min(projet: Projet, duree_pluie_min: float) -> float:
 def pic_et_vidange(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
                    q_inf_ls: float, q_aj_ls: float, v_sous_m3: float,
                    v_cap_m3: float = 0.0,
-                   debut_vidange_min: Optional[float] = None) -> Tuple[float, float]:
+                   debut_vidange_min: Optional[float] = None,
+                   plan_d_eau: bool = False) -> Tuple[float, float]:
     """Volume maximal [m³] et temps de vidange [min].
 
     Le temps de vidange se mesure de la fin de l'averse au retour à vide — ou,
@@ -780,7 +809,20 @@ def pic_et_vidange(q_direct_ls: float, duree_pluie_min: float, apport: Apport,
     Sur chaque palier d'apport les débits sont constants, donc la formule
     fermée s'applique en remplaçant l'infiltration par l'infiltration nette de
     l'apport : l'instant de retour à vide reste exact.
+
+    ``plan_d_eau`` : ouvrage construit (et non scénario de dimensionnement).
+    Étanche, à ajutage surélevé, il garde en eau le volume sous l'axe (voir
+    :func:`hydro.volume_mort_permanent_m3`) ; la pluie le trouve plein et la
+    vidange s'arrête à l'axe. Un scénario « dispersion avec temporisation
+    au-delà d'un seuil », lui, suppose ce volume infiltré : sans infiltration,
+    il ne se vide pas.
     """
+    fond = volume_mort_permanent_m3(q_inf_ls, v_sous_m3) if plan_d_eau else 0.0
+    if fond > 0:
+        v_max, vidange = pic_et_vidange(q_direct_ls, duree_pluie_min, apport, q_inf_ls, q_aj_ls,
+                                        0.0, max(v_cap_m3 - fond, 1e-9) if v_cap_m3 > 0 else 0.0,
+                                        debut_vidange_min)
+        return v_max + fond, vidange
     bornes = {0.0, max(duree_pluie_min, 0.0)}
     bornes.update(b for b in apport.bornes() if b >= 0.0)
     instants = sorted(bornes)
@@ -835,7 +877,7 @@ def volume_requis_m3(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_mi
     q_inf, q_aj = _debits(projet, bassin)
     q_direct = q_direct_ls(projet, hauteur_mm, duree_min)
     return pic_volume_m3(q_direct, duree_min, apport, q_inf, q_aj,
-                         bassin.volume_sous_ajutage_m3)
+                         bassin.volume_sous_ajutage_m3, plan_d_eau=True)
 
 
 def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: float,
@@ -870,6 +912,12 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     # Sans volume encodé, en revanche, il n'y a pas de « sous l'axe » : l'ouvrage
     # est un passage, comme dans le routage du réseau.
     v_sous = bassin.volume_sous_ajutage_m3 if v_cap > 0 else 0.0
+    # Ouvrage étanche à ajutage surélevé : le volume sous l'axe reste en eau, la
+    # pluie le trouve plein. On intègre au-dessus de ce plan d'eau (ajutage au
+    # fond, capacité diminuée d'autant) et l'on rajoute ce volume aux niveaux.
+    fond = volume_mort_permanent_m3(q_inf, v_sous) if v_cap > 0 else 0.0
+    v_sous_c = 0.0 if fond > 0 else v_sous
+    v_cap_c = max(v_cap - fond, 1e-9) if fond > 0 else v_cap
 
     res = ResultatSimulation(
         duree_pluie_min=duree_pluie_min,
@@ -879,6 +927,7 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
         q_infiltration_ls=q_inf,
         q_ajutage_ls=q_aj,
         temps_vidange_max_h=projet.temps_vidange_max_h,
+        volume_mort_permanent_m3=fond,
     )
     apport = apport if apport is not None else Apport()
     # Les bassins versants étendus arrivent par leur propre hydrogramme : on les
@@ -928,7 +977,7 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     # retient rien : il n'a pas de vidange à attendre.
     v_pointe = (min(volume_necessaire(projet, bassin, hauteur_mm, duree_pluie_min)
                     + apport.volume_m3, v_cap) if v_cap > 0 else 0.0)
-    t_vid = temps_vidange_h(v_pointe, q_inf, q_aj, v_sous) * 60.0
+    t_vid = temps_vidange_h(max(v_pointe - fond, 0.0), q_inf, q_aj, v_sous_c) * 60.0
     if t_vid == float("inf") or t_vid > 30 * 1440:
         t_vid = 30 * 1440.0
     horizon = duree_pluie_min + max(t_vid * marge_vidange, duree_pluie_min * 0.25) + 1.0
@@ -957,7 +1006,7 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
         return tuple(a.debit_ls(t) for _, a in composantes)
 
     pas: List[PasSimulation] = [
-        PasSimulation(0.0, 0.0, q_in + apport.debit_ls(0.0), 0.0, 0.0, 0.0,
+        PasSimulation(0.0, fond, q_in + apport.debit_ls(0.0), 0.0, 0.0, 0.0,
                       amont_seul.debit_ls(0.0), _detail(0.0))]
 
     for t0, t1 in zip(noeuds, noeuds[1:]):
@@ -971,7 +1020,7 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
         # courbe des débits ne s'intégrerait pas aux volumes.
         journal: List[Tuple[float, float, float, float]] = []
         v, debord, sommet, delai_debord = _avancer(
-            v, t1 - t0, qi, q_inf, q_aj, v_sous, v_cap, journal)
+            v, t1 - t0, qi, q_inf, q_aj, v_sous_c, v_cap_c, journal)
         v_debord += debord
         if debord > 0 and t_debord is None and delai_debord is not None:
             t_debord = t0 + delai_debord
@@ -984,15 +1033,15 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
             q_ajute = sum(d * qa for d, _, qa, _ in journal) / duree_pas
             q_deb = sum(d * qd for d, _, _, qd in journal) / duree_pas
         else:
-            q_infiltre, q_ajute = _debits_sortants(max(v_avant, v), qi, q_inf, q_aj, v_sous)
+            q_infiltre, q_ajute = _debits_sortants(max(v_avant, v), qi, q_inf, q_aj, v_sous_c)
             q_deb = 0.0
         if t_vide is None and t1 > duree_pluie_min and v <= 1e-6:
             t_vide = t1
-        pas.append(PasSimulation(t1, v, qi, q_infiltre, q_ajute, q_deb, q_amont,
+        pas.append(PasSimulation(t1, v + fond, qi, q_infiltre, q_ajute, q_deb, q_amont,
                                  _detail(t0)))
 
     res.pas = pas
-    res.volume_max_m3 = v_max
+    res.volume_max_m3 = v_max + fond
     res.t_volume_max_min = t_vmax
     res.volume_debordement_m3 = v_debord
     res.t_debordement_min = t_debord
@@ -1001,7 +1050,7 @@ def simuler(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_pluie_min: 
     # à vide, et la grille d'échantillonnage ne donnerait qu'un instant arrondi.
     res.debut_vidange_min = fin_du_ruissellement_min(projet, duree_pluie_min)
     _, vidange_min = pic_et_vidange(q_in, duree_pluie_min, apport, q_inf, q_aj, v_sous, v_cap,
-                                    res.debut_vidange_min)
+                                    res.debut_vidange_min, plan_d_eau=True)
     res.temps_vidange_h = vidange_min / 60.0 if vidange_min != float("inf") else float("inf")
     res.temps_retour_a_vide_min = vidange_min
     return res
@@ -1076,12 +1125,13 @@ def _vidange_cellule(projet: Projet, bassin: Bassin, hauteur_mm: float, duree_mi
                      q_inf: float, q_aj: float, volume_stocke_m3: float) -> float:
     """Temps de vidange d'une cellule de la table, apport amont compris."""
     if not projet.a_un_hydrogramme:
-        return temps_vidange_h(volume_stocke_m3, q_inf, q_aj, bassin.volume_sous_ajutage_m3)
+        return temps_vidange_ouvrage_h(volume_stocke_m3, q_inf, q_aj,
+                                       bassin.volume_sous_ajutage_m3)
     apport = hydrogramme_entrant(projet, hauteur_mm, duree_min)
     q_direct = q_direct_ls(projet, hauteur_mm, duree_min)
     _, vidange = pic_et_vidange(q_direct, duree_min, apport, q_inf, q_aj,
                                 bassin.volume_sous_ajutage_m3, bassin.volume_total_m3,
-                                fin_du_ruissellement_min(projet, duree_min))
+                                fin_du_ruissellement_min(projet, duree_min), plan_d_eau=True)
     return vidange / 60.0 if vidange != float("inf") else float("inf")
 
 
