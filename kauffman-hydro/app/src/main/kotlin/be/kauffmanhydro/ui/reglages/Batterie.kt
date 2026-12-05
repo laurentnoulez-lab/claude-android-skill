@@ -57,15 +57,16 @@ fun RouteBatterie() {
         }
         CarteSection("2. Réglages propres au fabricant") {
             Text("Certains fabricants ajoutent leurs propres restrictions. Intitulés indicatifs : ils varient selon la version du système.", style = MaterialTheme.typography.bodySmall)
-            Text("• Google Pixel, Motorola, Nokia, Sony (Android d'origine) : Informations sur l'application › Batterie › « Sans restriction ».")
-            Text("• Samsung (One UI) : Paramètres › Batterie › Limites d'utilisation en arrière-plan : ajouter Hydro Kauffman aux « Applications jamais mises en veille » ; Informations sur l'application › Batterie › « Non restreinte ».")
+            Text("• Google Pixel : Paramètres › Applications › Hydro Kauffman › Utilisation de la batterie par l'appli › Autoriser l'utilisation en arrière-plan › « Sans restriction ».")
+            Text("• Motorola, Nokia, Sony (Android d'origine) : Informations sur l'application › Batterie › « Sans restriction ».")
+            Text("• Samsung (One UI) : Paramètres › Batterie (ou Batterie et maintenance de l'appareil › Batterie) › Limites d'utilisation en arrière-plan : ajouter Hydro Kauffman aux « Applications jamais en veille » ; Informations sur l'application › Batterie › « Non restreinte ».")
             Text("• Xiaomi, Redmi, POCO (MIUI / HyperOS) : Informations sur l'application › activer « Démarrage automatique » ; Économiseur de batterie › « Aucune restriction ».")
             Text("• Huawei, Honor : Paramètres › Batterie › Lancement d'applications › Hydro Kauffman : gestion manuelle, tout autoriser (lancement automatique, secondaire, en arrière-plan).")
             Text("• OPPO, Realme, OnePlus (ColorOS / OxygenOS) : Informations sur l'application › Utilisation de la batterie › autoriser l'activité en arrière-plan (et le démarrage automatique).")
             Text("Détails par modèle : dontkillmyapp.com (site communautaire, non officiel).", style = MaterialTheme.typography.bodySmall)
         }
         CarteSection("3. Bon à savoir") {
-            Text("• Le mode « Économie d'énergie » ou « Ultra » du téléphone suspend la collecte tant qu'il est actif.")
+            Text("• Le mode « Économie d'énergie » du téléphone peut suspendre la collecte tant qu'il est actif.")
             Text("• Un téléphone redémarré reprend la collecte automatiquement (aucune action nécessaire).")
             Text("• La dernière collecte réussie est affichée sur l'écran d'accueil ; « Collecter maintenant » force une mise à jour.")
         }

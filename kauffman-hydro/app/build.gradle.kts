@@ -72,6 +72,8 @@ android {
             if (sansNatif) it.systemProperty("robolectric.sqliteMode", "LEGACY")
             it.systemProperty("roborazzi.test.record", "true")
             (project.findProperty("captures") as String?)?.let { d -> it.systemProperty("captures.dossier", d) }
+            // -PdemoReel : démonstration avec le service SPW réel (DemoTest) ; ignorée sinon.
+            if (providers.gradleProperty("demoReel").isPresent) it.systemProperty("demo.reel", "true")
             it.maxHeapSize = "3g"
         }
     }
