@@ -8,6 +8,10 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// -PsansNatif : tests sans le moteur graphique natif de Robolectric (pas de captures d'écran),
+// utile quand l'archive native (≈ 100 Mo) n'est pas téléchargeable.
+val sansNatif = providers.gradleProperty("sansNatif").isPresent
+
 // Clé de signature personnelle : fichier keystore.properties à la racine du projet (non versionné).
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
@@ -64,10 +68,19 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            it.systemProperty("robolectric.graphicsMode", if (sansNatif) "LEGACY" else "NATIVE")
+            if (sansNatif) it.systemProperty("robolectric.sqliteMode", "LEGACY")
             it.systemProperty("roborazzi.test.record", "true")
             (project.findProperty("captures") as String?)?.let { d -> it.systemProperty("captures.dossier", d) }
             it.maxHeapSize = "3g"
+        }
+    }
+}
+
+if (sansNatif) {
+    configurations.configureEach {
+        if (name.contains("UnitTest", ignoreCase = true) || name.startsWith("test")) {
+            exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
         }
     }
 }
