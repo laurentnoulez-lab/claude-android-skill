@@ -276,7 +276,7 @@ Pour aller plus loin, consultez dontkillmyapp.com, un site communautaire non off
 ## 9. Tests
 
 ```bash
-./gradlew :core:test                 # calculs purs : 45 tests
+./gradlew :core:test                 # calculs purs : 46 tests
 ./gradlew :app:testDebugUnitTest     # Robolectric : base, collecte, mesures, zéros, sauvegarde, écrans
 ```
 

@@ -158,7 +158,18 @@ class DiversTest {
 
     @Test
     fun `graduations rondes`() {
-        assertEquals(listOf(126.0, 126.5, 127.0, 127.5, 128.0), Graduations.calculer(125.9, 128.1, 5))
+        assertEquals(listOf(125.5, 126.0, 126.5, 127.0, 127.5, 128.0, 128.5), Graduations.calculer(125.9, 128.1, 5))
+        assertEquals(listOf(126.0, 126.5, 127.0, 127.5, 128.0), Graduations.calculer(126.0, 128.0, 5))
+    }
+
+    @Test
+    fun `graduations encadrent toujours les donnees (aucun point coupe aux bords du graphique)`() {
+        val cas = listOf(125.184 to 126.47, 126.35 to 127.04, 0.0 to 0.001, -0.37 to 0.42, 120.0 to 135.0, 126.268 to 126.268)
+        for ((lo, hi) in cas) {
+            val g = Graduations.calculer(lo, hi, 5)
+            assertTrue(g.first() <= lo + 1e-9 && g.last() >= hi - 1e-9, "$lo..$hi → $g")
+            assertTrue(g.size in 2..12, "$lo..$hi → ${g.size} graduations")
+        }
     }
 
     // ------------------------------------------------------------------ sauvegarde

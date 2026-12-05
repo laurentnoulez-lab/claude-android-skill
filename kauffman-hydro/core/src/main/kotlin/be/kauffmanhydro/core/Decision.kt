@@ -156,21 +156,22 @@ object DecisionNotification {
     }
 }
 
-/** Graduations « rondes » pour les axes des graphiques. */
+/**
+ * Graduations « rondes » pour les axes des graphiques. Elles **encadrent** l'intervalle demandé
+ * (première ≤ min, dernière ≥ max) : utilisées comme bornes d'axe, aucun point n'est coupé.
+ */
 object Graduations {
     fun calculer(min: Double, max: Double, nbVise: Int = 5): List<Double> {
         if (!min.isFinite() || !max.isFinite()) return emptyList()
-        var lo = min; var hi = max
+        var lo = minOf(min, max); var hi = maxOf(min, max)
         if (hi - lo < 1e-9) { lo -= 0.05; hi += 0.05 }
         val brut = (hi - lo) / nbVise.coerceAtLeast(1)
         val p = Math.pow(10.0, Math.floor(Math.log10(brut)))
         val f = brut / p
         val pas = when { f < 1.5 -> 1.0; f < 3.0 -> 2.0; f < 7.0 -> 5.0; else -> 10.0 } * p
-        val debut = Math.ceil(lo / pas - 1e-9) * pas
-        val res = mutableListOf<Double>()
-        var v = debut
-        while (v <= hi + pas * 1e-9) { res += (Math.round(v / pas) * pas); v += pas }
-        return res
+        val premier = Math.floor(lo / pas + 1e-9).toLong()
+        val dernier = Math.ceil(hi / pas - 1e-9).toLong()
+        return (premier..dernier).map { it * pas }
     }
 }
 

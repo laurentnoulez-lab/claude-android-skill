@@ -3,6 +3,7 @@ package be.kauffmanhydro.ui.couverture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -91,7 +92,7 @@ fun RouteCouverture() {
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
                 FilterChip(filtre == 0, { filtre = 0 }, label = { Text("Toutes") })
                 FilterChip(filtre == 1, { filtre = 1 }, label = { Text("Sans mesure") })
                 FilterChip(filtre == 2, { filtre = 2 }, label = { Text("Hautes eaux") })

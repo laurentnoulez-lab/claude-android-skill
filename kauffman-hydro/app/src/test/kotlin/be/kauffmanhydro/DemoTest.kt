@@ -76,7 +76,7 @@ class DemoTest {
             attendre("−48 h"); capturer("demo_01_accueil")
             compose.onAllNodesWithText("Mesures").onFirst().performClick(); attendre("exemple(s)"); capturer("demo_02_mesures")
             compose.onAllNodesWithText("Graphique").onFirst().performClick(); attendre("Régression"); capturer("demo_03_graphique")
-            compose.onAllNodesWithText("Couverture").onFirst().performClick(); attendre("Hautes eaux"); capturer("demo_04_couverture")
+            compose.onAllNodesWithText("Couverture").onFirst().performClick(); attendre("Hautes eaux"); attendre("Données station"); capturer("demo_04_couverture")
         }
 
         runBlocking {

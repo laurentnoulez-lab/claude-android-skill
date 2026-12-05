@@ -94,6 +94,13 @@ fun RouteGraphique(onOuvrirMesure: (String) -> Unit) {
         Legende(points.any { it.exemple })
         reg?.let {
             Text(texteRegression(it), style = MaterialTheme.typography.titleSmall)
+            val nbEx = points.count { p -> p.exemple }
+            if (nbEx > 0) {
+                Text(
+                    "Attention : régression calculée avec $nbEx mesure(s) d'EXEMPLE fictive(s). Masquez les exemples pour la loi réelle.",
+                    style = MaterialTheme.typography.bodySmall, color = CouleursHydro.alerte,
+                )
+            }
             Text("x = cote à la station $station (m), y = altitude au site (m). Ajustement linéaire valable dans la plage des mesures.", style = MaterialTheme.typography.bodySmall)
         }
         if (regression && reg == null) Text("Régression : au moins 2 points de cotes différentes nécessaires.", style = MaterialTheme.typography.bodySmall)
@@ -168,12 +175,12 @@ fun Nuage(
         fun py(y: Double) = haut + h * (1f - ((y - y0) / (y1 - y0)).toFloat())
         gx.forEach { x ->
             drawLine(couleurAxe.copy(alpha = 0.3f), Offset(px(x), haut), Offset(px(x), haut + h), 1f)
-            val t = mesureur.measure(Longueurs.texte((x * 1000).toInt(), 2), styleTexte)
+            val t = mesureur.measure(Longueurs.texte(Math.round(x * 1000).toInt(), 2), styleTexte)
             drawText(t, topLeft = Offset(px(x) - t.size.width / 2, haut + h + 4.dp.toPx()))
         }
         gy.forEach { y ->
             drawLine(couleurAxe.copy(alpha = 0.3f), Offset(g, py(y)), Offset(g + w, py(y)), 1f)
-            val t = mesureur.measure(Longueurs.texte((y * 1000).toInt(), 2), styleTexte)
+            val t = mesureur.measure(Longueurs.texte(Math.round(y * 1000).toInt(), 2), styleTexte)
             drawText(t, topLeft = Offset(g - t.size.width - 4.dp.toPx(), py(y) - t.size.height / 2))
         }
         drawLine(couleurAxe, Offset(g, haut), Offset(g, haut + h), 2f)

@@ -117,17 +117,19 @@ class EcransTest {
 
             compose.onAllNodesWithText("Couverture").onFirst().cliquer()
             compose.attendreTexte("Hautes eaux")
+            compose.attendreTexte("Données station", sousChaine = true)
             capturer("06_couverture")
 
             listOf(
-                "Zéros (règle et stations)" to "07_zeros",
-                "Stations, collectes, anomalies" to "08_stations",
-                "Export Excel et sauvegarde" to "09_export",
-                "Journal" to "10_journal",
-                "Réglages" to "11_reglages",
-                "Batterie et arrière-plan" to "12_batterie",
-            ).forEach { (libelle, capture) ->
+                Triple("Zéros (règle et stations)", "Nouveau zéro (nouvelle version)", "07_zeros"),
+                Triple("Stations, collectes, anomalies", "Relancer le rattrapage", "08_stations"),
+                Triple("Export Excel et sauvegarde", "Sauvegarde complète", "09_export"),
+                Triple("Journal", "Mesure encodée", "10_journal"),
+                Triple("Réglages", "Largeur", "11_reglages"),
+                Triple("Batterie et arrière-plan", "Pourquoi", "12_batterie"),
+            ).forEach { (libelle, contenu, capture) ->
                 ouvrirMenu(libelle)
+                compose.attendreTexte(contenu, sousChaine = true)
                 capturer(capture)
                 retour()
             }

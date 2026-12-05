@@ -1,5 +1,7 @@
 package be.kauffmanhydro.ui.zeros
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -149,8 +151,11 @@ fun RouteZeros() {
     val vm = vueModele { ZerosVM(it) }
     val etat by vm.etat.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
-    val e = etat ?: return
     var onglet by rememberSaveable { mutableStateOf(0) }
+    val e = etat ?: run {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
     var dialogue by remember { mutableStateOf<Dialogue?>(null) }
     val codes = listOf(e.reglages.stationPrincipale, e.reglages.stationAval)
     Column(Modifier.fillMaxSize()) {
