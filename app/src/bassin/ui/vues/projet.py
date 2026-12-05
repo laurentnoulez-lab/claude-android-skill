@@ -342,7 +342,8 @@ class VueProjet(Vue):
 
         avertissements: List[ft.Control] = [ft.Text(
             "Montana : i = a · t^(−b), coefficients du GTI sur trois plages de durées — "
-            "formule continue, qui permet de chercher la durée critique minute par minute. "
+            "formule continue : la durée critique est cherchée par pas de 5 min, de 10 min à "
+            "60 jours, comme dans la fiche de calcul du GTI. "
             "Tables QDF : hauteurs du GTI pour 19 durées (10 min à 30 j), restituées telles "
             "quelles à ces durées ; entre deux d'entre elles, l'application interpole en "
             "échelle log-log.", size=11.5, color=theme.GRIS, no_wrap=False)]

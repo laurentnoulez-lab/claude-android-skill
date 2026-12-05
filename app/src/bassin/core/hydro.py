@@ -676,7 +676,7 @@ def _controles(projet: Projet, res: Resultat, scenario: str) -> None:
             res.alertes.append(
                 f"Débit d'ajutage de {res.debit_ajutage_ls:.2f} l/s supérieur au débit de fuite "
                 f"admissible de {q_adm:.2f} l/s "
-                f"({DEBIT_FUITE_SPECIFIQUE_MAX_LS_HA:.0f} l/s/ha x "
+                f"({DEBIT_FUITE_SPECIFIQUE_MAX_LS_HA:.0f} l/s/ha × "
                 f"{projet.aire_raccordee_m2:.0f} m² raccordés)."
             )
 

@@ -462,29 +462,44 @@ def main(page: ft.Page) -> None:
             ft.Icons.OPEN_IN_NEW,
             tooltip="Nouvelle fenêtre sur le même projet (Ctrl+N)",
             on_click=nouvelle_fenetre))
+    # Actions secondaires : en barre sur un écran large, dans le menu « ⋮ » sur
+    # un écran étroit. À 360 px, la barre alignait jusqu'à sept boutons : le
+    # titre de la page s'écrasait et « Nouveau projet » et « Thème » sortaient
+    # de l'écran, inaccessibles.
+    actions_secondaires = actions_fenetre + [
+        ft.IconButton(ft.Icons.LIGHTBULB_OUTLINE, tooltip="Charger un exemple (Ctrl+E)",
+                      on_click=charger_exemple),
+        ft.IconButton(ft.Icons.RESTART_ALT, tooltip="Nouveau projet", on_click=reinitialiser),
+        ft.IconButton(ft.Icons.DARK_MODE, tooltip="Thème clair / sombre",
+                      on_click=basculer_theme),
+    ]
+    logo = ft.Container(
+        ft.Image(src="icon.png", width=36, height=36, border_radius=9, fit=ft.ImageFit.COVER),
+        on_click=a_propos, tooltip=f"À propos de {__app_name__}", border_radius=9,
+    )
+    bouton_plus = ft.PopupMenuButton(
+        icon=ft.Icons.MORE_VERT, tooltip="Plus d'actions", visible=False,
+        items=[ft.PopupMenuItem(text=b.tooltip, icon=b.icon, on_click=b.on_click)
+               for b in actions_secondaires]
+        # Le logo cède sa place au titre de la page sur téléphone ; « À propos »,
+        # qu'il ouvrait, passe dans ce menu.
+        + [ft.PopupMenuItem(text=f"À propos de {__app_name__}", icon=ft.Icons.INFO_OUTLINE,
+                            on_click=a_propos)])
     barre = ft.Container(
         content=ft.Row(
             [
                 bouton_menu,
-                ft.Container(
-                    ft.Image(src="icon.png", width=36, height=36, border_radius=9,
-                             fit=ft.ImageFit.COVER),
-                    on_click=a_propos, tooltip=f"À propos de {__app_name__}", border_radius=9,
-                ),
+                logo,
                 ft.Column([titre_page, resume], spacing=0, expand=True, tight=True),
                 bouton_annuler,
                 bouton_retablir,
-                *actions_fenetre,
                 # L'aide prend la place du diagnostic, qui reste accessible par
                 # « À propos » (clic sur l'icône) : la barre ne s'allonge pas sur
                 # téléphone, où elle est déjà pleine.
                 ft.IconButton(ft.Icons.HELP_OUTLINE, tooltip="Aide (F1)",
                               on_click=lambda _: afficher(AIDE)),
-                ft.IconButton(ft.Icons.LIGHTBULB_OUTLINE, tooltip="Charger un exemple (Ctrl+E)",
-                              on_click=charger_exemple),
-                ft.IconButton(ft.Icons.RESTART_ALT, tooltip="Nouveau projet", on_click=reinitialiser),
-                ft.IconButton(ft.Icons.DARK_MODE, tooltip="Thème clair / sombre",
-                              on_click=basculer_theme),
+                *actions_secondaires,
+                bouton_plus,
             ],
             spacing=8,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -570,6 +585,10 @@ def main(page: ft.Page) -> None:
         rail.visible = not compact
         separateur.visible = not compact
         bouton_menu.visible = compact
+        bouton_plus.visible = compact
+        logo.visible = not compact
+        for bouton in actions_secondaires:
+            bouton.visible = not compact
         rail.extended = (not compact) and largeur > 1180
         marge["valeur"] = ft.padding.symmetric(10, 10) if compact else ft.padding.symmetric(18, 22)
         if zone.controls and getattr(zone.controls[0], "content", None) is not None:

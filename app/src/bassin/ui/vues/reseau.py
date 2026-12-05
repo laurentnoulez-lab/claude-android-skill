@@ -16,7 +16,7 @@ from ...reports.dossier import ORDRE_SCENARIOS
 from .. import theme
 from .. import schema_flet
 from ..composants import hydrogrammes
-from ...core import hydrogrammes as hg, simulation
+from ...core import hydrogrammes as hg, reseau, simulation
 from .base import Vue
 
 
@@ -350,7 +350,9 @@ class VueReseau(Vue):
                     theme.fr(
                         f"Le dimensionnement intègre l'apport des ouvrages amont tels qu'ils "
                         f"sont encodés (existants ou projetés) : {fiche.apport_amont_m3:.1f} m³ "
-                        f"restitués, pointe {fiche.q_amont_max_ls:.2f} l/s. Cet apport se "
+                        f"restitués sous la pluie critique de l'ouvrage minimal "
+                        f"({fiche.resultat.duree_critique_hm}), pointe "
+                        f"{fiche.q_amont_max_ls:.2f} l/s. Cet apport se "
                         f"poursuit après l'averse : il est intégré pas à pas, sans formule "
                         f"fermée."), "info"))
             chiffres += [ft.Divider(height=10)] + _bloc_projete(fiche, systeme)
@@ -574,17 +576,23 @@ class VueReseau(Vue):
                         theme.ARDOISE, theme.GRIS_CLAIR, ft.Icons.STACKED_LINE_CHART),
                     theme.etiquette(f"Volume minimal cumulé {theme.nombre(total_min, 1)} m³"
                                     if defini else
-                                    "Volume minimal cumulé sans objet : un ouvrage ne se vide pas",
+                                    "Volume minimal cumulé " + reseau.motif_sans_minimum(fiches),
                                     theme.BLEU if defini else theme.ROUGE,
                                     theme.BLEU_CLAIR if defini else theme.ROUGE_CLAIR,
-                                    ft.Icons.RULE),
+                                    ft.Icons.RULE, multiligne=True),
                     # Le verdict, lui, vient des ouvrages projetés (simulation).
+                    # Rien d'encodé : « aucun débordement » en vert passait pour un
+                    # verdict favorable sur un projet vide.
+                    theme.etiquette(
+                        "Ouvrages projetés : aucun volume encodé", theme.GRIS, theme.GRIS_CLAIR,
+                        ft.Icons.FACT_CHECK, multiligne=True)
+                    if not any(f.volume_encode_m3 > 0 for f in fiches) else
                     theme.etiquette(
                         "Ouvrages projetés : aucun débordement" if not insuffisants else
                         f"Ouvrages projetés : {len(insuffisants)} débordement(s)",
                         theme.VERT if not insuffisants else theme.ROUGE,
                         theme.VERT_CLAIR if not insuffisants else theme.ROUGE_CLAIR,
-                        ft.Icons.FACT_CHECK),
+                        ft.Icons.FACT_CHECK, multiligne=True),
                 ],
                 wrap=True, spacing=8, run_spacing=8,
             ),

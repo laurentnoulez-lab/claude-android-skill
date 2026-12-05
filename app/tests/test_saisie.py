@@ -104,7 +104,7 @@ class TestChampSimple(unittest.TestCase):
         champ.value = "-"
         champ.on_change(_evt(champ))
         champ.on_blur(_evt(champ))
-        self.assertEqual(champ.error_text, "Nombre invalide")
+        self.assertEqual(champ.error_text, theme.NOMBRE_INVALIDE)
         self.assertEqual(projet["v"], 150.0)
 
     def test_le_motif_du_refus_n_est_pas_coupe(self):
@@ -135,13 +135,13 @@ class TestChampsConvertis(unittest.TestCase):
         a, b, projet = self._k()
         a.value = "abc"
         a.on_blur(_evt(a))
-        self.assertEqual(a.error_text, "Nombre invalide")
+        self.assertEqual(a.error_text, theme.NOMBRE_INVALIDE)
         b.value = ""
         _taper(b, "72")
         b.on_blur(_evt(b))
         self.assertAlmostEqual(projet["k"], 2e-5)
         self.assertAlmostEqual(theme.lire_nombre(a.value), 2e-5)
-        self.assertFalse(a.error_text, "« Nombre invalide » ne doit pas rester affiché")
+        self.assertFalse(a.error_text, "le motif du refus ne doit pas rester affiché")
 
     def test_unite_de_saisie_conservee(self):
         """Avec ``appliquer_b``, un refus dans le second champ y rétablit sa valeur."""

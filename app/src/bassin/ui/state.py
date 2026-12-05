@@ -741,10 +741,17 @@ class EtatApplication:
         lisibles : leurs surfaces deviennent un bassin versant, leur ouvrage un
         bassin d'orage, et leur bassin amont éventuel un second ouvrage raccordé.
         """
+        # Messages en clair : le texte brut de l'analyseur (« Unterminated string
+        # starting at: line 137… ») s'affichait tel quel, en anglais.
         try:
             data = json.loads(texte)
         except Exception as exc:
-            raise ValueError(f"Ce fichier n'est pas un projet lisible ({exc}).") from exc
+            ligne = getattr(exc, "lineno", None)
+            raise ValueError(
+                "Ce fichier n'est pas un projet HydroBassin lisible : il est vide, tronqué "
+                "ou d'un autre format"
+                + (f" (le contenu devient illisible à la ligne {ligne})" if ligne and texte.strip()
+                   else "") + ".") from exc
         if not isinstance(data, dict) or ("systeme" not in data and "projet" not in data):
             raise ValueError("Ce fichier ne contient pas de projet HydroBassin.")
         marque = data.get("application")
@@ -760,7 +767,9 @@ class EtatApplication:
                 if scenario in LIBELLES_SCENARIOS:
                     systeme.courant.scenario = scenario
         except Exception as exc:
-            raise ValueError(f"Projet illisible : {type(exc).__name__} — {exc}") from exc
+            raise ValueError(
+                "Projet illisible : le fichier est endommagé ou a été modifié en dehors de "
+                "l'application, et sa structure n'est pas celle d'un projet HydroBassin.") from exc
         for ouvrage in systeme.ouvrages:
             if ouvrage.scenario not in LIBELLES_SCENARIOS:
                 ouvrage.scenario = SCENARIO_MIXTE
@@ -778,8 +787,15 @@ class EtatApplication:
         return chemin
 
     def importer_fichier(self, chemin: str) -> None:
-        with open(chemin, "r", encoding="utf-8") as fh:
-            texte = fh.read()
+        try:
+            with open(chemin, "r", encoding="utf-8") as fh:
+                texte = fh.read()
+        except UnicodeDecodeError as exc:
+            raise ValueError("Ce fichier n'est pas un projet HydroBassin lisible : il est vide, "
+                             "tronqué ou d'un autre format.") from exc
+        except OSError as exc:
+            raise ValueError(f"Impossible de lire « {os.path.basename(chemin)} » : "
+                             f"{exc.strerror or 'accès refusé'}.") from exc
         self.clore_le_geste()
         self.importer_texte(texte)
         self.noter_recent(chemin)

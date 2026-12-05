@@ -274,6 +274,10 @@ class TestConstructionDesVues(unittest.TestCase):
         """Flet affiche sinon la valeur brute, avec un point décimal."""
         self.assertEqual(graphiques._bulle("Volume stocké", 500.0, 1234.5, "Temps [min]"),
                          "Volume stocké : 1234,50 — Temps : 8 h 20")
+        # Contrôle complet : avec l'axe des ordonnées, la valeur porte son unité.
+        self.assertEqual(graphiques._bulle("Volume stocké", 500.0, 44.0, "Temps [min]",
+                                           "Volume stocké [m³]"),
+                         "Volume stocké : 44,00 m³ — Temps : 8 h 20")
         vue = VueBassin(self.page, self.etat)
         vue.afficher()
         bulles = [p.tooltip for serie in _rechercher(vue.corps, ft.LineChart)
@@ -456,7 +460,7 @@ class TestConstructionDesVues(unittest.TestCase):
         champ.on_change(_Evt())
         self.assertIsNone(champ.error_text)
         champ.on_blur(_Evt())
-        self.assertEqual(champ.error_text, "Nombre invalide")
+        self.assertEqual(champ.error_text, theme.NOMBRE_INVALIDE)
         # La saisie fautive reste affichée : elle doit pouvoir être corrigée.
         self.assertEqual(champ.value, "abc")
 

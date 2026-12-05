@@ -1065,6 +1065,18 @@ def volume_minimal_cumule_texte(fiches) -> str:
     return f"{sum(f.volume_minimal_m3 for f in fiches):.1f} m³"
 
 
+def motif_sans_minimum(fiches) -> str:
+    """Pourquoi le volume minimal cumulé ne s'affiche pas — et quoi faire.
+
+    « Un ouvrage ne se vide pas » s'affichait pour un projet neuf, qui n'a
+    simplement encore ni sol ni ajutage : le constat sonnait comme une erreur
+    au lieu de dire ce qui reste à encoder."""
+    sans_sortie = [f.nom for f in fiches if not f.minimum_defini]
+    if len(sans_sortie) == 1:
+        return f"à définir : « {sans_sortie[0]} » n'a ni infiltration ni ajutage"
+    return f"à définir : {len(sans_sortie)} ouvrages sans infiltration ni ajutage"
+
+
 @dataclass
 class FicheOuvrage:
     """Ce que le réseau a calculé pour un ouvrage."""

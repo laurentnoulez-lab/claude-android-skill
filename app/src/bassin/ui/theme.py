@@ -99,8 +99,10 @@ def tuile(valeur: str, libelle: str, unite: str = "", couleur: str = BLEU,
                 ft.Icon(icone, color=couleur, size=18) if icone else ft.Container(width=0),
                 # Sur tablette la tuile n'a guère plus de 190 px : un libellé un
                 # peu long y était coupé net. Il se replie sur deux lignes.
+                # Trois lignes : sur téléphone, « Volume minimal cumulé » se lisait
+                # « Volume minimal cum… » sur deux.
                 ft.Text(libelle.upper(), size=11, weight=ft.FontWeight.W_600, color=GRIS,
-                        expand=True, no_wrap=False, max_lines=2,
+                        expand=True, no_wrap=False, max_lines=3,
                         overflow=ft.TextOverflow.ELLIPSIS),
             ],
             spacing=6,
@@ -136,11 +138,21 @@ def encre(couleur: str) -> str:
     return ft.Colors.ON_SURFACE if couleur == ARDOISE else couleur
 
 
-def etiquette(texte: str, couleur: str, fond: str, icone: Optional[str] = None) -> ft.Control:
+def etiquette(texte: str, couleur: str, fond: str, icone: Optional[str] = None,
+              multiligne: bool = False) -> ft.Control:
+    """Pastille colorée.
+
+    ``multiligne`` : le texte passe à la ligne au lieu d'être coupé net (une
+    pastille longue sur téléphone). À réserver aux pastilles placées dans une
+    rangée qui se replie (``wrap=True``) ou une colonne — leur largeur y est
+    bornée ; dans une rangée libre, le texte souple n'aurait pas de largeur."""
     contenu: List[ft.Control] = []
     if icone:
         contenu.append(ft.Icon(icone, color=couleur, size=15))
-    contenu.append(ft.Text(fr(texte), size=12, weight=ft.FontWeight.W_700, color=couleur))
+    contenu.append(ft.Text(fr(texte), size=12, weight=ft.FontWeight.W_700, color=couleur,
+                           no_wrap=False, expand=True, expand_loose=True)
+                   if multiligne else
+                   ft.Text(fr(texte), size=12, weight=ft.FontWeight.W_700, color=couleur))
     return ft.Container(
         content=ft.Row(contenu, spacing=5, tight=True),
         padding=ft.padding.symmetric(5, 10),
@@ -177,13 +189,20 @@ def formater_nombre(valeur: float, decimales: int = 3) -> str:
     return f"{round(valeur, decimales):g}".replace(".", ",")
 
 
+#: Motif d'une saisie illisible : il dit quoi corriger (« 2 000 m² » collé avec
+#: son unité, « 1/2 »…), là où « Nombre invalide » seul laissait deviner.
+NOMBRE_INVALIDE = "Nombre invalide : saisissez un nombre seul, sans unité (ex. 2 000 ou 0,5)"
+
+
 def lire_nombre(texte: str) -> Optional[float]:
     """Lecture tolérante : virgule ou point, espaces, notation scientifique.
 
     Un champ vide vaut zéro. Un nombre commencé (« - », « , ») n'en est pas
     encore un : il valait zéro, si bien que la frappe de « -50 » écrivait 0
     dans le projet avant que la valeur finale ne soit refusée."""
-    brut = (texte or "").replace(",", ".").replace(" ", "").replace("\u202f", "").strip()
+    # Toutes les espaces, insécables comprises : un « 2 000 » collé depuis un
+    # tableur français porte une espace insécable (U+00A0), et était refusé.
+    brut = "".join((texte or "").replace(",", ".").split()).replace("\u202f", "")
     if brut == "":
         return 0.0
     try:
@@ -269,7 +288,7 @@ def champ_nombre(libelle: str, valeur: float, on_change: Callable[[float], None]
             # corriger ce qu'il a tapé plutôt que de le voir disparaître ; le
             # projet, lui, garde la dernière valeur acceptée.
             _retablir()
-            _signaler(e.control, "Nombre invalide")
+            _signaler(e.control, NOMBRE_INVALIDE)
             return
         refus = _refus(valeur_num)
         if refus is not None:
@@ -390,7 +409,7 @@ def champs_convertis(
         if valeur is None:
             # Muet pendant la frappe, explicite une fois le champ quitté.
             _retablir()
-            _signaler(e.control, "Nombre invalide" if valider else None)
+            _signaler(e.control, NOMBRE_INVALIDE if valider else None)
             return
         refus = _refuse(valeur)
         if refus is not None:
@@ -412,7 +431,7 @@ def champs_convertis(
         valeur = lire_nombre(e.control.value)
         if valeur is None:
             _retablir()
-            _signaler(e.control, "Nombre invalide" if valider else None)
+            _signaler(e.control, NOMBRE_INVALIDE if valider else None)
             return
         if not facteur:
             _signaler(e.control, None)
@@ -449,8 +468,12 @@ def champs_convertis(
 
 
 def tableau_defilant(tableau: ft.Control) -> ft.Control:
-    """Rend un tableau défilable horizontalement (indispensable sur téléphone)."""
-    return ft.Row([tableau], scroll=ft.ScrollMode.AUTO, vertical_alignment=ft.CrossAxisAlignment.START)
+    """Rend un tableau défilable horizontalement (indispensable sur téléphone).
+
+    La barre de défilement reste visible : sur ordinateur, sans elle, rien ne
+    signalait les colonnes masquées à droite — « Statut » en dernier lieu."""
+    return ft.Row([tableau], scroll=ft.ScrollMode.ALWAYS,
+                  vertical_alignment=ft.CrossAxisAlignment.START)
 
 
 def selecteur(libelle: str, valeur: str, options, on_change, col: Optional[dict] = None,

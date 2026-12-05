@@ -51,7 +51,11 @@ def duree_h(heures: float, decimales: int = 1) -> str:
         return "jamais (aucun débit de sortie)"
     if valeur != valeur:                       # NaN
         return "indéterminé"
-    return fr(f"{valeur:.{decimales}f} h")
+    # « 16 h 13 », comme partout ailleurs : « 16,2 h » subsistait dans les
+    # info-bulles de la table QDF, la synthèse et les rapports, pour la même
+    # vidange qu'un écran voisin écrivait « 16 h 13 ». ``decimales`` reste
+    # accepté pour les appels existants.
+    return heures_minutes(valeur)
 
 
 def heures_minutes(heures: float) -> str:

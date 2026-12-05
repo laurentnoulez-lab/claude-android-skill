@@ -206,7 +206,8 @@ class VueBassin(Vue):
                 theme.fr(
                     "Apport des bassins d'orage amont ("
                     + ", ".join(f"« {o.nom} »" for o in amonts)
-                    + f") : {sim.volume_amont_m3:.1f} m³, pointe "
+                    + f") : {sim.volume_amont_m3:.1f} m³ sous la pluie simulée "
+                      f"({hydro.formater_duree(sim.duree_pluie_min)}), pointe "
                       f"{sim.q_amont_max_ls:.2f} l/s. " + sim.commentaire_amont
                       + " Les raccordements se règlent dans l'onglet « Réseau »."), "info"))
         if sim.debordement:

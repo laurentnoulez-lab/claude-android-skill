@@ -31,6 +31,25 @@ FORMATS = (
 ECRIVAINS = {"xlsx": xlsx_report.ecrire, "docx": docx_report.ecrire, "pdf": pdf_report.ecrire}
 
 
+def motif_d_echec(exc: BaseException) -> str:
+    """Le motif d'un échec d'écriture, en clair, avec ce qu'il faut faire.
+
+    Le texte Python brut (« PermissionError — [Errno 13] Permission denied »)
+    s'affichait tel quel ; c'est pourtant le cas le plus courant sous Windows :
+    le rapport précédent est encore ouvert dans Word, Excel ou le lecteur PDF.
+    """
+    import errno
+    if isinstance(exc, PermissionError):
+        return ("le fichier est ouvert dans une autre application (Word, Excel, lecteur PDF) "
+                "ou le dossier est protégé en écriture : fermez-le, puis relancez la génération.")
+    if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+        return "l'espace disque est insuffisant : libérez de la place, puis relancez."
+    if isinstance(exc, OSError) and exc.errno == errno.ENOENT:
+        return "le dossier de destination n'existe plus : choisissez-en un autre."
+    detail = str(exc).strip()
+    return f"erreur inattendue{' (' + detail + ')' if detail else ''}."
+
+
 class VueRapport(Vue):
     titre = "Rapport"
     icone = ft.Icons.SUMMARIZE
@@ -58,7 +77,7 @@ class VueRapport(Vue):
         try:
             dossier = etat.dossier()
         except Exception as exc:
-            self.erreurs.append(f"Erreur de calcul : {type(exc).__name__} — {exc}")
+            self.erreurs.append(f"Erreur de calcul : {motif_d_echec(exc)}")
             self.maj_resultats()
             return
 
@@ -73,7 +92,7 @@ class VueRapport(Vue):
                 produits.append(chemin)
             except Exception as exc:
                 self.erreurs.append(
-                    f"{fmt.upper()} : {type(exc).__name__} — {exc}\n"
+                    f"{fmt.upper()} : {motif_d_echec(exc)}\n"
                     f"Destination tentée : {chemin}"
                 )
                 traceback.print_exc()

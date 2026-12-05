@@ -178,7 +178,15 @@ def _alleger(points: Points, tolerance_relative: float = 0.002) -> Points:
     # d'autre, chaque moitié par rapport à des cordes qui y aboutissent.
     sommet = max(range(len(points)), key=lambda k: points[k][1])
     garder[sommet] = True
-    pile = [(0, sommet), (sommet, len(points) - 1)]
+    # Les sauts verticaux aussi (deux points au même instant) : un ajutage qui
+    # s'arrête, un fond qui cesse d'infiltrer. Leur ampleur peut être bien plus
+    # petite que la tolérance — 1,6 l/s face à un débordement de 1 000 l/s — et
+    # la vidange entière se tassait alors en une seule droite inclinée.
+    for k in range(1, len(points)):
+        if abs(points[k][0] - points[k - 1][0]) <= 1e-9:
+            garder[k] = garder[k - 1] = True
+    fixes = [k for k, g in enumerate(garder) if g]
+    pile = list(zip(fixes, fixes[1:]))
     while pile:
         i, j = pile.pop()
         (t0, y0), (t1, y1) = points[i], points[j]
@@ -550,9 +558,16 @@ def _recadrer(par_grandeur: Dict[str, List[Courbe]]) -> None:
             # du vide.
             seuil = max(1e-9, 0.002 * pointe) if cle == VOLUME else 1e-9
             seuils[id(c)] = seuil
-            actifs = [t for t, y in c.points if abs(y) > seuil]
-            if actifs:
-                fins.append(max(actifs))
+            # Fin d'activité lue sur les segments, pas sur les seuls points : un
+            # volume qui décroît en ligne droite de 10 m³ à 0 n'a plus de point
+            # actif après son début, et la vidange par le fond était coupée.
+            for (t0, y0), (t1, y1) in zip(c.points, c.points[1:]):
+                if abs(y1) > seuil:
+                    fins.append(t1)
+                elif abs(y0) > seuil and t1 > t0:
+                    fins.append(t0 + (abs(y0) - seuil) / (abs(y0) - abs(y1)) * (t1 - t0))
+            if c.points and abs(c.points[0][1]) > seuil:
+                fins.append(c.points[0][0])
     if not fins:
         return
     fin = max(fins)

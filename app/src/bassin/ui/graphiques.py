@@ -81,7 +81,7 @@ def _intitule_et_unite(axe_x: str) -> Tuple[str, str]:
     return intitule.strip(), reste.rstrip("]").strip()
 
 
-def _bulle(nom: str, x: float, y: float, axe_x: str) -> str:
+def _bulle(nom: str, x: float, y: float, axe_x: str, axe_y: str = "") -> str:
     """Info-bulle d'un point : son ordonnée, et l'abscisse qui lui correspond.
 
     Lire une valeur sur une courbe ne sert à rien sans savoir à quel instant
@@ -94,7 +94,10 @@ def _bulle(nom: str, x: float, y: float, axe_x: str) -> str:
         abscisse = formater_duree(x)
     else:
         abscisse = f"{charts.format_nombre(x)} {unite}".strip()
-    return theme.fr(f"{nom} : {theme.nombre(y, 2)} — {intitule} : {abscisse}")
+    # L'unité de l'ordonnée : « 44,00 » seul ne dit pas s'il s'agit de m³ ou de l/s.
+    unite_y = _intitule_et_unite(axe_y)[1] if axe_y else ""
+    valeur = f"{theme.nombre(y, 2)} {unite_y}".strip()
+    return theme.fr(f"{nom} : {valeur} — {intitule} : {abscisse}")
 
 
 def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
@@ -121,7 +124,8 @@ def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
                 # Sans info-bulle explicite, Flet affiche la valeur brute, avec un
                 # point décimal.
                 data_points=[
-                    ft.LineChartDataPoint(tx(x), round(y, 3), tooltip=_bulle(s.nom, x, y, g.axe_x))
+                    ft.LineChartDataPoint(tx(x), round(y, 3), tooltip=_bulle(s.nom, x, y, g.axe_x,
+                                                                          g.axe_y))
                     for x, y in s.points
                 ],
                 color=_couleur(s.couleur),

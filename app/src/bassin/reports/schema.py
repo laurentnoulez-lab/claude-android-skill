@@ -190,9 +190,10 @@ def construire(systeme, fiches=None, simulation_systeme=None) -> Schema:
     for bv in systeme.bassins_versants:
         cible = systeme.ouvrage(bv.bassin_id)
         lignes = [
-            fr(f"{bv.aire_totale_m2:,.0f} m²".replace(",", " ")),
+            # Même écriture qu'ailleurs (« 2000 m² », pas « 2 000 m² »).
+            fr(f"{bv.aire_totale_m2:.0f} m²"),
             fr(f"C moyen {bv.coefficient_moyen:.2f}"),
-            fr(f"{bv.aire_ponderee_m2:,.0f} m² actifs".replace(",", " ")),
+            fr(f"{bv.aire_ponderee_m2:.0f} m² actifs"),
         ]
         lignes = [_couper(ligne) for ligne in lignes]
         boite = Boite(cle=f"bv:{bv.id}", genre=VERSANT, titre=bv.nom, lignes=lignes,

@@ -140,12 +140,12 @@ class VueTableQDF(Vue):
         else:
             texte = (f"Ouvrage projeté : {requis:.1f} m³ requis à {p.periode_retour} ans pour "
                      f"{table.capacite_m3:.1f} m³ encodés")
-        exige = theme.etiquette(theme.fr(texte), theme.BLEU, theme.BLEU_CLAIR,
-                                ft.Icons.STRAIGHTEN)
+        # Un encadré plutôt qu'une pastille : ce rappel tient deux lignes, et la
+        # pastille le coupait net au bord de l'écran.
+        exige = theme.message(theme.fr(texte), "info")
 
         legende = ft.Row(
             [
-                exige,
                 theme.etiquette("Absorbé", theme.VERT, theme.VERT_CLAIR, ft.Icons.CHECK_CIRCLE),
                 theme.etiquette("Limite (> 95 % de la capacité)", theme.ORANGE, theme.ORANGE_CLAIR,
                                 ft.Icons.WARNING_AMBER),
@@ -160,7 +160,7 @@ class VueTableQDF(Vue):
             self.bloc_derive(lambda: barre_ouvrage(self)),
             theme.section(
                 "Capacité d'absorption du bassin",
-                ft.Column([bandeau, bandeau_2, legende], spacing=12),
+                ft.Column([bandeau, bandeau_2, exige, legende], spacing=12),
                 ft.Icons.VERIFIED,
                 f"Bassin de {theme.nombre(self.etat.bassin.volume_total_m3, 1, 'm³')} · "
                 f"{self.etat.projet.commune_nom}",

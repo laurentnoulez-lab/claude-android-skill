@@ -60,7 +60,7 @@ def _comparaisons(etat, fiche) -> List[ft.Control]:
         etiquettes.append(theme.etiquette(
             theme.fr(f"{nom} {encode:.{decimales}f} {unite} {accord} / "
                      f"{minimal:.{decimales}f} {unite} minimum"),
-            couleur, fond, icone))
+            couleur, fond, icone, multiligne=True))
     return etiquettes
 
 
@@ -102,18 +102,23 @@ def barre_ouvrage(vue) -> ft.Control:
                         + (f" (minimum du scénario {fiche.volume_minimal_m3:.1f} m³)"
                            if fiche.projete_differe else "")
                         if fiche.minimum_defini else "aucune vidange")),
-            couleur, fond, ft.Icons.WATER))
+            couleur, fond, ft.Icons.WATER, multiligne=True))
         # Le volume n'est pas la seule grandeur à porter cette dualité : le
         # débit d'ajutage et la surface infiltrante l'ont aussi, et c'est ce
         # bandeau qui l'exprime le plus clairement.
         etiquettes.extend(_comparaisons(etat, fiche))
 
+    # Sur téléphone, l'icône et les flèches laissaient 190 px à la liste : le
+    # nom affiché se réduisait à « Bassin d'orage », le même pour tous. La liste
+    # suffit pour changer d'ouvrage.
+    etroit = (getattr(vue.page, "width", None) or 1200) < 600
     return ft.Container(
         content=ft.Column(
             [
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.WATER_DAMAGE, color=theme.BLEU, size=20),
+                        ft.Icon(ft.Icons.WATER_DAMAGE, color=theme.BLEU, size=20,
+                                visible=not etroit),
                         ft.Container(
                             ft.Dropdown(
                                 label="Bassin d'orage étudié",
@@ -126,9 +131,9 @@ def barre_ouvrage(vue) -> ft.Control:
                             expand=True,
                         ),
                         ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Ouvrage précédent",
-                                      on_click=precedent),
+                                      on_click=precedent, visible=not etroit),
                         ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Ouvrage suivant",
-                                      on_click=suivant),
+                                      on_click=suivant, visible=not etroit),
                     ],
                     spacing=8,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,

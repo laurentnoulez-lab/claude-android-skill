@@ -107,6 +107,10 @@ class Domaine:
         if ecart is None:
             return None
         texte = ecart[0].upper() + ecart[1:]
+        # La raison du domaine explique une borne (« une surface ne peut pas
+        # être négative ») : accolée à « valeur non numérique », elle égarait.
+        if not ecart.startswith("la valeur"):
+            return fr(texte + " : saisissez un nombre.")
         return fr(texte + (f" ({self.raison})." if self.raison else "."))
 
 

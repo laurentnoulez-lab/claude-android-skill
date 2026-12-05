@@ -16,7 +16,7 @@ from typing import Callable, List, Optional, Tuple
 import flet as ft
 
 from ... import __app_name__, __date__, __version__
-from ...core import rainfall
+from ...core import rainfall, reseau
 from .. import theme
 from .base import Vue
 
@@ -190,8 +190,7 @@ class VueAccueil(Vue):
                         "raccordés en réseau" if len(systeme.ouvrages) > 1 else "ouvrage unique"),
             theme.tuile(theme.fr(f"{cumul:.1f}") if fiches and defini else "—",
                         "Volume minimal cumulé", "m³", theme.VERT, ft.Icons.STRAIGHTEN,
-                        "dimensionnement" if defini
-                        else "sans objet : un ouvrage ne se vide pas"),
+                        "dimensionnement" if defini else reseau.motif_sans_minimum(fiches)),
             theme.tuile(f"{encode:.1f}" if encode > 0 else "—", "Volume encodé", "m³",
                         theme.VERT if encode + 1e-6 >= cumul and encode > 0 else theme.ORANGE,
                         ft.Icons.INVENTORY_2, "ouvrages projetés"),
