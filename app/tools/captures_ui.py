@@ -15,10 +15,10 @@ import os
 import socketserver
 import threading
 
-#: L'application s'ouvre sur l'accueil ; les dix sections suivent, chacune
-#: atteinte par son raccourci Ctrl+1 … Ctrl+9 puis Ctrl+0.
-VUES = ["Accueil", "Projet", "Bassins versants", "Réseau", "Dimensionnement", "Bassin réel", "Table QDF",
-        "Ajutage", "Synthèse", "Pluies GTI", "Rapport"]
+#: L'application s'ouvre sur l'accueil ; les sept sections suivent, chacune
+#: atteinte par son raccourci Ctrl+1 … Ctrl+7 (version 4).
+VUES = ["Accueil", "Projet", "Bassins versants", "Dimensionnement", "Simulation", "Synthèse",
+        "Pluies GTI", "Rapport"]
 FORMATS = {"telephone": (390, 844), "tablette": (820, 1180), "bureau": (1440, 960)}
 
 
