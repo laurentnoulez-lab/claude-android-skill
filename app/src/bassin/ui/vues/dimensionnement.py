@@ -129,7 +129,12 @@ class VueDimensionnement(Vue):
 
         def maj_seuil(v: float) -> None:
             """Volume situé sous l'axe de l'ajutage (scénario à orifice surélevé)."""
-            p.bassin.volume_sous_ajutage_m3 = max(v, 0.0)
+            if self.mode == "dimensionnement":
+                # Dans le réseau de dimensionnement, le bassin est l'ouvrage
+                # minimal, recalculé : la donnée est portée par l'ouvrage.
+                self.etat.ouvrage.v_sous_seuil_m3 = max(v, 0.0)
+            else:
+                p.bassin.volume_sous_ajutage_m3 = max(v, 0.0)
             self.etat.invalider()
 
         def maj_ajutage(v: float) -> None:
@@ -218,8 +223,12 @@ class VueDimensionnement(Vue):
                         champs_ajutage[0],
                         champs_ajutage[1],
                         theme.champ_nombre(
-                            "Volume sous l'ajutage", p.bassin.volume_sous_ajutage_m3,
+                            "Volume sous l'ajutage",
+                            self.etat.ouvrage.v_sous_seuil_m3 if self.mode == "dimensionnement"
+                            else p.bassin.volume_sous_ajutage_m3,
                             maj_seuil, "m³",
+                            "orifice surélevé · scénario 4 (dispersion avec temporisation "
+                            "au-delà d'un seuil)" if self.mode else
                             "orifice surélevé · scénario 4 · partagé avec l'onglet Bassin réel",
                             on_valide=self.maj_resultats,
                             col={"xs": 12, "sm": 6, "md": 3},

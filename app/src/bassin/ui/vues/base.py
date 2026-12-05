@@ -18,6 +18,9 @@ class Vue:
     titre = ""
     icone = ft.Icons.CIRCLE
     sous_titre = ""
+    #: Version 4 : module dans lequel la vue est montrée (« dimensionnement »,
+    #: « simulation ») ; ``None`` hors module.
+    mode = None
 
     def __init__(self, page: ft.Page, etat: EtatApplication):
         self.page = page

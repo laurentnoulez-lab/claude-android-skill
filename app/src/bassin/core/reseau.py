@@ -233,6 +233,11 @@ class Ouvrage:
     #: pas — « Dimensionner en cascade » et « Retenir » le laissent tel qu'il est
     #: encodé. Les ouvrages qu'il alimente sont dimensionnés avec lui tel quel.
     existant: bool = False
+    #: Volume sous l'axe de l'ajutage du scénario « dispersion avec temporisation
+    #: au-delà d'un seuil », dans le réseau de **dimensionnement** (version 4).
+    #: L'ouvrage minimal y est recalculé à chaque modification : son bassin est
+    #: une grandeur dérivée, ce volume-ci une donnée.
+    v_sous_seuil_m3: float = 0.0
 
     @property
     def bassin(self) -> Bassin:
@@ -1580,3 +1585,143 @@ def hydrogramme_versant(bv: BassinVersant, hauteur_mm: float, duree_min: float,
         return concentration.hydrogramme(spec, hauteur_mm, duree_min, paliers)
     q = hauteur_mm * bv.aire_ponderee_m2 / (duree_min * 60.0) if duree_min > 0 else 0.0
     return Apport([(0.0, float(duree_min), q)] if q > 0 else [])
+
+
+
+# ---------------------------------------------------------------------------
+# Version 4 : un réseau de dimensionnement, un réseau de simulation
+# ---------------------------------------------------------------------------
+#: Les deux modules de l'application. Les bassins versants (surfaces, options)
+#: et les données communes (commune, pluie, contraintes) leur sont partagés ;
+#: chacun a ses ouvrages et ses raccordements.
+DIMENSIONNEMENT = "dimensionnement"
+SIMULATION = "simulation"
+MODULES = (DIMENSIONNEMENT, SIMULATION)
+
+#: Marge de sécurité proposée quand le réseau de simulation est créé à partir
+#: du dimensionnement (1,10 : + 10 %).
+MARGE_COPIE = simulation.MARGE_PROPOSEE
+
+
+def appliquer_ouvrages_minimaux(systeme: Systeme) -> List[RetenuCascade]:
+    """Réseau de **dimensionnement** : chaque ouvrage prend la forme de son
+    ouvrage minimal, de l'amont vers l'aval.
+
+    Un ouvrage à dimensionner reçoit les exutoires de son scénario (surface
+    d'infiltration, ajutage, volume sous l'axe pour le scénario « seuil ») et
+    le volume minimal qui en résulte : ses ouvrages aval sont ainsi dimensionnés
+    sur un amont qui retient exactement ce qu'il doit retenir. Un ouvrage
+    **existant figé** garde ses caractéristiques réelles, débordement compris :
+    l'aval est dimensionné avec lui tel qu'il est.
+
+    Le volume retenu pour l'ouvrage minimal est le plus grand du volume de la
+    méthode des pluies et du volume requis en simulation à son averse
+    critique : la grille de durées (pas de 5 min) laisserait sinon une
+    surverse de quelques litres, et l'aval recevrait un trop-plein fictif.
+    """
+    retenus: List[RetenuCascade] = []
+    for o in systeme.ordre_amont_aval():
+        if o.existant:
+            retenus.append(RetenuCascade(o.nom, o.etude.bassin.volume_total_m3,
+                                         dimensionne=False, existant=True,
+                                         raison="ouvrage existant figé, pris tel qu'il est"))
+            continue
+        systeme.synchroniser()   # l'amont vient d'être fixé : l'apport change
+        e, b = o.etude, o.etude.bassin
+        b.k_infiltration_ms = None
+        b.surface_dispersion_m2 = (e.surface_infiltration_m2
+                                   if o.scenario != SCENARIO_TEMPORISATION else 0.0)
+        b.debit_ajutage_ls = e.debit_ajutage_ls if o.scenario != SCENARIO_DISPERSION else 0.0
+        b.volume_sous_ajutage_m3 = (max(o.v_sous_seuil_m3, 0.0)
+                                    if o.scenario == SCENARIO_SEUIL else 0.0)
+        res = hydro.dimensionner(e, o.scenario, avec_minima=False)
+        if res.dimensionnable:
+            requis = ouvrage_projete(o)[0]
+            b.volume_total_m3 = max(res.volume_m3, requis or 0.0)
+            retenus.append(RetenuCascade(o.nom, b.volume_total_m3))
+        else:
+            # Sans exutoire, l'ouvrage minimal n'existe pas : il laisse tout
+            # passer, et l'aval est dimensionné en conséquence.
+            b.volume_total_m3 = 0.0
+            if res.debit_sortant_ls <= 0:
+                raison = ("aucun exutoire (ni infiltration, ni ajutage) : temps de vidange "
+                          "infini, volume minimal non défini")
+            elif e.aire_raccordee_m2 <= 0:
+                raison = "aucune surface raccordée"
+            else:
+                raison = "rien à retenir"
+            retenus.append(RetenuCascade(o.nom, 0.0, dimensionne=False, raison=raison))
+    systeme.synchroniser()
+    return retenus
+
+
+def _scenario_deduit(bassin: Bassin, k_ms: float) -> str:
+    """Scénario qui correspond aux exutoires d'un ouvrage encodé."""
+    infiltre = bassin.surface_dispersion_m2 > 0 and k_ms > 0
+    ajutage = bassin.debit_ajutage_ls > 0
+    if infiltre and ajutage:
+        return SCENARIO_SEUIL if bassin.volume_sous_ajutage_m3 > 0 else SCENARIO_MIXTE
+    if ajutage:
+        return SCENARIO_TEMPORISATION
+    if infiltre:
+        return SCENARIO_DISPERSION
+    return SCENARIO_MIXTE
+
+
+def _plafond_dixieme(volume: float) -> float:
+    """Arrondi au dixième de m³ **supérieur** : un volume repris ne doit jamais
+    tomber sous celui qu'il reprend."""
+    import math
+    return math.ceil(volume * 10.0 - 1e-9) / 10.0
+
+
+def reseau_de_simulation(dimensionnement: Systeme, marge: float = MARGE_COPIE) -> Systeme:
+    """Réseau de simulation pré-rempli à partir du réseau de dimensionnement.
+
+    Mêmes ouvrages, mêmes raccordements ; chaque ouvrage dimensionné devient un
+    ouvrage encodé de volume « minimal × marge » (arrondi au dixième
+    supérieur), avec les exutoires de son scénario ; un ouvrage existant figé
+    est repris tel quel. Le dimensionnement doit être à jour
+    (:func:`appliquer_ouvrages_minimaux`)."""
+    copie = Systeme.from_dict(dimensionnement.to_dict())
+    for o in copie.ouvrages:
+        b = o.etude.bassin
+        if not o.existant and b.volume_total_m3 > 0:
+            b.volume_total_m3 = _plafond_dixieme(b.volume_total_m3 * marge)
+        o.existant = False
+    copie.synchroniser()
+    return copie
+
+
+def reseau_de_dimensionnement(simulation_: Systeme,
+                              precedent: Optional[Systeme] = None) -> Systeme:
+    """Réseau de dimensionnement pré-rempli à partir du réseau de simulation.
+
+    Mêmes ouvrages, mêmes raccordements. Les exutoires encodés deviennent les
+    données du dimensionnement (surface d'infiltration, débit d'ajutage, K
+    propre) ; le scénario et l'état « existant figé » d'un ouvrage déjà présent
+    dans le dimensionnement précédent sont conservés, sinon le scénario est
+    déduit des exutoires et l'ouvrage est à dimensionner. Les caractéristiques
+    encodées restent dans l'ouvrage : elles servent dès qu'on le fige."""
+    copie = Systeme.from_dict(simulation_.to_dict())
+    anciens = {o.id: o for o in precedent.ouvrages} if precedent is not None else {}
+    for o in copie.ouvrages:
+        e, b = o.etude, o.etude.bassin
+        if b.k_propre:
+            e.k_infiltration_ms = b.k_infiltration_ms
+        if b.surface_dispersion_m2 > 0:
+            e.surface_infiltration_m2 = b.surface_dispersion_m2
+        ancien = anciens.get(o.id)
+        if b.debit_ajutage_ls > 0 and not (ancien is not None
+                                           and ancien.etude.ajutage_suit_la_surface):
+            e.fixer_ajutage_absolu(b.debit_ajutage_ls)
+        if ancien is not None:
+            o.scenario = ancien.scenario
+            o.existant = ancien.existant
+            o.v_sous_seuil_m3 = ancien.v_sous_seuil_m3
+        else:
+            o.scenario = _scenario_deduit(b, e.k_infiltration_ms)
+            o.existant = False
+            o.v_sous_seuil_m3 = b.volume_sous_ajutage_m3
+    copie.synchroniser()
+    return copie

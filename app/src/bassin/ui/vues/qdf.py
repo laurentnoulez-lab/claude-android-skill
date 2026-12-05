@@ -13,6 +13,16 @@ from .base import Vue
 
 
 class VueTableQDF(Vue):
+    def _nom_ouvrage(self) -> str:
+        """Ouvrage décrit par la matrice : minimal (dimensionnement), existant figé,
+        simulé ou projeté (vue d'ensemble des versions 3)."""
+        if self.mode == "dimensionnement":
+            return ("Ouvrage existant figé" if self.etat.ouvrage.existant
+                    else "Ouvrage minimal")
+        if self.mode == "simulation":
+            return "Ouvrage simulé"
+        return "Ouvrage projeté"
+
     exige_ouvrage = True
     titre = "Table QDF"
     icone = ft.Icons.TABLE_CHART
@@ -133,12 +143,12 @@ class VueTableQDF(Vue):
         exact = fiche.volume_requis_projete_m3 if fiche is not None else None
         sim = fiche.simulation if fiche is not None else None
         if exact is not None and sim is not None and abs(exact - requis) >= 0.05:
-            texte = (f"Ouvrage projeté : {exact:.1f} m³ requis à {p.periode_retour} ans (pluie "
+            texte = (f"{self._nom_ouvrage()} : {exact:.1f} m³ requis à {p.periode_retour} ans (pluie "
                      f"critique de {hydro.formater_duree(sim.duree_pluie_min)}), "
                      f"{requis:.1f} m³ au plus aux durées du tableau, pour "
                      f"{table.capacite_m3:.1f} m³ encodés")
         else:
-            texte = (f"Ouvrage projeté : {requis:.1f} m³ requis à {p.periode_retour} ans pour "
+            texte = (f"{self._nom_ouvrage()} : {requis:.1f} m³ requis à {p.periode_retour} ans pour "
                      f"{table.capacite_m3:.1f} m³ encodés")
         # Un encadré plutôt qu'une pastille : ce rappel tient deux lignes, et la
         # pastille le coupait net au bord de l'écran.
@@ -166,7 +176,7 @@ class VueTableQDF(Vue):
                 f"{self.etat.projet.commune_nom}",
             ),
             theme.section(
-                f"{src.titre_tableau_volumes} — ouvrage projeté",
+                f"{src.titre_tableau_volumes} — {self._nom_ouvrage().lower()}",
                 ft.Column([selecteur, ft.Container(tableau, padding=ft.padding.only(top=8))], spacing=10),
                 ft.Icons.GRID_ON,
                 "Lignes : durée de pluie · Colonnes : période de retour",

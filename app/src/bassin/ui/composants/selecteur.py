@@ -92,7 +92,34 @@ def barre_ouvrage(vue) -> ft.Control:
     except Exception:
         fiche = None
     etiquettes: List[ft.Control] = []
-    if fiche is not None:
+    mode = getattr(vue, "mode", None)
+    if fiche is not None and mode == "dimensionnement":
+        # Réseau de dimensionnement : l'ouvrage minimal, ou l'existant figé.
+        o = etat.ouvrage
+        if o.existant:
+            sim = fiche.simulation
+            texte = (f"existant figé · {fiche.volume_encode_m3:.1f} m³"
+                     + (f" · déborde de {sim.volume_debordement_m3:.1f} m³ vers l'aval"
+                        if sim is not None and sim.debordement else ""))
+            etiquettes.append(theme.etiquette(theme.fr(texte), theme.ARDOISE, theme.GRIS_CLAIR,
+                                              ft.Icons.LOCK_OUTLINE, multiligne=True))
+        else:
+            texte = (f"ouvrage minimal {fiche.volume_minimal_m3:.1f} m³ · pluie critique "
+                     f"{fiche.resultat.duree_critique_hm}" if fiche.minimum_defini
+                     else "ouvrage minimal non défini : aucune vidange")
+            etiquettes.append(theme.etiquette(
+                theme.fr(texte), theme.BLEU if fiche.minimum_defini else theme.ROUGE,
+                theme.BLEU_CLAIR if fiche.minimum_defini else theme.ROUGE_CLAIR,
+                ft.Icons.WATER, multiligne=True))
+    elif fiche is not None and mode == "simulation":
+        couleur, fond = theme.COULEURS_STATUT.get(fiche.statut, (theme.GRIS, theme.GRIS_CLAIR))
+        etiquettes.append(theme.etiquette(
+            theme.fr(f"{fiche.volume_encode_m3:.1f} m³ encodés / "
+                     + (f"{fiche.volume_requis_projete_m3:.1f} m³ requis"
+                        if fiche.minimum_defini else "aucune vidange")
+                     + f" · {theme.LIBELLES_STATUT.get(fiche.statut, fiche.statut)}"),
+            couleur, fond, ft.Icons.WATER, multiligne=True))
+    elif fiche is not None:
         couleur, fond = theme.COULEURS_STATUT.get(fiche.statut, (theme.GRIS, theme.GRIS_CLAIR))
         etiquettes.append(theme.etiquette(
             # Statut et volume requis de l'ouvrage projeté (simulation) ; le

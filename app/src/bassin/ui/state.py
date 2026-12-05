@@ -36,7 +36,9 @@ NOMBRE_RECENTS = 8
 #: Marqueur écrit dans les fichiers de projet, pour reconnaître ce qu'on ouvre.
 MARQUE_FICHIER = "HydroBassin"
 #: 1 : un seul bassin d'orage (versions 1.x et 2.x). 2 : réseau de bassins.
-VERSION_FICHIER = 2
+#: 4 : réseau de dimensionnement et réseau de simulation (version 4.0) ; la clé
+#: « systeme » reste le réseau de dimensionnement, lisible par la version 3.
+VERSION_FICHIER = 4
 EXTENSION_PROJET = "json"
 
 #: Champs communs à tout le système : les modifier sur une étude d'ouvrage
@@ -137,6 +139,11 @@ class EtatApplication:
     """
 
     def __init__(self) -> None:
+        #: Module actif : c'est sur son réseau que portent ``systeme``, les fiches,
+        #: les résultats et la simulation. « simulation » par défaut : ce réseau
+        #: d'ouvrages encodés est exactement le système des versions 3.
+        self.module = reseau.SIMULATION
+        self._minimaux_a_jour = False
         self.systeme = reseau.systeme_neuf()
         self._abonnes: List[Callable[[], None]] = []
         self._resultats: Optional[Dict[str, hydro.Resultat]] = None
@@ -177,6 +184,117 @@ class EtatApplication:
         self._retablir: List[str] = []
         self._dernier_geste = 0.0
         self._en_restauration = False
+
+    # -- deux réseaux (version 4) ------------------------------------------
+    @property
+    def systeme(self) -> Systeme:
+        """Réseau du module actif."""
+        return self._reseaux[self.module]
+
+    @systeme.setter
+    def systeme(self, systeme: Systeme) -> None:
+        """Installe un projet d'une version antérieure (un seul réseau) : il
+        devient le réseau de simulation tel quel, et le point de départ du
+        réseau de dimensionnement — rien de ce qui était encodé ne se perd."""
+        dim = Systeme.from_dict(systeme.to_dict())
+        for o in dim.ouvrages:
+            if o.v_sous_seuil_m3 <= 0:
+                o.v_sous_seuil_m3 = o.etude.bassin.volume_sous_ajutage_m3
+        self._reseaux = {reseau.DIMENSIONNEMENT: dim, reseau.SIMULATION: systeme}
+        self._minimaux_a_jour = False
+
+    @property
+    def reseau_dimensionnement(self) -> Systeme:
+        """Réseau de dimensionnement, ouvrages minimaux à jour."""
+        self._preparer_dimensionnement()
+        return self._reseaux[reseau.DIMENSIONNEMENT]
+
+    @property
+    def reseau_simulation(self) -> Systeme:
+        return self._reseaux[reseau.SIMULATION]
+
+    def choisir_module(self, module: str) -> None:
+        """Passe au module « dimensionnement » ou « simulation »."""
+        if module not in reseau.MODULES or module == self.module:
+            return
+        self._synchroniser_communs()
+        self.module = module
+        self._vider_caches()
+
+    def _preparer_dimensionnement(self) -> None:
+        """Ouvrages minimaux du réseau de dimensionnement, recalculés au besoin."""
+        if self._minimaux_a_jour:
+            return
+        self._minimaux_a_jour = True
+        try:
+            self.derniere_cascade = reseau.appliquer_ouvrages_minimaux(
+                self._reseaux[reseau.DIMENSIONNEMENT])
+        except Exception:
+            self._minimaux_a_jour = False
+            raise
+
+    def _preparer(self) -> None:
+        if self.module == reseau.DIMENSIONNEMENT:
+            self._preparer_dimensionnement()
+
+    def _synchroniser_communs(self) -> None:
+        """Recopie, du réseau actif vers l'autre, ce qui leur est commun :
+        identification, pluie, contraintes, plan du rapport et contenu des
+        bassins versants. Les raccordements, eux, restent propres à chaque
+        réseau."""
+        import copy
+
+        source = self.systeme
+        autre = self._reseaux[reseau.SIMULATION if self.module == reseau.DIMENSIONNEMENT
+                              else reseau.DIMENSIONNEMENT]
+        for champ in CHAMPS_GLOBAUX:
+            setattr(autre, champ, getattr(source, champ))
+        autre.plan_rapport = copy.deepcopy(source.plan_rapport)
+        anciens = {bv.id: bv for bv in autre.bassins_versants}
+        ouvrages_autre = {o.id for o in autre.ouvrages}
+        versants = []
+        for bv in source.bassins_versants:
+            copie = copy.deepcopy(bv)
+            ancien = anciens.get(bv.id)
+            if ancien is not None:
+                copie.bassin_id = ancien.bassin_id
+            elif bv.bassin_id not in ouvrages_autre and bv.bassin_id != reseau.VERS_EXUTOIRE:
+                copie.bassin_id = ""
+            versants.append(copie)
+        autre.bassins_versants = versants
+
+    def raccordement(self, versant_id: str, module: str) -> str:
+        """Où se rejette ce bassin versant dans le réseau de ce module."""
+        bv = self._reseaux[module].versant(versant_id)
+        return bv.bassin_id if bv is not None else ""
+
+    def raccorder(self, versant_id: str, module: str, bassin_id: str) -> None:
+        """Raccorde un bassin versant dans le réseau d'un module."""
+        self._synchroniser_communs()
+        bv = self._reseaux[module].versant(versant_id)
+        if bv is not None:
+            bv.bassin_id = bassin_id
+        self.invalider()
+
+    def reprendre_reseau(self, depuis: str, marge: float = reseau.MARGE_COPIE) -> Systeme:
+        """Remplace le réseau de l'autre module par une copie de celui-ci.
+
+        Depuis le dimensionnement : les ouvrages minimaux deviennent des ouvrages
+        encodés (× ``marge``). Depuis la simulation : les ouvrages encodés
+        deviennent des ouvrages à dimensionner, leurs exutoires pour données.
+        """
+        self.clore_le_geste()
+        self._synchroniser_communs()
+        if depuis == reseau.DIMENSIONNEMENT:
+            self._preparer_dimensionnement()
+            cible = reseau.reseau_de_simulation(self._reseaux[reseau.DIMENSIONNEMENT], marge)
+            self._reseaux[reseau.SIMULATION] = cible
+        else:
+            cible = reseau.reseau_de_dimensionnement(self._reseaux[reseau.SIMULATION],
+                                                     self._reseaux[reseau.DIMENSIONNEMENT])
+            self._reseaux[reseau.DIMENSIONNEMENT] = cible
+        self.invalider()
+        return cible
 
     # -- abonnements -------------------------------------------------------
     def abonner(self, rappel: Callable[[], None]) -> None:
@@ -219,6 +337,7 @@ class EtatApplication:
             if nom in self._en_cours:
                 return
             generation = self._generation
+            self._preparer()
             donnees = self.systeme.to_dict()
 
             def travail() -> None:
@@ -267,8 +386,7 @@ class EtatApplication:
             except Exception:
                 pass
 
-    def invalider(self) -> None:
-        """Remet le système en cohérence, invalide les résultats, prévient les vues."""
+    def _vider_caches(self) -> None:
         with self._verrou:
             self._generation += 1
             self._en_cours = {}
@@ -279,6 +397,14 @@ class EtatApplication:
         self._fiches = None
         self._fiches_minima = None
         self._simulation_systeme = None
+
+    def invalider(self) -> None:
+        """Remet le système en cohérence, invalide les résultats, prévient les vues."""
+        self._vider_caches()
+        # Toute modification peut toucher le dimensionnement : une donnée
+        # commune, un bassin versant, ou l'ouvrage lui-même.
+        self._minimaux_a_jour = False
+        self._synchroniser_communs()
         self.systeme.synchroniser()
         self._memoriser()
         for rappel in list(self._abonnes):
@@ -286,7 +412,8 @@ class EtatApplication:
 
     # -- annuler / rétablir ------------------------------------------------
     def _photographie(self) -> str:
-        return json.dumps(self.systeme.to_dict(), ensure_ascii=False, sort_keys=True)
+        return json.dumps({module: self._reseaux[module].to_dict() for module in reseau.MODULES},
+                          ensure_ascii=False, sort_keys=True)
 
     def _memoriser(self) -> None:
         """Range l'état courant dans l'historique, s'il a changé.
@@ -328,7 +455,10 @@ class EtatApplication:
     def _restaurer(self, photo: str) -> None:
         self._en_restauration = True
         try:
-            self.systeme = Systeme.from_dict(json.loads(photo))
+            donnees = json.loads(photo)
+            self._reseaux = {module: Systeme.from_dict(donnees[module])
+                             for module in reseau.MODULES}
+            self._minimaux_a_jour = False
             self.invalider()
         finally:
             self._en_restauration = False
@@ -468,6 +598,7 @@ class EtatApplication:
     # -- resultats ---------------------------------------------------------
     @property
     def resultats(self) -> Dict[str, hydro.Resultat]:
+        self._preparer()
         if self._resultats is not None:
             return self._resultats
         if self.calcul_en_arriere_plan:
@@ -498,6 +629,7 @@ class EtatApplication:
 
     @property
     def simulation(self) -> Optional[simulation.ResultatSimulation]:
+        self._preparer()
         if self._simulation is None and self.bassin_valide:
             self.systeme.synchroniser()
             self._simulation = simulation.simuler_evenement_critique(self.projet, self.bassin)
@@ -505,6 +637,7 @@ class EtatApplication:
 
     @property
     def table_acceptation(self) -> Optional[simulation.TableAcceptation]:
+        self._preparer()
         if self._table is None and self.bassin_valide:
             self.systeme.synchroniser()
             self._table = simulation.table_acceptation(self.projet, self.bassin)
@@ -532,6 +665,7 @@ class EtatApplication:
         si l'utilisateur les demande. Le volume minimal, lui, est toujours là :
         c'est le résultat principal.
         """
+        self._preparer()
         if self.minima_disponibles:
             if self._fiches_minima is not None:
                 return self._fiches_minima
@@ -555,6 +689,7 @@ class EtatApplication:
     @property
     def simulation_systeme(self) -> Optional[reseau.SimulationSysteme]:
         """Simulation de l'averse la plus défavorable pour tout le réseau."""
+        self._preparer()
         if self._simulation_systeme is None and self.systeme.aire_ponderee_m2 > 0:
             self._simulation_systeme = reseau.simuler_evenement_critique(self.systeme)
         return self._simulation_systeme
@@ -641,6 +776,7 @@ class EtatApplication:
             diametre_retenu_mm=self.projet.diametre_ajutage_mm)
 
     def dossier(self) -> Dossier:
+        self._preparer()
         self.systeme.synchroniser()
         dossier = construire(self.projet, self.scenario_principal, systeme=self.systeme)
         dossier.bureau = self.bureau
@@ -715,12 +851,15 @@ class EtatApplication:
     # -- persistance -------------------------------------------------------
     def to_json(self, indente: bool = False) -> str:
         """Projet complet, tel qu'il sera relu — reprise automatique et fichier."""
-        self.systeme.synchroniser()
+        self._synchroniser_communs()
         return json.dumps(
             {
                 "application": MARQUE_FICHIER,
                 "version": VERSION_FICHIER,
-                "systeme": self.systeme.to_dict(),
+                # « systeme » : le réseau d'ouvrages encodés (simulation), celui
+                # que lisent les versions 3 ; le dimensionnement s'y ajoute.
+                "systeme": self._reseaux[reseau.SIMULATION].to_dict(),
+                "dimensionnement": self._reseaux[reseau.DIMENSIONNEMENT].to_dict(),
             },
             ensure_ascii=False,
             indent=2 if indente else None,
@@ -757,9 +896,12 @@ class EtatApplication:
         marque = data.get("application")
         if marque not in (None, MARQUE_FICHIER):
             raise ValueError(f"Ce fichier vient d'une autre application ({marque}).")
+        dimensionnement = None
         try:
             if "systeme" in data:
                 systeme = Systeme.from_dict(data["systeme"])
+                if isinstance(data.get("dimensionnement"), dict):
+                    dimensionnement = Systeme.from_dict(data["dimensionnement"])
             else:
                 projet = Projet.from_dict(data["projet"])
                 systeme = reseau.depuis_projet(projet)
@@ -770,10 +912,13 @@ class EtatApplication:
             raise ValueError(
                 "Projet illisible : le fichier est endommagé ou a été modifié en dehors de "
                 "l'application, et sa structure n'est pas celle d'un projet HydroBassin.") from exc
-        for ouvrage in systeme.ouvrages:
-            if ouvrage.scenario not in LIBELLES_SCENARIOS:
-                ouvrage.scenario = SCENARIO_MIXTE
+        for reseau_lu in (systeme, dimensionnement):
+            for ouvrage in (reseau_lu.ouvrages if reseau_lu is not None else []):
+                if ouvrage.scenario not in LIBELLES_SCENARIOS:
+                    ouvrage.scenario = SCENARIO_MIXTE
         self.systeme = systeme
+        if dimensionnement is not None:
+            self._reseaux[reseau.DIMENSIONNEMENT] = dimensionnement
         self.invalider()
 
     def exporter_vers(self, chemin: str) -> str:

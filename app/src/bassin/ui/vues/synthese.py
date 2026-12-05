@@ -51,7 +51,7 @@ class VueSynthese(Vue):
     def _schema(self) -> ft.Control:
         systeme = self.etat.systeme
         schema = schema_module.construire(systeme, self.etat.fiches,
-                                          self.etat.simulation_systeme)
+                                          self.etat.simulation_systeme, mode=self.mode)
 
         def changer_echelle(e: ft.ControlEvent) -> None:
             self._echelle = float(e.control.value)
@@ -142,6 +142,10 @@ class VueSynthese(Vue):
                      f"sur {theme.nombre(systeme.aire_routee_m2, 0)} m² incidents")),
                     col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(
+                    theme.nombre(systeme.volume_total_m3, 1), "Volume encodé total", "m³",
+                    theme.ARDOISE, ft.Icons.WATER,
+                    f"{len(systeme.ouvrages)} ouvrage(s) simulé(s)")
+                    if self.mode == "simulation" else theme.tuile(
                     theme.nombre(minimal, 1), "Volume minimal cumulé", "m³",
                     # Une grandeur de dimensionnement : la couleur ne juge pas les
                     # ouvrages projetés, que la simulation ci-dessous vérifie.

@@ -156,7 +156,7 @@ def rangs(systeme) -> Dict[str, int]:
     return valeurs
 
 
-def construire(systeme, fiches=None, simulation_systeme=None) -> Schema:
+def construire(systeme, fiches=None, simulation_systeme=None, mode=None) -> Schema:
     """Construit le schéma du réseau, données de chaque ouvrage comprises."""
     par_id = {f.ouvrage.id: f for f in (fiches or [])}
     distances = rangs(systeme)
@@ -173,9 +173,14 @@ def construire(systeme, fiches=None, simulation_systeme=None) -> Schema:
     for o in systeme.ouvrages:
         colonne = maxi - distances.get(o.id, 0)
         fiche = par_id.get(o.id)
-        lignes = _lignes_ouvrage(systeme, o, fiche, simulation_systeme)
+        lignes = _lignes_ouvrage(systeme, o, fiche, simulation_systeme, mode)
+        statut = fiche.statut if fiche else "OK"
+        if mode == "dimensionnement" and not o.existant and fiche is not None:
+            # L'ouvrage minimal est plein par définition : « limite » serait un
+            # faux signal. Seul compte qu'il soit défini.
+            statut = "OK" if fiche.minimum_defini else "NON CONFORME"
         boite = Boite(cle=o.id, genre=OUVRAGE, titre=o.nom, lignes=lignes,
-                      statut=fiche.statut if fiche else "OK", colonne=colonne,
+                      statut=statut, colonne=colonne,
                       hauteur=_hauteur(len(lignes)))
         colonnes.setdefault(colonne, []).append(boite)
 
@@ -208,12 +213,40 @@ def construire(systeme, fiches=None, simulation_systeme=None) -> Schema:
     return schema
 
 
-def _lignes_ouvrage(systeme, ouvrage, fiche, simulation_systeme) -> List[str]:
-    """Les chiffres qui comptent pour cet ouvrage, en quelques lignes."""
+def _lignes_ouvrage(systeme, ouvrage, fiche, simulation_systeme, mode=None) -> List[str]:
+    """Les chiffres qui comptent pour cet ouvrage, en quelques lignes.
+
+    ``mode`` (version 4) : « dimensionnement » ne montre que l'ouvrage minimal
+    (ou l'ouvrage existant figé), « simulation » que l'ouvrage encodé."""
     etude = ouvrage.etude
     bassin = etude.bassin
-    lignes = [fr(f"Volume {bassin.volume_total_m3:.1f} m³")]
-    if fiche is not None:
+    if mode == "dimensionnement" and not ouvrage.existant:
+        lignes = []
+        if fiche is not None and fiche.minimum_defini:
+            lignes.append(fr(f"minimal {fiche.volume_minimal_m3:.1f} m³"))
+            lignes.append(fr(f"(pluie {fiche.resultat.duree_critique_hm} · "
+                             f"{fiche.resultat.hauteur_pluie_mm:.1f} mm)"))
+            lignes.append(fr(f"vidange {fiche.resultat.temps_vidange_hm}"))
+        else:
+            lignes.append("minimal : sans objet")
+        lignes.append(fr(f"Q ajutage {bassin.debit_ajutage_ls:.2f} l/s"))
+        q_inf = ouvrage.debit_infiltration_ls()
+        if q_inf > 0:
+            lignes.append(fr(f"Q infiltration {q_inf:.2f} l/s"))
+        if bassin.volume_sous_ajutage_m3 > 0:
+            lignes.append(fr(f"dont {bassin.volume_sous_ajutage_m3:.1f} m³ sous l'axe"))
+        return [_couper(ligne) for ligne in lignes]
+    lignes = [fr(("figé · " if mode == "dimensionnement" else "")
+                 + f"Volume {bassin.volume_total_m3:.1f} m³")]
+    if fiche is not None and mode is not None:
+        if fiche.simulation is not None:
+            if fiche.minimum_defini:
+                lignes.append(fr(f"requis {fiche.volume_requis_projete_m3:.1f} m³ "
+                                 f"({formater_duree(fiche.simulation.duree_pluie_min)})"))
+            lignes.append(fr(f"vidange {fiche.simulation.temps_vidange_h_texte}"))
+            if fiche.simulation.debordement:
+                lignes.append(fr(f"déborde de {fiche.simulation.volume_debordement_m3:.1f} m³"))
+    elif fiche is not None:
         # D'abord l'ouvrage projeté (la couleur de la boîte est son statut),
         # puis le dimensionnement qui sert de référence : « minimum », pluie
         # critique et hauteur sont ceux de l'ouvrage minimal du scénario.

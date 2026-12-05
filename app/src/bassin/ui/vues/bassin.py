@@ -233,7 +233,7 @@ class VueBassin(Vue):
         # Le pont avec le dimensionnement : l'ouvrage minimal du scénario, et ce
         # qui en sépare l'ouvrage projeté.
         fiche = self.etat.fiche(self.etat.ouvrage.id)
-        if fiche is not None and fiche.minimum_defini:
+        if fiche is not None and fiche.minimum_defini and not self.mode:
             if fiche.note_ouvrage_projete:
                 avis.append(theme.message(fiche.note_ouvrage_projete, "info"))
             else:
@@ -245,7 +245,8 @@ class VueBassin(Vue):
 
         return [
             entete,
-            theme.section("Simulation de l'ouvrage projeté",
+            theme.section("Simulation de l'ouvrage" if self.mode else
+                          "Simulation de l'ouvrage projeté",
                           ft.Column([details, tuiles] + avis, spacing=14),
                           ft.Icons.SCIENCE,
                           "Tel qu'il est encodé, sous la pluie de projet la plus défavorable "
@@ -268,24 +269,28 @@ class VueBassin(Vue):
         return [
             self.bloc_derive(lambda: barre_ouvrage(self)),
             theme.section(
-                "Caractéristiques de l'ouvrage",
+                "Ouvrage existant figé — caractéristiques réelles"
+                if self.mode == "dimensionnement" else "Caractéristiques de l'ouvrage",
                 ft.Column(
                     [
                         self._formulaire(),
                         ft.Row(
-                            [
+                            ([] if self.mode else [
                                 theme.bouton_secondaire("Reprendre le dimensionnement",
                                                         ft.Icons.DOWNLOAD_DONE, self._reprendre),
+                            ]) + [
                                 theme.bouton_secondaire("Recalculer", ft.Icons.REFRESH,
                                                         lambda _: self.maj_resultats()),
                             ],
                             wrap=True,
                             spacing=10,
                         ),
+                    ] + ([] if self.mode else [
                         ft.Text("« Reprendre le dimensionnement » donne à l'ouvrage projeté les "
                                 "exutoires du scénario retenu et son volume minimal + 10 % "
                                 "(davantage si de l'eau reste sous l'axe de l'ajutage).",
                                 size=11.5, color=theme.GRIS, no_wrap=False),
+                    ]) + [
                     ],
                     spacing=14,
                 ),
