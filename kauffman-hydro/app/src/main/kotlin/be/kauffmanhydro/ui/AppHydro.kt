@@ -46,6 +46,7 @@ import be.kauffmanhydro.ui.reglages.RouteBatterie
 import be.kauffmanhydro.ui.reglages.RouteReglages
 import be.kauffmanhydro.ui.stations.RouteStations
 import be.kauffmanhydro.ui.zeros.RouteZeros
+import kotlinx.coroutines.flow.first
 
 object Routes {
     const val ACCUEIL = "accueil"
@@ -99,6 +100,8 @@ private fun titre(route: String?): String = when (route) {
 fun AppHydro(destinationDemandee: String?, onDestinationTraitee: () -> Unit, nav: NavHostController = rememberNavController()) {
     LaunchedEffect(destinationDemandee) {
         destinationDemandee?.let {
+            // Ouverture depuis le widget ou une notification : attendre que le graphe de navigation soit en place.
+            nav.currentBackStackEntryFlow.first()
             nav.navigate(it) { launchSingleTop = true }
             onDestinationTraitee()
         }
@@ -144,7 +147,7 @@ fun AppHydro(destinationDemandee: String?, onDestinationTraitee: () -> Unit, nav
         },
         floatingActionButton = {
             if (route == Routes.MESURES) {
-                ExtendedFloatingActionButton(onClick = { nav.navigate(Routes.NOUVELLE) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Nouvelle mesure") })
+                ExtendedFloatingActionButton(onClick = { nav.navigate(Routes.NOUVELLE) }, icon = { Icon(Icons.Filled.Add, contentDescription = "Nouvelle mesure") }, text = { Text("Nouvelle mesure") })
             }
         },
     ) { marges ->
