@@ -84,10 +84,9 @@ data class EtatInterne(
     val curseurs: Map<String, Long> = emptyMap(),
 )
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "reglages")
+val Context.dataStoreReglages: DataStore<Preferences> by preferencesDataStore(name = "reglages")
 
-class DepotReglages(private val context: Context) {
-    private val ds get() = context.dataStore
+class DepotReglages(private val ds: DataStore<Preferences>) {
     private val json = Json { ignoreUnknownKeys = true }
     private val serCurseurs = MapSerializer(String.serializer(), Long.serializer())
 

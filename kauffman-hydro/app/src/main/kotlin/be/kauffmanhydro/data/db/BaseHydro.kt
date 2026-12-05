@@ -21,6 +21,7 @@ abstract class BaseHydro : RoomDatabase() {
     abstract fun collectes(): CollecteDao
     abstract fun mesures(): MesureDao
     abstract fun journal(): JournalDao
+    abstract fun sauvegarde(): SauvegardeDao
 
     companion object {
         const val NOM = "hydro-kauffman.db"

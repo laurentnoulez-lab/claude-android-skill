@@ -151,9 +151,15 @@ object CsvValeurs {
     }
 
     fun lire(r: BufferedReader, bloc: (LigneValeur) -> Unit): Int {
+        var n = 0
+        for (l in sequence(r)) { bloc(l); n++ }
+        return n
+    }
+
+    /** Lecture paresseuse (ligne par ligne) : permet d'insérer par lots sans tout charger en mémoire. */
+    fun sequence(r: BufferedReader): Sequence<LigneValeur> = sequence {
         val entete = r.readLine() ?: throw SauvegardeInvalide("Fichier de valeurs vide")
         if (entete.trim() != ENTETE) throw SauvegardeInvalide("En-tête inattendu dans le fichier de valeurs")
-        var n = 0
         var no = 1
         while (true) {
             val ligne = r.readLine() ?: break
@@ -161,13 +167,12 @@ object CsvValeurs {
             if (ligne.isBlank()) continue
             val p = ligne.split(';')
             if (p.size != 5) throw SauvegardeInvalide("Ligne $no invalide dans le fichier de valeurs")
-            try {
-                bloc(LigneValeur(p[0], p[1].toLong(), p[2].takeIf { it.isNotEmpty() }?.toDouble(), p[3].takeIf { it.isNotEmpty() }?.toInt(), p[4].toInt()))
+            val l = try {
+                LigneValeur(p[0], p[1].toLong(), p[2].takeIf { it.isNotEmpty() }?.toDouble(), p[3].takeIf { it.isNotEmpty() }?.toInt(), p[4].toInt())
             } catch (e: NumberFormatException) {
                 throw SauvegardeInvalide("Ligne $no invalide dans le fichier de valeurs")
             }
-            n++
+            yield(l)
         }
-        return n
     }
 }

@@ -284,3 +284,40 @@ interface JournalDao {
     @Insert
     suspend fun insererTout(j: List<JournalEntite>)
 }
+
+/** Accès globaux pour la sauvegarde et la restauration. */
+@Dao
+interface SauvegardeDao {
+    @Query("SELECT * FROM station_valeur WHERE serie > :serie OR (serie = :serie AND t > :t) ORDER BY serie, t LIMIT :n")
+    suspend fun valeursApres(serie: String, t: Long, n: Int): List<StationValeurEntite>
+
+    @Query("SELECT * FROM zero_correction") suspend fun corrections(): List<ZeroCorrectionEntite>
+    @Query("SELECT * FROM correction_impact") suspend fun impacts(): List<CorrectionImpactEntite>
+    @Query("SELECT * FROM mesure_station") suspend fun associations(): List<AssociationEntite>
+    @Query("SELECT * FROM regle_zero") suspend fun zerosRegle(): List<RegleZeroEntite>
+    @Query("SELECT * FROM station_zero") suspend fun zerosStation(): List<StationZeroEntite>
+
+    @Query("DELETE FROM station") suspend fun viderStations()
+    @Query("DELETE FROM station_zero") suspend fun viderZerosStation()
+    @Query("DELETE FROM station_valeur") suspend fun viderValeurs()
+    @Query("DELETE FROM anomalie") suspend fun viderAnomalies()
+    @Query("DELETE FROM collecte") suspend fun viderCollectes()
+    @Query("DELETE FROM regle_zero") suspend fun viderZerosRegle()
+    @Query("DELETE FROM zero_correction") suspend fun viderCorrections()
+    @Query("DELETE FROM correction_impact") suspend fun viderImpacts()
+    @Query("DELETE FROM mesure") suspend fun viderMesures()
+    @Query("DELETE FROM mesure_station") suspend fun viderAssociations()
+    @Query("DELETE FROM journal") suspend fun viderJournal()
+
+    @Insert suspend fun stations(l: List<StationEntite>)
+    @Insert suspend fun zerosStation(l: List<StationZeroEntite>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun valeurs(l: List<StationValeurEntite>)
+    @Insert suspend fun anomalies(l: List<AnomalieEntite>)
+    @Insert suspend fun collectes(l: List<CollecteEntite>)
+    @Insert suspend fun zerosRegle(l: List<RegleZeroEntite>)
+    @Insert suspend fun corrections(l: List<ZeroCorrectionEntite>)
+    @Insert suspend fun impacts(l: List<CorrectionImpactEntite>)
+    @Insert suspend fun mesures(l: List<MesureEntite>)
+    @Insert suspend fun associations(l: List<AssociationEntite>)
+    @Insert suspend fun journal(l: List<JournalEntite>)
+}

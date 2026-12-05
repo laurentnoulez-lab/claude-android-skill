@@ -164,6 +164,38 @@ class DepotMesures(
         return ex.size
     }
 
+    /**
+     * Démonstration : crée des mesures FICTIVES marquées « exemple » (mode absolu), placées à des instants
+     * où la station principale a des données, avec une loi fictive y = 0,92·x + 9,603 (+ bruit).
+     * Elles sont exclues de l'aide à la décision, des notifications et de la couverture.
+     */
+    suspend fun creerExemples(n: Int = 12): Int {
+        val r = reglages.actuels()
+        val now = horloge()
+        val pts = valeurDao.entre(Serie.hauteur(r.stationPrincipale), now - 30 * Temps.JOUR, now).filter { it.valeur != null }
+        if (pts.size < n) throw ErreurMetier("Pas assez de données de station pour placer des exemples : lancez d'abord une collecte.")
+        val zeros = stationDao.zeros(r.stationPrincipale).map { it.versionZero() }
+        val tries = pts.sortedBy { it.valeur }
+        val choisis = (0 until n).map { i -> tries[(i * (tries.size - 1)) / (n - 1)] }.distinctBy { it.t }
+        val alea = java.util.Random(42)
+        var nb = 0
+        for (p in choisis) {
+            val z = Zeros.versionValideA(zeros, p.t) ?: continue
+            val cote = z.valeurMm + (p.valeur!! * 1000.0).versMm()
+            val site = 0.92 * cote + 9_603 + alea.nextGaussian() * 15
+            enregistrer(
+                SaisieMesure(
+                    id = null, instant = p.t + 2 * Temps.MINUTE, mode = ModeMesure.ABSOLU,
+                    altitudeSaisieMm = (Math.round(site / 10.0) * 10).toInt(), lectureMm = null, zeroVersionId = null,
+                    precisionMm = 20, operateur = "EXEMPLE", remarque = "Mesure FICTIVE de démonstration – à supprimer",
+                    photo = null, latitude = null, longitude = null, precisionPositionM = null, exemple = true,
+                ),
+            )
+            nb++
+        }
+        return nb
+    }
+
     /** Rattache une mesure à une autre version du zéro de la règle (résolution d'un conflit). */
     suspend fun rattacher(mesureId: String, versionId: Long) {
         val m = mesureDao.parId(mesureId) ?: return
