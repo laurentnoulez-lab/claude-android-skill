@@ -42,6 +42,8 @@ class DocxBuilder:
         self.auteur = auteur
         self._corps: List[str] = []
         self._images: List[Tuple[str, bytes]] = []
+        #: Titres de premier niveau, pour le sommaire.
+        self._titres: List[str] = []
 
     # -- contenu -----------------------------------------------------------
     def titre_principal(self, texte: str, sous_titre: str = "") -> None:
@@ -51,18 +53,74 @@ class DocxBuilder:
             self._corps.append(self._p(sous_titre, taille=20, italique=True, couleur="475569", espace_apres=240))
 
     def titre1(self, texte: str) -> None:
+        # Le niveau hiérarchique fait du paragraphe un titre aux yeux de Word,
+        # sans feuille de styles : c'est lui que la table des matières relève.
+        self._titres.append(texte)
         self._corps.append(self._p(texte, taille=26, gras=True, couleur="1D4ED8",
                                    espace_avant=280, espace_apres=120, bordure_bas=True,
-                                   convertir=False))
+                                   convertir=False, niveau=0))
+
+    #: Marque remplacée, à l'enregistrement, par la table des matières : les
+    #: titres ne sont connus qu'une fois tout le document écrit.
+    _MARQUE_SOMMAIRE = "<!--sommaire-->"
+
+    def sommaire(self) -> None:
+        """Réserve la place de la table des matières."""
+        if self._MARQUE_SOMMAIRE not in self._corps:
+            self._corps.append(self._MARQUE_SOMMAIRE)
+
+    @staticmethod
+    def _entree_sommaire(titre: str, rpr: str) -> str:
+        """Numéro et libellé en deux segments, comme dans le PDF.
+
+        Relu segment par segment, le sommaire ne se confond pas avec les titres
+        qu'il annonce : un contrôle de la numérotation n'y compte pas deux fois
+        la même section.
+        """
+        numero, point, libelle = titre.partition(". ")
+        if not point:
+            return f'<w:r>{rpr}<w:t xml:space="preserve">{escape(titre)}</w:t></w:r>'
+        return (f'<w:r>{rpr}<w:t xml:space="preserve">{escape(numero)}.</w:t></w:r>'
+                f'<w:r>{rpr}<w:t xml:space="preserve"> {escape(libelle)}</w:t></w:r>')
+
+    def _xml_sommaire(self) -> str:
+        """Champ « table des matières » de Word, avec les titres déjà inscrits.
+
+        Word calcule lui-même les numéros de page : le champ est marqué « à
+        mettre à jour » et il le propose à l'ouverture. En attendant — ou dans
+        un logiciel qui ne recalcule pas les champs — la liste des titres est
+        déjà lisible.
+        """
+        if not self._titres:
+            return ""
+        rpr = ('<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="20"/>'
+               '<w:color w:val="0F172A"/></w:rPr>')
+        xml = [self._p("Sommaire", taille=22, gras=True, couleur="0F172A",
+                       espace_avant=200, espace_apres=80, convertir=False)]
+        for i, titre in enumerate(self._titres):
+            debut = ""
+            if i == 0:
+                debut = ('<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r>'
+                         '<w:r><w:instrText xml:space="preserve"> TOC \\o "1-1" \\u \\h \\z </w:instrText></w:r>'
+                         '<w:r><w:fldChar w:fldCharType="separate"/></w:r>')
+            fin = ('<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                   if i == len(self._titres) - 1 else "")
+            xml.append('<w:p><w:pPr><w:spacing w:before="0" w:after="40"/>'
+                       '<w:ind w:left="240"/></w:pPr>' + debut
+                       + self._entree_sommaire(titre, rpr) + fin + '</w:p>')
+        return "".join(xml)
 
     def titre2(self, texte: str) -> None:
         self._corps.append(self._p(texte, taille=22, gras=True, couleur="0F172A",
                                    espace_avant=200, espace_apres=80, convertir=False))
 
     def paragraphe(self, texte: str = "", gras: bool = False, italique: bool = False,
-                   taille: int = 20, couleur: str = "0F172A", puce: bool = False) -> None:
+                   taille: int = 20, couleur: str = "0F172A", puce: bool = False,
+                   souligne: bool = False, alignement: str = "left") -> None:
         self._corps.append(self._p(("- " if puce else "") + texte, taille=taille, gras=gras,
-                                   italique=italique, couleur=couleur, retrait=360 if puce else 0))
+                                   italique=italique, couleur=couleur,
+                                   retrait=360 if puce else 0, souligne=souligne,
+                                   alignement=alignement))
 
     def encadre(self, texte: str, fond: str = "DBEAFE", couleur: str = "0F172A") -> None:
         self._corps.append(self._p(texte, taille=20, gras=True, couleur=couleur, fond=fond,
@@ -107,12 +165,23 @@ class DocxBuilder:
         self._corps.append(self._p("", taille=8))
 
     def image(self, png: bytes, largeur_cm: float = 16.0, hauteur_cm: Optional[float] = None,
-              legende: str = "") -> None:
-        largeur_px, hauteur_px = _dimensions_png(png)
+              legende: str = "") -> bool:
+        """Pose une image (PNG ou JPEG). Renvoie si elle a pu être reprise.
+
+        Les graphiques que l'application dessine sont des PNG ; une photo de
+        terrain apportée par l'utilisateur est le plus souvent un JPEG. Un
+        fichier d'un autre format ne fait rien apparaître, et l'appelant le dit.
+        """
+        from . import images as mod_images
+
+        decrite = mod_images.lire(png)
+        if decrite is None:
+            return False
+        largeur_px, hauteur_px = decrite.largeur, decrite.hauteur
         if hauteur_cm is None:
             hauteur_cm = largeur_cm * hauteur_px / max(largeur_px, 1)
         idx = len(self._images) + 1
-        nom = f"image{idx}.png"
+        nom = f"image{idx}.{'jpeg' if decrite.format == 'jpeg' else 'png'}"
         self._images.append((nom, png))
         rid = f"rIdImg{idx}"
         cx, cy = int(largeur_cm * EMU_PAR_CM), int(hauteur_cm * EMU_PAR_CM)
@@ -130,13 +199,15 @@ class DocxBuilder:
         if legende:
             self._corps.append(self._p(legende, taille=16, italique=True, couleur="475569",
                                        alignement="center", espace_apres=160))
+        return True
 
     # -- primitives --------------------------------------------------------
     @staticmethod
     def _p(texte: str, taille: int = 20, gras: bool = False, italique: bool = False,
            couleur: str = "0F172A", fond: Optional[str] = None, alignement: str = "left",
            espace_avant: int = 0, espace_apres: int = 60, retrait: int = 0,
-           bordure_bas: bool = False, convertir: bool = True) -> str:
+           bordure_bas: bool = False, convertir: bool = True, souligne: bool = False,
+           niveau: Optional[int] = None) -> str:
         # convertir=False pour les titres : la numérotation « 1.1 » garde son point.
         props = [f'<w:spacing w:before="{espace_avant}" w:after="{espace_apres}"/>']
         if alignement != "left":
@@ -147,8 +218,12 @@ class DocxBuilder:
             props.append(f'<w:shd w:val="clear" w:fill="{fond}"/>')
         if bordure_bas:
             props.append('<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="BFDBFE"/></w:pBdr>')
+        if niveau is not None:
+            props.append(f'<w:outlineLvl w:val="{niveau}"/>')
         rpr = f'<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="{taille}"/>'\
-              f'<w:color w:val="{couleur}"/>' + ("<w:b/>" if gras else "") + ("<w:i/>" if italique else "") + "</w:rPr>"
+              f'<w:color w:val="{couleur}"/>' + ("<w:b/>" if gras else "") \
+              + ("<w:i/>" if italique else "") \
+              + ('<w:u w:val="single"/>' if souligne else "") + "</w:rPr>"
         contenu = ""
         for i, morceau in enumerate(texte.split("\n")):
             if i:
@@ -163,8 +238,9 @@ class DocxBuilder:
             '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" '
             'w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'
         )
+        corps = "".join(self._corps).replace(self._MARQUE_SOMMAIRE, self._xml_sommaire())
         document = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                    f'<w:document {W_NS}><w:body>{"".join(self._corps)}{section}</w:body></w:document>')
+                    f'<w:document {W_NS}><w:body>{corps}{section}</w:body></w:document>')
         rels = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">']
         for i, (nom, _) in enumerate(self._images, start=1):
@@ -177,6 +253,7 @@ class DocxBuilder:
                  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                  '<Default Extension="xml" ContentType="application/xml"/>'
                  '<Default Extension="png" ContentType="image/png"/>'
+                 '<Default Extension="jpeg" ContentType="image/jpeg"/>'
                  '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.'
                  'wordprocessingml.document.main+xml"/>'
                  '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.'

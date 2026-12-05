@@ -6,17 +6,19 @@ from typing import List
 
 import flet as ft
 
-from ...core import hydro, rainfall, simulation
+from ...core import hydro, hydrogrammes as hg, rainfall, simulation
+from ...core.model import LIBELLES_SCENARIOS
 from ...reports import charts
 from .. import graphiques, theme
-from ..composants import panneau_amont
+from ..composants import barre_ouvrage
 from .base import Vue
 
 
 class VueBassin(Vue):
-    titre = "Bassin"
+    exige_ouvrage = True
+    titre = "Bassin réel"
     icone = ft.Icons.WATER_DAMAGE
-    sous_titre = "Ouvrage encodé et simulation"
+    sous_titre = "Ouvrage tel qu'il sera construit · simulation"
 
     # ------------------------------------------------------------ formulaire
     def _formulaire(self) -> ft.Control:
@@ -33,17 +35,27 @@ class VueBassin(Vue):
             p.hauteur_charge_m = v
             self.etat.invalider()
 
+        def maj_k(v: float) -> None:
+            # Zéro (ou champ vidé) rend la main au dimensionnement : reprendre
+            # son hypothèse doit rester possible sans être imposé.
+            b.k_infiltration_ms = v if v > 0 else None
+            self.etat.invalider()
+
         return ft.ResponsiveRow(
             [
                 theme.champ_nombre("Volume tampon total", b.volume_total_m3, maj("volume_total_m3"),
                                    "m³", "jusqu'au trop-plein", on_valide=self.maj_resultats,
-                                   col={"xs": 12, "sm": 6, "md": 3}),
+                                   col={"xs": 12, "sm": 6, "md": 3},
+                                   domaine="volume_total_m3"),
                 theme.champ_nombre("Volume sous l'ajutage", b.volume_sous_ajutage_m3,
                                    maj("volume_sous_ajutage_m3"), "m³", "volume mort",
-                                   on_valide=self.maj_resultats, col={"xs": 12, "sm": 6, "md": 3}),
-                theme.champ_nombre("Surface de dispersion", b.surface_dispersion_m2,
-                                   maj("surface_dispersion_m2"), "m²", "fond infiltrant",
-                                   on_valide=self.maj_resultats, col={"xs": 12, "sm": 6, "md": 3}),
+                                   on_valide=self.maj_resultats, col={"xs": 12, "sm": 6, "md": 3},
+                                   domaine="volume_sous_ajutage_m3"),
+                theme.champ_nombre("Surface d'infiltration", b.surface_dispersion_m2,
+                                   maj("surface_dispersion_m2"), "m²",
+                                   "fond infiltrant de l'ouvrage construit",
+                                   on_valide=self.maj_resultats, col={"xs": 12, "sm": 6, "md": 3},
+                                   domaine="surface_dispersion_m2"),
                 *theme.champs_convertis(
                     "Débit d'ajutage", "l/s", b.debit_ajutage_ls,
                     "soit", "l/s/ha",
@@ -52,38 +64,91 @@ class VueBassin(Vue):
                     aide_a="orifice calibré",
                     aide_b=f"rapporté aux {p.aire_raccordee_m2:.0f} m² raccordés",
                     indisponible_b="encodez d'abord les surfaces incidentes",
-                    decimales_a=3, decimales_b=2,
+                    decimales_a=3, decimales_b=2, domaine="debit_ajutage_ls",
+                    col_a={"xs": 12, "sm": 6, "md": 3}, col_b={"xs": 12, "sm": 6, "md": 3}),
+                *theme.champs_convertis(
+                    "Vitesse d'infiltration K", "m/s", p.k_bassin_ms,
+                    "soit", "mm/h", 3600000.0, maj_k, on_valide=self.maj_resultats,
+                    aide_a=("essai en fond de fouille" if b.k_propre else
+                            ("K du sol de l'ouvrage · 0 pour y revenir" if self.mode
+                             else "repris du dimensionnement · 0 pour y revenir")),
+                    aide_b="équivalent, modifiable aussi",
+                    decimales_a=8, decimales_b=2, domaine="k_infiltration_ms",
                     col_a={"xs": 12, "sm": 6, "md": 3}, col_b={"xs": 12, "sm": 6, "md": 3}),
                 theme.champ_nombre("Charge sur l'ajutage", p.hauteur_charge_m, maj_charge, "m",
                                    "axe de l'orifice → trop-plein", on_valide=self.maj_resultats,
-                                   col={"xs": 12, "sm": 6, "md": 3}),
+                                   col={"xs": 12, "sm": 6, "md": 3},
+                                   domaine="hauteur_charge_m"),
             ],
             spacing=12,
             run_spacing=12,
         )
 
     def _reprendre(self, _=None) -> None:
+        ouvrage = self.etat.ouvrage
+        if ouvrage.existant:
+            # Un ouvrage existant se vérifie, il ne se redimensionne pas.
+            self.notifier(f"« {ouvrage.nom} » est un ouvrage existant : il ne se redimensionne "
+                          "pas. Décochez « Ouvrage existant » dans l'onglet Réseau pour le "
+                          "reprendre.", "alerte")
+            return
         self.etat.reprendre_dimensionnement()
         self.rafraichir()
-        self.notifier("Ouvrage pré-rempli à partir du scénario retenu.", "succes")
+        self.notifier(theme.fr(
+            f"Ouvrage projeté pré-rempli à partir du scénario retenu : "
+            f"{self.etat.bassin.volume_total_m3:.1f} m³, exutoires du scénario."), "succes")
 
     # ------------------------------------------------------------- résultats
+    def _ce_qui_manque(self) -> str:
+        """Ce qui empêche la simulation, et seulement cela."""
+        manque = []
+        if self.etat.bassin.volume_total_m3 <= 0:
+            manque.append("le volume tampon de l'ouvrage (ou « Reprendre le dimensionnement »)")
+        if not self.etat.projet.a_un_apport:
+            manque.append("au moins une surface dans l'onglet Bassins versants")
+        return "Pour lancer la simulation, encodez " + " et ".join(manque) + "."
+
     def resultats(self) -> List[ft.Control]:
         p = self.etat.projet
         b = self.etat.bassin
-        q_inf = simulation.debit_infiltration_ls(b.surface_dispersion_m2, p.k_infiltration_ms,
+        q_inf = simulation.debit_infiltration_ls(b.surface_dispersion_m2, p.k_bassin_ms,
                                                  p.coef_securite_infiltration)
+        # Le bandeau doit rester une addition juste : quand le volume mort dépasse
+        # le volume total, « 8,1 = 10,0 + 0,0 » n'est pas une approximation, c'est
+        # une contrevérité affichée à l'utilisateur.
+        if b.volume_total_m3 <= 0:
+            # « 0,0 m³ = 20,0 m³ sous l'ajutage + 0,0 m³ au-dessus » : fausse
+            # addition, sur un ouvrage qui n'est pas encore encodé.
+            volumes = theme.etiquette(
+                "Volume tampon total non encodé"
+                + (f" ({theme.nombre(b.volume_sous_ajutage_m3, 1)} m³ prévus sous l'ajutage)"
+                   if b.volume_sous_ajutage_m3 > 0 else ""),
+                theme.GRIS, theme.GRIS_CLAIR, ft.Icons.STACKED_LINE_CHART)
+        elif b.ajutage_au_dessus_du_trop_plein:
+            volumes = theme.etiquette(
+                f"Volume sous l'ajutage {theme.nombre(b.volume_sous_ajutage_m3, 1)} m³ "
+                f"supérieur au volume tampon total {theme.nombre(b.volume_total_m3, 1)} m³ : "
+                "orifice au-dessus du trop-plein",
+                theme.ROUGE, theme.ROUGE_CLAIR, ft.Icons.ERROR)
+        else:
+            volumes = theme.etiquette(
+                f"Volume tampon total {theme.nombre(b.volume_total_m3, 1)} m³ = "
+                f"{theme.nombre(b.volume_sous_ajutage_m3, 1)} m³ sous l'ajutage + "
+                f"{theme.nombre(b.volume_tampon_m3, 1)} m³ au-dessus",
+                theme.BLEU, theme.BLEU_CLAIR, ft.Icons.STACKED_LINE_CHART)
         entete = ft.Row(
             [
-                theme.etiquette(
-                    f"Volume tampon total {b.volume_total_m3:.1f} m³ = "
-                    f"{b.volume_sous_ajutage_m3:.1f} m³ sous l'ajutage + "
-                    f"{b.volume_tampon_m3:.1f} m³ au-dessus",
-                                theme.BLEU, theme.BLEU_CLAIR, ft.Icons.STACKED_LINE_CHART),
-                theme.etiquette(f"Q infiltration = {q_inf:.3f} l/s", theme.VERT, theme.VERT_CLAIR,
+                volumes,
+                theme.etiquette(f"Q infiltration = {theme.nombre(q_inf, 3)} l/s", theme.VERT, theme.VERT_CLAIR,
                                 ft.Icons.WATER_DROP),
-                theme.etiquette(f"Q total = {q_inf + b.debit_ajutage_ls:.3f} l/s", theme.GRIS,
-                                theme.GRIS_CLAIR, ft.Icons.CALL_MERGE),
+                # Un orifice au-dessus du trop-plein ne débite jamais : l'annoncer
+                # dans le débit total contredirait, sur la même ligne, le bandeau
+                # rouge qui vient de le dire, et surtout le calcul.
+                theme.etiquette(
+                    (f"Q total = {theme.nombre(q_inf, 3)} l/s · ajutage hors service"
+                     if b.ajutage_au_dessus_du_trop_plein
+                     else f"Q total = {theme.nombre(q_inf + b.debit_ajutage_ls, 3)} l/s"),
+                    theme.GRIS, theme.GRIS_CLAIR, ft.Icons.CALL_MERGE),
             ],
             wrap=True,
             spacing=8,
@@ -93,8 +158,7 @@ class VueBassin(Vue):
         if not self.etat.bassin_valide:
             return [
                 entete,
-                theme.message("Encodez un volume tampon et au moins une surface incidente "
-                              "pour lancer la simulation.", "info"),
+                theme.message(self._ce_qui_manque(), "info"),
             ]
 
         sim = self.etat.simulation
@@ -103,11 +167,14 @@ class VueBassin(Vue):
             [
                 ft.Container(theme.tuile(f"{sim.volume_max_m3:.1f}", "Volume stocké maximum", "m³",
                                          couleur, ft.Icons.WATER), col={"xs": 12, "sm": 6, "md": 3}),
-                ft.Container(theme.tuile(f"{sim.taux_remplissage * 100:.0f}", "Taux de remplissage", "%",
+                ft.Container(theme.tuile(sim.taux_remplissage_texte, "Taux de remplissage", "%",
                                          couleur, ft.Icons.PERCENT), col={"xs": 12, "sm": 6, "md": 3}),
-                ft.Container(theme.tuile(theme.nombre(sim.temps_vidange_h, 1), "Temps de vidange après la pluie", "h",
+                ft.Container(theme.tuile(sim.temps_vidange_h_texte,
+                                         sim.libelle_vidange, "",
                                          theme.ARDOISE, ft.Icons.TIMELAPSE,
-                                         f"maximum admis : {p.temps_vidange_max_h:.0f} h"),
+                                         f"maximum admis : {p.temps_vidange_max_h:.0f} h"
+                                         + (f" · {sim.debut_vidange_texte}"
+                                            if sim.debut_vidange_texte else "")),
                              col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(f"{sim.volume_debordement_m3:.2f}", "Volume débordé", "m³",
                                          theme.ROUGE if sim.debordement else theme.GRIS,
@@ -134,12 +201,24 @@ class VueBassin(Vue):
         )
 
         avis: List[ft.Control] = []
+        amonts = self.etat.systeme.amonts_directs(self.etat.ouvrage.id)
+        if amonts:
+            avis.append(theme.message(
+                theme.fr(
+                    "Apport des bassins d'orage amont ("
+                    + ", ".join(f"« {o.nom} »" for o in amonts)
+                    + f") : {sim.volume_amont_m3:.1f} m³ sous la pluie simulée "
+                      f"({hydro.formater_duree(sim.duree_pluie_min)}), pointe "
+                      f"{sim.q_amont_max_ls:.2f} l/s. " + sim.commentaire_amont
+                      + (" Les raccordements se règlent dans la sous-plaquette « Réseau »."
+                         if self.mode else
+                         " Les raccordements se règlent dans l'onglet « Réseau ».")), "info"))
         if sim.debordement:
             avis.append(theme.message(
                 f"Le bassin déborde de {sim.volume_debordement_m3:.2f} m³ pour la pluie de projet "
                 f"({p.periode_retour} ans). Augmentez le volume, la surface de dispersion "
                 "ou le débit d'ajutage.", "erreur"))
-        elif sim.taux_remplissage > 0.95:
+        elif sim.taux_remplissage > simulation.SEUIL_LIMITE:
             avis.append(theme.message(
                 "L'ouvrage est rempli à plus de 95 % : il n'y a pratiquement pas de marge.", "alerte"))
         else:
@@ -148,15 +227,33 @@ class VueBassin(Vue):
                 "de réserve.", "succes"))
         if sim.temps_vidange_h > p.temps_vidange_max_h:
             avis.append(theme.message(
-                f"Temps de vidange de {sim.temps_vidange_h:.1f} h supérieur au maximum admis "
-                f"({p.temps_vidange_max_h:.0f} h).", "alerte"))
+                f"Temps de vidange de {theme.duree_h(sim.temps_vidange_h)} supérieur au "
+                f"maximum admis ({p.temps_vidange_max_h:.0f} h)"
+                + (f", {sim.precision_vidange}." if sim.vidange_apres_ruissellement else "."),
+                "alerte"))
+        if sim.note_volume_mort:
+            avis.append(theme.message(sim.note_volume_mort, "info"))
+        # Le pont avec le dimensionnement : l'ouvrage minimal du scénario, et ce
+        # qui en sépare l'ouvrage projeté.
+        fiche = self.etat.fiche(self.etat.ouvrage.id)
+        if fiche is not None and fiche.minimum_defini and not self.mode:
+            if fiche.note_ouvrage_projete:
+                avis.append(theme.message(fiche.note_ouvrage_projete, "info"))
+            else:
+                avis.append(theme.message(
+                    theme.fr(f"Ouvrage minimal du dimensionnement (scénario "
+                             f"« {LIBELLES_SCENARIOS[self.etat.ouvrage.scenario]} ») : "
+                             f"{fiche.volume_minimal_m3:.1f} m³ ; l'ouvrage projeté en suit les "
+                             f"hypothèses."), "info"))
 
         return [
             entete,
-            theme.section("Simulation de l'événement critique",
+            theme.section("Simulation de l'ouvrage" if self.mode else
+                          "Simulation de l'ouvrage projeté",
                           ft.Column([details, tuiles] + avis, spacing=14),
                           ft.Icons.SCIENCE,
-                          "Pluie de projet à intensité constante, durée la plus défavorable"),
+                          "Tel qu'il est encodé, sous la pluie de projet la plus défavorable "
+                          "pour lui (intensité constante)"),
             theme.section("Remplissage et vidange",
                           ft.Column(
                               [
@@ -166,8 +263,6 @@ class VueBassin(Vue):
                               ],
                               spacing=10),
                           ft.Icons.SHOW_CHART),
-            theme.section("Bassin d'orage amont", self._panneau_amont(), ft.Icons.MERGE,
-                          "Ouvrage situé en amont qui se déverse dans celui-ci"),
             theme.section("Simuler une ou plusieurs pluies", self._simulateur_manuel(), ft.Icons.TUNE,
                           "Cochez les durées à comparer, puis lancez la simulation"),
         ]
@@ -175,23 +270,30 @@ class VueBassin(Vue):
     def construire(self) -> List[ft.Control]:
         self.zone.controls = self.resultats()
         return [
+            self.bloc_derive(lambda: barre_ouvrage(self)),
             theme.section(
-                "Caractéristiques de l'ouvrage",
+                "Ouvrage existant figé — caractéristiques réelles"
+                if self.mode == "dimensionnement" else "Caractéristiques de l'ouvrage",
                 ft.Column(
                     [
                         self._formulaire(),
                         ft.Row(
-                            [
+                            ([] if self.mode else [
                                 theme.bouton_secondaire("Reprendre le dimensionnement",
                                                         ft.Icons.DOWNLOAD_DONE, self._reprendre),
+                            ]) + [
                                 theme.bouton_secondaire("Recalculer", ft.Icons.REFRESH,
                                                         lambda _: self.maj_resultats()),
                             ],
                             wrap=True,
                             spacing=10,
                         ),
-                        ft.Text("« Reprendre le dimensionnement » pré-remplit l'ouvrage à partir du "
-                                "scénario retenu (+5 % de marge).", size=11.5, color=theme.GRIS),
+                    ] + ([] if self.mode else [
+                        ft.Text("« Reprendre le dimensionnement » donne à l'ouvrage projeté les "
+                                "exutoires du scénario retenu et son volume minimal + 10 % "
+                                "(davantage si de l'eau reste sous l'axe de l'ajutage).",
+                                size=11.5, color=theme.GRIS, no_wrap=False),
+                    ]) + [
                     ],
                     spacing=14,
                 ),
@@ -208,8 +310,8 @@ class VueBassin(Vue):
             titre="Niveau de remplissage du bassin",
             axe_x="Temps [min]",
             axe_y="Volume stocké [m³]",
-            series=[charts.Serie("Volume stocké", [(p.t_min, p.volume_m3) for p in sim.pas],
-                                 charts.BLEU, aire=True)],
+            series=charts.couper([charts.Serie("Volume stocké", hg.courbe_volume(sim),
+                                 charts.BLEU, aire=True)], charts.fenetre_simulation(sim)),
             reperes=[charts.Repere(b.volume_total_m3, theme.nombre(b.volume_total_m3, 1, "m³ de capacité"), charts.ROUGE)],
         )
         if b.volume_sous_ajutage_m3 > 0:
@@ -224,15 +326,11 @@ class VueBassin(Vue):
             titre="Débits entrant et sortant",
             axe_x="Temps [min]",
             axe_y="Débit [l/s]",
-            series=charts.series_debits(sim),
+            series=charts.couper(charts.series_debits(sim), charts.fenetre_simulation(sim)),
         )
         g.reperes.append(charts.Repere(sim.duree_pluie_min, "Fin de la pluie", charts.GRIS,
                                        vertical=True))
         return g
-
-    # ------------------------------------------------- bassin d'orage amont
-    def _panneau_amont(self) -> ft.Control:
-        return panneau_amont(self)
 
     # ----------------------------------------------------- simulation manuelle
     def _durees_choisies(self) -> List[float]:
@@ -342,14 +440,14 @@ class VueBassin(Vue):
         """Tableau comparatif des durées simulées, puis courbe de la plus défavorable."""
         lignes = []
         for duree, hauteur, res in resultats:
-            couleur, fond = theme.COULEURS_STATUT[res.statut]
+            couleur, fond = theme.COULEURS_STATUT.get(res.statut, (theme.GRIS, theme.GRIS_CLAIR))
             lignes.append(
                 ft.DataRow(cells=[
                     ft.DataCell(ft.Text(hydro.formater_duree(duree), size=12,
                                         weight=ft.FontWeight.W_600)),
                     ft.DataCell(ft.Text(theme.nombre(hauteur, 1), size=12)),
                     ft.DataCell(ft.Text(theme.nombre(res.volume_max_m3, 1), size=12)),
-                    ft.DataCell(ft.Text(theme.nombre(res.taux_remplissage * 100, 0), size=12)),
+                    ft.DataCell(ft.Text(res.taux_remplissage_texte, size=12)),
                     ft.DataCell(ft.Text(theme.nombre(res.volume_debordement_m3, 2), size=12,
                                         color=theme.ROUGE if res.debordement else None)),
                     ft.DataCell(ft.Text(res.temps_vidange_h_texte, size=12)),
@@ -376,7 +474,7 @@ class VueBassin(Vue):
         amont = pire[2].volume_amont_m3
         if amont > 0:
             controles.append(theme.etiquette(
-                f"Apport du bassin amont : {theme.nombre(amont, 1)} m³ "
+                f"Apport des bassins d'orage amont : {theme.nombre(amont, 1)} m³ "
                 f"(pointe {theme.nombre(pire[2].q_amont_max_ls, 2)} l/s)",
                 theme.BLEU, theme.BLEU_CLAIR, ft.Icons.MERGE))
         controles.append(ft.Text(

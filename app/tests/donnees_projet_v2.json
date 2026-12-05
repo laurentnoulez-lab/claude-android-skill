@@ -1,0 +1,90 @@
+{
+  "application": "HydroBassin",
+  "version": 1,
+  "projet": {
+    "commune_ins": "63013",
+    "commune_nom": "Bütgenbach",
+    "periode_retour": 25,
+    "source_pluie": "montana",
+    "surface_reference_m2": 2000.0,
+    "surfaces": [
+      {
+        "libelle": "Forêts, bois",
+        "coefficient": 0.05,
+        "aire_m2": 0.0,
+        "note": ""
+      },
+      {
+        "libelle": "Prairies, jardins, zones enherbées",
+        "coefficient": 0.15,
+        "aire_m2": 500.0,
+        "note": ""
+      },
+      {
+        "libelle": "Champs cultivés, landes, bruyères",
+        "coefficient": 0.25,
+        "aire_m2": 0.0,
+        "note": ""
+      },
+      {
+        "libelle": "Dalles gazon, toitures vertes",
+        "coefficient": 0.4,
+        "aire_m2": 0.0,
+        "note": ""
+      },
+      {
+        "libelle": "Terres battues, chemins de terre",
+        "coefficient": 0.5,
+        "aire_m2": 0.0,
+        "note": ""
+      },
+      {
+        "libelle": "Pavés à joints écartés, pavés drainants",
+        "coefficient": 0.7,
+        "aire_m2": 0.0,
+        "note": ""
+      },
+      {
+        "libelle": "Allées pavées, trottoirs, graviers compactés",
+        "coefficient": 0.9,
+        "aire_m2": 0.0,
+        "note": ""
+      },
+      {
+        "libelle": "Toitures, routes, plans d'eau, surfaces imperméables",
+        "coefficient": 1.0,
+        "aire_m2": 1500.0,
+        "note": ""
+      }
+    ],
+    "k_infiltration_ms": 1e-05,
+    "coef_securite_infiltration": 2.0,
+    "surface_infiltration_m2": 120.0,
+    "debit_ajutage_ls": 1.0,
+    "debit_ajutage_specifique_ls_ha": null,
+    "temps_vidange_max_h": 48.0,
+    "bassin": {
+      "volume_total_m3": 90.0,
+      "volume_sous_ajutage_m3": 10.0,
+      "surface_dispersion_m2": 120.0,
+      "debit_ajutage_ls": 1.0
+    },
+    "amont": {
+      "actif": false,
+      "surface_bv_m2": 0.0,
+      "coef_ruissellement": 0.9,
+      "debit_ajutage_ls": 0.0,
+      "surface_dispersion_m2": 0.0,
+      "k_infiltration_ms": 1e-05,
+      "volume_temporisation_m3": 0.0,
+      "inclure_bv_dans_ajutage": false
+    },
+    "hauteur_charge_m": 1.0,
+    "coef_debit_orifice": 0.6,
+    "nom_projet": "Lotissement Les Sources",
+    "auteur": "Bureau d'études",
+    "localisation": "Rue du Moulin 12",
+    "remarques": "Exemple fourni avec l'application."
+  },
+  "scenario": "mixte"
+}

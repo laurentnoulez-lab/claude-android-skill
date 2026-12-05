@@ -7,6 +7,7 @@ from typing import List, Optional, Tuple
 
 import flet as ft
 
+from ..core.hydro import formater_duree
 from ..reports import charts
 from . import theme
 
@@ -16,33 +17,87 @@ def _couleur(c: charts.Couleur) -> str:
 
 
 def _etiquettes_x(g: charts.Graphique, xmin: float, xmax: float, log: bool) -> List[ft.ChartAxisLabel]:
-    duree = g.axe_x.lower().startswith(("durée", "duree", "temps"))
-    valeurs: List[float] = []
-    if log:
-        d = 10 ** math.floor(math.log10(max(10 ** xmin, 1e-9)))
-        while d <= 10 ** xmax * 10:
-            for m in (1, 3):
-                v = d * m
-                if 10 ** xmin <= v <= 10 ** xmax:
-                    valeurs.append(v)
-            d *= 10
-    else:
-        valeurs = charts.graduations(xmin, xmax, 5)
-    etiquettes = []
-    for v in valeurs:
-        texte = charts.format_duree_courte(v) if duree else charts.format_nombre(v)
-        etiquettes.append(
-            ft.ChartAxisLabel(
-                value=math.log10(v) if log else v,
-                label=ft.Container(ft.Text(texte, size=10, color=theme.GRIS), padding=ft.padding.only(top=6)),
-            )
+    """Étiquettes d'un axe linéaire, posées par le graphique lui-même.
+
+    Flet ne dessine une étiquette que si sa position tombe exactement sur un
+    multiple de son pas (1 par défaut) : les graduations de temps, en minutes
+    entières, s'y prêtent. L'axe logarithmique, lui, a sa propre rangée.
+    """
+    ticks, libelles = charts.graduations_x(g, xmin, xmax, 6)
+    return [
+        ft.ChartAxisLabel(
+            value=v,
+            label=ft.Container(ft.Text(texte, size=10, color=theme.GRIS),
+                               padding=ft.padding.only(top=6)),
         )
-    return etiquettes
+        for v, texte in zip(ticks, libelles)
+    ]
 
 
-def _bulle(nom: str, valeur: float) -> str:
-    """Info-bulle d'un point de courbe, à la française."""
-    return f"{nom} : {theme.nombre(valeur, 2)}"
+def _pas_x(g: charts.Graphique, xmin: float, xmax: float) -> Optional[float]:
+    """Pas des graduations, imposé au graphique.
+
+    Sans lui, Flet choisit son propre pas (200, 500…) et n'affiche que les
+    étiquettes qui tombent dessus : avec des graduations de temps (240, 480…),
+    seule « 0min » restait. Le pas des graduations fait tomber chacune juste.
+    """
+    ticks, _ = charts.graduations_x(g, xmin, xmax, 6)
+    if len(ticks) < 2:
+        return None
+    return ticks[1] - ticks[0]
+
+
+def _rangee_log(g: charts.Graphique, xmin: float, xmax: float, marge_gauche: int,
+                marge_droite: int) -> ft.Control:
+    """Graduations d'un axe logarithmique, sous le graphique.
+
+    Sur un axe en log10, aucune graduation ne tombe sur un multiple exact du pas
+    de Flet : seule la première s'affichait (« 10min »), et la courbe du volume
+    selon la durée de pluie ne se lisait qu'au survol. Chaque étiquette occupe
+    ici une part de la largeur proportionnelle à l'écart logarithmique, ce qui
+    la place sous sa graduation quelle que soit la taille de l'écran.
+    """
+    ticks, libelles = charts.graduations_x(g, 10 ** xmin, 10 ** xmax, 6)
+    positions = [math.log10(v) for v in ticks]
+    morceaux: List[ft.Control] = []
+    depart = int(round((positions[0] - xmin) * 1000)) if positions else 0
+    if depart > 0:
+        morceaux.append(ft.Container(expand=depart))
+    for i, (p, texte) in enumerate(zip(positions, libelles)):
+        suivant = positions[i + 1] if i + 1 < len(positions) else xmax
+        morceaux.append(ft.Container(
+            ft.Container(ft.Text(texte, size=10, color=theme.GRIS, no_wrap=True,
+                                 overflow=ft.TextOverflow.VISIBLE),
+                         offset=ft.Offset(-0.5, 0)),
+            expand=max(int(round((suivant - p) * 1000)), 1),
+            alignment=ft.alignment.center_left))
+    return ft.Container(ft.Row(morceaux, spacing=0),
+                        padding=ft.padding.only(left=marge_gauche, right=marge_droite, top=2))
+
+
+def _intitule_et_unite(axe_x: str) -> Tuple[str, str]:
+    """« Charge [m] » → (« Charge », « m ») ; « Durée de pluie » → (idem, «  »)."""
+    intitule, _, reste = axe_x.partition("[")
+    return intitule.strip(), reste.rstrip("]").strip()
+
+
+def _bulle(nom: str, x: float, y: float, axe_x: str, axe_y: str = "") -> str:
+    """Info-bulle d'un point : son ordonnée, et l'abscisse qui lui correspond.
+
+    Lire une valeur sur une courbe ne sert à rien sans savoir à quel instant
+    elle se produit : le pic de remplissage d'un bassin s'interprète par l'heure
+    où il tombe. L'abscisse d'un axe de temps se donne en min, h ou j plutôt
+    qu'en minutes brutes, comme partout ailleurs dans l'application.
+    """
+    intitule, unite = _intitule_et_unite(axe_x)
+    if charts.axe_est_temporel(axe_x):
+        abscisse = formater_duree(x)
+    else:
+        abscisse = f"{charts.format_nombre(x)} {unite}".strip()
+    # L'unité de l'ordonnée : « 44,00 » seul ne dit pas s'il s'agit de m³ ou de l/s.
+    unite_y = _intitule_et_unite(axe_y)[1] if axe_y else ""
+    valeur = f"{theme.nombre(y, 2)} {unite_y}".strip()
+    return theme.fr(f"{nom} : {valeur} — {intitule} : {abscisse}")
 
 
 def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
@@ -69,7 +124,8 @@ def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
                 # Sans info-bulle explicite, Flet affiche la valeur brute, avec un
                 # point décimal.
                 data_points=[
-                    ft.LineChartDataPoint(tx(x), round(y, 3), tooltip=_bulle(s.nom, y))
+                    ft.LineChartDataPoint(tx(x), round(y, 3), tooltip=_bulle(s.nom, x, y, g.axe_x,
+                                                                          g.axe_y))
                     for x, y in s.points
                 ],
                 color=_couleur(s.couleur),
@@ -116,7 +172,9 @@ def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
             ],
             labels_size=44,
         ),
-        bottom_axis=ft.ChartAxis(labels=_etiquettes_x(g, xmin, xmax, log), labels_size=34),
+        bottom_axis=(ft.ChartAxis(show_labels=False, labels_size=0) if log else
+                     ft.ChartAxis(labels=_etiquettes_x(g, xmin, xmax, log), labels_size=34,
+                                  labels_interval=_pas_x(g, xmin, xmax))),
         tooltip_bgcolor=ft.Colors.with_opacity(0.9, ft.Colors.INVERSE_SURFACE),
     )
 
@@ -142,14 +200,15 @@ def construire(g: charts.Graphique, hauteur: int = 300) -> ft.Control:
     entete.append(
         ft.Row(
             [ft.Text(g.axe_y, size=11, color=theme.GRIS),
-             ft.Text(g.axe_x, size=11, color=theme.GRIS)],
+             ft.Text(charts.intitule_axe_x(g.axe_x), size=11, color=theme.GRIS)],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         )
     )
-    return ft.Column(
-        entete + [ft.Container(graphique, height=hauteur, padding=ft.padding.only(top=6, right=8)), legende],
-        spacing=6,
-    )
+    corps: List[ft.Control] = [ft.Container(graphique, height=hauteur,
+                                            padding=ft.padding.only(top=6, right=8))]
+    if log:
+        corps.append(_rangee_log(g, xmin, xmax, marge_gauche=44, marge_droite=8))
+    return ft.Column(entete + corps + [legende], spacing=6)
 
 
 def image_png(g: charts.Graphique, largeur: int = 900, hauteur: int = 420) -> ft.Control:

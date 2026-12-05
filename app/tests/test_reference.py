@@ -60,20 +60,26 @@ def _restitution_amont(hauteur_mm, duree_min, s_pond, q_inf, q_aj, v_cap, n, dt)
 
 
 def simuler_naivement(hauteur_mm, duree_min, s_pond, q_inf, q_aj, v_sous, v_cap,
-                      horizon_min, amont=None, dt=0.05):
+                      horizon_min, amont=None, dt=0.05, plan_d_eau=False):
     """Renvoie (volume maximal, instant de retour à vide, volume débordé).
 
     Seule subtilité, et c'est celle qui a coûté cher : **l'ajutage surélevé ne
     débite que ce qui se tient au-dessus de son axe**. Sous l'axe l'orifice est
     hors d'eau, il ne laisse rien passer, et seul le fond infiltre.
+
+    ``plan_d_eau`` : ouvrage construit étanche à ajutage surélevé. Rien ne vide
+    le volume sous l'axe ; il est donc en eau quand la pluie commence, et
+    l'ouvrage est « vide » de retour au niveau de l'axe.
     """
+    permanent = plan_d_eau and v_sous > 0 and q_inf <= 0
     n = int(horizon_min / dt) + 1
     v_in = hauteur_mm * s_pond / 1000.0
     q_direct = v_in * 1000.0 / (duree_min * 60.0) if duree_min > 0 else 0.0
     apport = (_restitution_amont(hauteur_mm, duree_min, *amont, n, dt)
               if amont else [0.0] * n)
 
-    v = 0.0
+    v = v_sous if permanent else 0.0
+    vide = v_sous if permanent else 0.0
     v_max = 0.0
     v_deborde = 0.0
     t_vide = None
@@ -89,7 +95,7 @@ def simuler_naivement(hauteur_mm, duree_min, s_pond, q_inf, q_aj, v_sous, v_cap,
             v_deborde += v - v_cap
             v = v_cap
         v_max = max(v_max, v)
-        if t_vide is None and t > duree_min and v <= 1e-6:
+        if t_vide is None and t > duree_min and v <= vide + 1e-6:
             t_vide = t + dt
     return v_max, t_vide, v_deborde
 
@@ -148,7 +154,7 @@ class ComparaisonAuModeleNaif(unittest.TestCase):
             v_ref, t_vide, deb_ref = simuler_naivement(
                 sim.hauteur_pluie_mm, sim.duree_pluie_min, projet.aire_ponderee_m2,
                 sim.q_infiltration_ls, sim.q_ajutage_ls, projet.bassin.volume_sous_ajutage_m3,
-                projet.bassin.volume_total_m3, horizon, amont)
+                projet.bassin.volume_total_m3, horizon, amont, plan_d_eau=True)
             with self.subTest(grandeur="V max simulation"):
                 self.assertLessEqual(abs(sim.volume_max_m3 - v_ref) / max(v_ref, 1.0),
                                      self.TOL_VOLUME)

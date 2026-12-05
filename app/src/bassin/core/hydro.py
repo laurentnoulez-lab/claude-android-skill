@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from . import rainfall
 from .model import (
@@ -25,7 +25,6 @@ from .model import (
     SCENARIO_SEUIL,
     SCENARIO_TEMPORISATION,
     debit_infiltration_ls,
-    surface_infiltration_requise_m2,
     LIBELLES_SCENARIOS,
     POURCENTAGE_SURFACE_INFILTRATION_LIMITE,
 )
@@ -147,8 +146,13 @@ def volume_pointe_amont(projet: Projet, duree_min: float, hauteur_mm: float,
 
     if duree_min <= 0:
         return 0.0
-    apport = simulation.hydrogramme_amont(projet, hauteur_mm, duree_min)
-    q_direct = hauteur_mm * projet.aire_ponderee_m2 / (duree_min * 60.0)
+    apport = simulation.hydrogramme_entrant(projet, hauteur_mm, duree_min)
+    q_direct = simulation.q_direct_ls(projet, hauteur_mm, duree_min)
+    if projet.ruissellements_differes and volume_sous_ajutage_m3 <= 0:
+        # Bassins versants étendus, sans ajutage surélevé : même intégration
+        # exacte, réduite au débit de fuite constant.
+        return simulation.pic_volume_debit_constant_m3(
+            q_direct, duree_min, apport, debit_infiltration + debit_ajutage)
     return simulation.pic_volume_m3(q_direct, duree_min, apport, debit_infiltration,
                                     debit_ajutage, volume_sous_ajutage_m3)
 
@@ -185,6 +189,16 @@ def volume_a_maitriser_amont(
     else:
         plage = range(len(durees))
 
+    from . import concentration
+
+    charnieres = concentration.durees_charnieres(projet.ruissellements_differes)
+    if charnieres and pas > 1:
+        # Le volume fait un saut à la durée limite de k : un second maximum peut
+        # s'y loger. On affine autour des deux meilleurs points dégrossis et de
+        # chaque durée charnière.
+        classes = sorted(indices, key=lambda i: pointe(durees[i], hauteurs[i]), reverse=True)
+        plage = concentration.indices_a_examiner(durees, pas, classes[:2], charnieres)
+
     v_max, t_max, h_max = 0.0, float(durees[0]) if durees else 0.0, 0.0
     for i in plage:
         v = pointe(durees[i], hauteurs[i])
@@ -202,6 +216,9 @@ class Resultat:
 
     scenario: str
     libelle: str
+    #: Les minima (surface d'infiltration, ajutage) sont-ils calculés ? Ils
+    #: coûtent deux dichotomies : l'interface les obtient en arrière-plan.
+    minima_calcules: bool = False
     volume_m3: float = 0.0
     duree_critique_min: float = 0.0
     hauteur_pluie_mm: float = 0.0
@@ -212,12 +229,17 @@ class Resultat:
     debit_ajutage_ls: float = 0.0
     debit_sortant_ls: float = 0.0
     temps_vidange_h: float = 0.0
+    #: Instant d'où se compte la vidange [min] : 0 (fin de la pluie), ou la fin
+    #: de l'arrivée du ruissellement des bassins versants étendus.
+    debut_vidange_min: float = 0.0
     surface_infiltration_m2: float = 0.0
     surface_infiltration_min_m2: Optional[float] = None
     debit_ajutage_min_ls: Optional[float] = None
     volume_sous_ajutage_m3: float = 0.0
     #: Vrai quand l'apport d'un bassin d'orage amont est inclus dans le volume.
     amont_pris_en_compte: bool = False
+    #: Bassins versants étendus dont l'hydrogramme propre entre dans le calcul.
+    grands_bassins: Tuple[str, ...] = ()
     conforme: bool = True
     messages: List[str] = field(default_factory=list)
     alertes: List[str] = field(default_factory=list)
@@ -243,6 +265,24 @@ class Resultat:
         return max(self.volume_m3 - self.volume_sous_ajutage_m3, 0.0)
 
     @property
+    def vidange_apres_ruissellement(self) -> bool:
+        """La vidange se compte-t-elle après la fin du ruissellement des grands
+        bassins versants, plus tard que la fin de la pluie ?"""
+        return self.debut_vidange_min > self.duree_critique_min + 1e-6
+
+    @property
+    def libelle_vidange(self) -> str:
+        return libelle_vidange(self.vidange_apres_ruissellement)
+
+    @property
+    def precision_vidange(self) -> str:
+        return precision_vidange(self.duree_critique_min, self.debut_vidange_min)
+
+    @property
+    def debut_vidange_texte(self) -> str:
+        return debut_vidange_texte(self.duree_critique_min, self.debut_vidange_min)
+
+    @property
     def temps_vidange_hm(self) -> str:
         if self.temps_vidange_h == float("inf"):
             return "infini"
@@ -257,16 +297,51 @@ class Resultat:
         return formater_duree(self.duree_critique_min)
 
 
+def libelle_vidange(apres_ruissellement: bool) -> str:
+    """« Vidange après la pluie », ou après la fin du ruissellement des grands
+    bassins versants, qui arrive encore après la pluie."""
+    return ("Vidange après la fin du ruissellement" if apres_ruissellement
+            else "Vidange après la pluie")
+
+
+def debut_vidange_texte(duree_pluie_min: float, debut_vidange_min: float) -> str:
+    """« comptée dès 4 h 28 » : la version courte, pour une tuile."""
+    if debut_vidange_min <= duree_pluie_min + 1e-6:
+        return ""
+    return f"comptée dès {formater_duree(debut_vidange_min)}, fin du ruissellement"
+
+
+def precision_vidange(duree_pluie_min: float, debut_vidange_min: float) -> str:
+    """D'où se compte la vidange, quand ce n'est pas la fin de la pluie."""
+    if debut_vidange_min <= duree_pluie_min + 1e-6:
+        return ""
+    return (f"comptée à partir de {formater_duree(debut_vidange_min)} = pluie de "
+            f"{formater_duree(duree_pluie_min)} + {formater_duree(debut_vidange_min - duree_pluie_min)}"
+            " (plus long r + t_c) : le ruissellement des bassins versants étendus a alors "
+            "fini d'arriver")
+
+
 def formater_duree(minutes: float) -> str:
-    """Formatage lisible d'une durée en minutes."""
+    """Durée lisible, à la même granularité quelle que soit sa longueur.
+
+    Au-delà de 24 h, l'affichage passait au dixième de jour : une durée critique
+    de 1 460 min — soit 1 j 0 h 20 — s'écrivait « 1,0 j », moins précise que le
+    « 3 h 15 » de la ligne voisine et impossible à recouper.
+    """
     minutes = float(minutes)
     if minutes < 60:
         return f"{minutes:.0f} min"
-    if minutes < 1440:
-        h, m = divmod(int(round(minutes)), 60)
+    total = int(round(minutes))
+    if total < 1440:
+        h, m = divmod(total, 60)
         return f"{h} h {m:02d}" if m else f"{h} h"
-    j = minutes / 1440.0
-    return f"{j:.1f} j" if j % 1 else f"{j:.0f} j"
+    j, reste = divmod(total, 1440)
+    h, m = divmod(reste, 60)
+    if not reste:
+        return f"{j} j"
+    if not m:
+        return f"{j} j {h} h"
+    return f"{j} j {h} h {m:02d}"
 
 
 # ---------------------------------------------------------------------------
@@ -300,9 +375,11 @@ def volume_de_dimensionnement(
     elle aussi, pour ne pas pouvoir répondre autrement que le tableau.
     """
     v_sous = projet.bassin.volume_sous_ajutage_m3 if scenario == SCENARIO_SEUIL else 0.0
-    if projet.amont.actif:
-        # Un bassin amont déverse ici : son apport doit entrer dans le volume à
-        # prévoir, sans quoi l'ouvrage dimensionné déborderait en simulation.
+    if projet.a_un_hydrogramme:
+        # Un ouvrage amont déverse ici, ou un bassin versant étendu arrive par
+        # son propre hydrogramme : l'apport doit entrer dans le volume à prévoir
+        # tel qu'il arrive, sans quoi l'ouvrage dimensionné déborderait en
+        # simulation.
         return volume_a_maitriser_amont(projet, serie, debit_infiltration, debit_ajutage, v_sous)
     if scenario == SCENARIO_SEUIL:
         return volume_a_maitriser_seuil(serie, projet.aire_ponderee_m2,
@@ -329,7 +406,8 @@ def dimensionner(projet: Projet, scenario: str, surface_infiltration: Optional[f
     res.volume_sous_ajutage_m3 = v_sous if scenario == SCENARIO_SEUIL else 0.0
 
     res.debit_sortant_ls = q_inf + q_aj
-    res.amont_pris_en_compte = projet.amont.actif
+    res.amont_pris_en_compte = projet.a_un_apport_amont
+    res.grands_bassins = tuple(s.nom for s in projet.ruissellements_differes)
     v, t, h = volume_de_dimensionnement(projet, serie, scenario, q_inf, q_aj)
 
     res.volume_m3 = v
@@ -340,10 +418,15 @@ def dimensionner(projet: Projet, scenario: str, surface_infiltration: Optional[f
     res.debit_entrant_ls = h * s_pond / (t * 60.0) if t else 0.0
     res.temps_vidange_h = temps_vidange_apres_pluie_h(
         projet, v, t, h, q_inf, q_aj, v_sous if scenario == SCENARIO_SEUIL else 0.0)
+    if projet.ruissellements_differes:
+        from . import simulation
+
+        res.debut_vidange_min = simulation.fin_du_ruissellement_min(projet, t)
 
     _controles(projet, res, scenario)
     if avec_minima:
         _minima(projet, res, scenario)
+        res.minima_calcules = True
     return res
 
 
@@ -392,23 +475,54 @@ def volume_amont_minimal_m3(projet: Projet) -> float:
 def temps_vidange_apres_pluie_h(projet: Projet, volume_m3: float, duree_min: float,
                                 hauteur_mm: float, debit_infiltration: float,
                                 debit_ajutage: float, volume_sous_ajutage_m3: float) -> float:
-    """Temps de vidange après la fin de l'averse [h].
+    """Temps de vidange après la fin de l'averse [h] — après la fin de l'arrivée
+    du ruissellement quand des bassins versants étendus alimentent l'ouvrage
+    (voir :func:`simulation.fin_du_ruissellement_min`).
 
     Sans bassin amont, l'ouvrage est livré à lui-même dès la fin de la pluie et
     la formule fermée suffit. Avec un bassin amont, l'apport se poursuit — il
     peut même dépasser ce que le fond infiltre, et le niveau se maintient alors
     sur l'axe de l'ajutage au lieu de descendre : il faut intégrer.
     """
-    if not projet.amont.actif or duree_min <= 0:
+    if not projet.a_un_hydrogramme or duree_min <= 0:
         return temps_vidange_h(volume_m3, debit_infiltration, debit_ajutage,
                                volume_sous_ajutage_m3)
     from . import simulation
 
-    apport = simulation.hydrogramme_amont(projet, hauteur_mm, duree_min)
-    q_direct = hauteur_mm * projet.aire_ponderee_m2 / (duree_min * 60.0)
+    apport = simulation.hydrogramme_entrant(projet, hauteur_mm, duree_min)
+    q_direct = simulation.q_direct_ls(projet, hauteur_mm, duree_min)
     _, vidange = simulation.pic_et_vidange(q_direct, duree_min, apport, debit_infiltration,
-                                           debit_ajutage, volume_sous_ajutage_m3)
+                                           debit_ajutage, volume_sous_ajutage_m3,
+                                           debut_vidange_min=simulation.fin_du_ruissellement_min(
+                                               projet, duree_min))
     return vidange / 60.0 if vidange != float("inf") else float("inf")
+
+
+def volume_mort_permanent_m3(q_infiltration_ls: float, volume_sous_ajutage_m3: float) -> float:
+    """Volume sous l'axe de l'ajutage qui reste en eau d'une pluie à l'autre [m³].
+
+    Sous l'axe, seule l'infiltration vide l'ouvrage. Un ouvrage étanche (sans
+    infiltration) dont l'ajutage est surélevé garde donc ce volume en
+    permanence : ce n'est pas un volume à vidanger mais un plan d'eau permanent.
+    Sa vidange s'arrête au niveau de l'axe, et chaque pluie le trouve déjà
+    plein. Attendre qu'il se vide donnait un temps de vidange infini et un
+    ouvrage « non conforme » alors qu'il se vide normalement jusqu'à l'axe.
+    """
+    if volume_sous_ajutage_m3 > 0 and q_infiltration_ls <= 1e-12:
+        return volume_sous_ajutage_m3
+    return 0.0
+
+
+def temps_vidange_ouvrage_h(volume_m3: float, q_infiltration_ls: float, q_ajutage_ls: float,
+                            volume_sous_ajutage_m3: float = 0.0) -> float:
+    """Temps de vidange d'un ouvrage [h] : jusqu'au vide, ou jusqu'à l'axe de
+    l'ajutage quand le volume dessous reste en eau (voir
+    :func:`volume_mort_permanent_m3`). ``q_infiltration_ls`` est le débit
+    d'infiltration réel de l'ouvrage, jamais un débit net d'un apport."""
+    fond = volume_mort_permanent_m3(q_infiltration_ls, volume_sous_ajutage_m3)
+    if fond > 0:
+        return temps_vidange_h(max(volume_m3 - fond, 0.0), 0.0, q_ajutage_ls, 0.0)
+    return temps_vidange_h(volume_m3, q_infiltration_ls, q_ajutage_ls, volume_sous_ajutage_m3)
 
 
 def temps_vidange_h(volume_m3: float, q_infiltration_ls: float, q_ajutage_ls: float,
@@ -435,10 +549,60 @@ def temps_vidange_h(volume_m3: float, q_infiltration_ls: float, q_ajutage_ls: fl
     return volume_m3 * 1000.0 / q_total / 3600.0
 
 
-def _controles(projet: Projet, res: Resultat, scenario: str) -> None:
-    from .model import DEBIT_FUITE_SPECIFIQUE_MAX_LS_HA, PERIODE_RETOUR_MINIMALE
+def differences_ouvrage_encode(projet: Projet, res: Resultat, scenario: str) -> List[str]:
+    """Termes où l'ouvrage encodé diffère de ce que le scénario suppose.
 
-    if projet.aire_ponderee_m2 <= 0:
+    « volume sous l'axe de l'ajutage 0.0 m³ supposé contre 15.0 m³ encodés » :
+    débit d'infiltration, débit d'ajutage et volume mort sous l'ajutage,
+    comparés terme à terme (écart de plus de 1 %).
+    """
+    bassin = projet.bassin
+    construit_inf = debit_infiltration_ls(bassin.surface_dispersion_m2, projet.k_bassin_ms,
+                                          projet.coef_securite_infiltration)
+    v_sous_encode = bassin.volume_sous_ajutage_m3
+    v_sous_suppose = v_sous_encode if scenario == SCENARIO_SEUIL else 0.0
+    differences: List[str] = []
+    for libelle, suppose, encode, unite, decimales in (
+            ("débit d'infiltration", res.debit_infiltration_ls, construit_inf, "l/s", 3),
+            ("débit d'ajutage", res.debit_ajutage_ls, bassin.debit_ajutage_ls, "l/s", 3),
+            ("volume sous l'axe de l'ajutage", v_sous_suppose, v_sous_encode, "m³", 1)):
+        if abs(suppose - encode) > max(abs(suppose) * 0.01, 1e-4):
+            differences.append(f"{libelle} {suppose:.{decimales}f} {unite} supposé contre "
+                               f"{encode:.{decimales}f} {unite} encodés")
+    return differences
+
+
+def _ecarts_ouvrage_encode(projet: Projet, res: Resultat, scenario: str) -> List[str]:
+    """En quoi l'ouvrage encodé s'écarte-t-il de ce que ce scénario suppose ?
+
+    Le dimensionnement cherche un minimum sous des hypothèses ; l'onglet
+    « Bassin réel », la table de protection et la synthèse portent sur
+    l'ouvrage tel qu'il sera construit. Quand les deux divergent, deux chiffres
+    de « volume requis » s'affichent côte à côte sans que rien ne les
+    réconcilie — un bandeau annonçait « 0,0 m³ requis » au-dessus d'une table
+    pleine de volumes.
+
+    Plutôt que d'énumérer les cas un à un, on compare terme à terme ce que le
+    scénario suppose et ce qui est encodé : débit d'infiltration, débit
+    d'ajutage, volume mort sous l'ajutage.
+    """
+    if projet.bassin.volume_total_m3 <= 0:
+        return []                      # rien n'est encore construit
+    differences = differences_ouvrage_encode(projet, res, scenario)
+    if not differences:
+        return []
+    return ["L'ouvrage projeté (encodé) n'est pas l'ouvrage minimal de ce scénario : "
+            + " ; ".join(differences)
+            + ". Sa vérification (onglet Bassin réel), la table des pluies absorbées et la "
+              "synthèse portent sur l'ouvrage projeté : leurs volumes diffèrent donc de "
+              "celui-ci."]
+
+
+def _controles(projet: Projet, res: Resultat, scenario: str) -> None:
+    from .model import (DEBIT_FUITE_SPECIFIQUE_MAX_LS_HA, PERIODE_RETOUR_MINIMALE,
+                        valeurs_hors_domaine)
+
+    if not projet.a_un_apport:
         res.conforme = False
         res.alertes.append("Aucune surface incidente encodée : encodez au moins une surface.")
     if res.debit_sortant_ls <= 0:
@@ -460,10 +624,12 @@ def _controles(projet: Projet, res: Resultat, scenario: str) -> None:
         res.conforme = False
         msg = (
             f"Temps de vidange de {res.temps_vidange_hm} supérieur au maximum admis "
-            f"({projet.temps_vidange_max_h:.0f} h)."
+            f"({projet.temps_vidange_max_h:.0f} h)"
+            + (f", {res.precision_vidange}." if res.vidange_apres_ruissellement else ".")
         )
         if scenario in (SCENARIO_DISPERSION, SCENARIO_MIXTE, SCENARIO_SEUIL):
-            msg += " La surface d'infiltration doit être augmentée."
+            msg += (" La surface d'infiltration doit être augmentée, dans la mesure des "
+                    "possibilités techniques.")
         else:
             msg += " Le débit d'ajutage doit être augmente."
         res.alertes.append(msg)
@@ -475,13 +641,43 @@ def _controles(projet: Projet, res: Resultat, scenario: str) -> None:
                 "La surface d'infiltration atteint déjà 10 % de la surface de référence : "
                 "le GTI admet ce cas comme un maximum raisonnable (rejet complémentaire a prévoir)."
             )
+    if res.dimensionnable and res.duree_critique_min > 1440:
+        # Mémento ASTEE 2017, §III.6 : « Pour des Tm supérieurs à 24 heures,
+        # c'est-à-dire un débit de fuite très faible (inférieur ou égal à
+        # 2 l/s/ha), cette méthode peut sous-dimensionner le volume de stockage.»
+        res.messages.append(
+            f"Durée de pluie critique de {res.duree_critique_hm}, au-delà de 24 h : le mémento "
+            "ASTEE 2017 (§III.6) signale qu'avec un débit de fuite aussi faible (de l'ordre de "
+            "2 l/s/ha ou moins), la méthode des pluies peut sous-dimensionner le volume. Il "
+            "conseille une marge de l'ordre de 20 % ou une vérification par la méthode des "
+            "volumes (chronique de pluies).")
+    for message in valeurs_hors_domaine(projet):
+        # Une grandeur hors de son domaine physique n'est pas une hypothèse
+        # audacieuse : c'est une saisie fausse, et le résultat qui en découle
+        # n'a pas de sens. Elle est dite, et le dimensionnement non conforme.
+        res.conforme = False
+        res.alertes.append(message)
+    if projet.bassin.ajutage_au_dessus_du_trop_plein:
+        res.conforme = False
+        res.alertes.append(
+            f"Volume sous l'axe de l'ajutage ({projet.bassin.volume_sous_ajutage_m3:.1f} m³) "
+            f"supérieur au volume tampon total ({projet.bassin.volume_total_m3:.1f} m³) : "
+            "l'orifice serait au-dessus du trop-plein. L'ouvrage encodé ne peut se vidanger "
+            "que par infiltration, et tout ce qu'il reçoit au-delà part au trop-plein."
+        )
+    for ecart in _ecarts_ouvrage_encode(projet, res, scenario):
+        res.alertes.append(ecart)
     if scenario in (SCENARIO_TEMPORISATION, SCENARIO_MIXTE, SCENARIO_SEUIL) and res.debit_ajutage_ls > 0:
         q_adm = projet.debit_fuite_admissible_ls
         if q_adm > 0 and res.debit_ajutage_ls > q_adm:
+            # La surface citée est celle qui a servi au calcul — la surface
+            # raccordée, bassins versants amont compris s'ils sont comptés —
+            # sans quoi le message contredit le chiffre qu'il explique.
             res.alertes.append(
                 f"Débit d'ajutage de {res.debit_ajutage_ls:.2f} l/s supérieur au débit de fuite "
                 f"admissible de {q_adm:.2f} l/s "
-                f"({DEBIT_FUITE_SPECIFIQUE_MAX_LS_HA:.0f} l/s/ha x {projet.aire_totale_m2:.0f} m²)."
+                f"({DEBIT_FUITE_SPECIFIQUE_MAX_LS_HA:.0f} l/s/ha × "
+                f"{projet.aire_raccordee_m2:.0f} m² raccordés)."
             )
 
 
@@ -507,7 +703,7 @@ def _temps_vidange_pour(projet: Projet, scenario: str, s_inf: float, q_aj: float
 
 def surface_infiltration_minimale(projet: Projet, scenario: str, tolerance: float = 0.01) -> Optional[float]:
     """Plus petite surface d'infiltration respectant le temps de vidange maximal."""
-    if projet.aire_ponderee_m2 <= 0 or projet.k_infiltration_ms <= 0:
+    if not projet.a_un_apport or projet.k_infiltration_ms <= 0:
         return None
     q_aj = projet.debit_ajutage_ls if scenario in (SCENARIO_MIXTE, SCENARIO_SEUIL) else 0.0
     cible = projet.temps_vidange_max_h
@@ -534,7 +730,7 @@ def surface_infiltration_minimale(projet: Projet, scenario: str, tolerance: floa
 
 def debit_ajutage_minimal(projet: Projet, scenario: str, tolerance: float = 1e-4) -> Optional[float]:
     """Plus petit débit d'ajutage respectant le temps de vidange maximal."""
-    if projet.aire_ponderee_m2 <= 0:
+    if not projet.a_un_apport:
         return None
     s_inf = projet.surface_infiltration_m2 if scenario in (SCENARIO_MIXTE, SCENARIO_SEUIL) else 0.0
     cible = projet.temps_vidange_max_h
@@ -581,7 +777,7 @@ def courbe_volume(projet: Projet, scenario: str, n_points: int = 160) -> List[Tu
         t = math.exp(lo + (hi - lo) * i / (n_points - 1))
         h = src.hauteur(t)
         v_in = h * s_pond / 1000.0
-        if projet.amont.actif:
+        if projet.a_un_hydrogramme:
             # Même règle que le tableau des scénarios, sans quoi la courbe
             # passerait sous le volume de dimensionnement qu'elle annote.
             seuil = v_sous if scenario == SCENARIO_SEUIL else 0.0

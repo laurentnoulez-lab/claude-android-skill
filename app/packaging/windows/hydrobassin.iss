@@ -2,11 +2,17 @@
 ; Compilé par le workflow « Build Windows » :
 ;   iscc /DSourceDir=... /DExeName=... /DMaVersion=... /DOutputDir=... hydrobassin.iss
 
+; Nom affiche (menu Demarrer, Panneau de configuration) et nom de fichier.
+; L'espace ne passe pas partout : les chemins et le nom de l'installeur
+; utilisent NomFichier, l'affichage utilise MonApp.
 #ifndef MonApp
-  #define MonApp "HydroBassin"
+  #define MonApp "HydroBassin Pro 4.0"
+#endif
+#ifndef NomFichier
+  #define NomFichier "HydroBassinPro4"
 #endif
 #ifndef MaVersion
-  #define MaVersion "2.0.0"
+  #define MaVersion "4.0.1"
 #endif
 #ifndef ExeName
   #define ExeName "HydroBassin.exe"
@@ -19,19 +25,21 @@
 #endif
 
 [Setup]
-AppId={{7B5C1E44-2E4B-4C1E-9F2E-2A1D6C3B8E10}
+; GUID propre a HydroBassin Pro 4.0 : les versions precedentes gardent le leur, si bien que les
+; deux versions s'installent et se desinstallent independamment.
+AppId={{FC22B3D3-99E4-47E7-A777-D78DE000557D}
 AppName={#MonApp}
 AppVersion={#MaVersion}
-AppVerName={#MonApp} {#MaVersion}
+AppVerName={#MonApp} ({#MaVersion})
 AppPublisher=HydroBassin
 AppComments=Dimensionnement de bassins d'orage - methode rationnelle, pluies GTI
-DefaultDirName={autopf}\{#MonApp}
+DefaultDirName={autopf}\{#NomFichier}
 DefaultGroupName={#MonApp}
 DisableProgramGroupPage=yes
-UninstallDisplayName={#MonApp} {#MaVersion}
+UninstallDisplayName={#MonApp}
 UninstallDisplayIcon={app}\{#ExeName}
 OutputDir={#OutputDir}
-OutputBaseFilename={#MonApp}-Setup-{#MaVersion}
+OutputBaseFilename={#NomFichier}-Setup-{#MaVersion}
 SetupIconFile=..\..\src\assets\icon.ico
 Compression=lzma2/max
 SolidCompression=yes

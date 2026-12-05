@@ -49,12 +49,13 @@ jobs:
         working-directory: app
         run: |
           flet build apk \
-            --project HydroBassin \
-            --product HydroBassin \
+            --project HydroBassinPro4 \
+            --product "HydroBassin Pro 4.0" \
             --org be.hydrobassin \
+            --bundle-id be.hydrobassin.hydrobassinpro4 \
             --company HydroBassin \
             --copyright "HydroBassin" \
-            --build-version 2.0.0 \
+            --build-version 4.0.1 \
             --build-number ${{ github.run_number }} \
             --verbose
 
@@ -62,12 +63,43 @@ jobs:
         working-directory: app
         run: |
           mkdir -p ../livrables
-          find build -name "*.apk" -exec cp {} ../livrables/HydroBassin-2.0.0.apk \;
+          find build -name "*.apk" -exec cp {} ../livrables/HydroBassinPro4-4.0.1.apk \;
           ls -la ../livrables
+
+      # L'identifiant du paquet ne se relit nulle part ailleurs : ni le journal
+      # de compilation ni l'application ne le montrent. C'est pourtant lui qui
+      # décide si le téléphone propose d'installer HydroBassin Pro 4.0 ou de mettre à
+      # jour HydroBassin. On le relit donc dans l'APK produit.
+      - name: Vérifier l'identité du paquet
+        run: |
+          set -euo pipefail
+          aapt=$(find "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools" \
+                      -name aapt2 -type f 2>/dev/null | sort -V | tail -1)
+          if [ -z "$aapt" ]; then
+            echo "::error::aapt2 introuvable : l'identité du paquet n'a pas pu être vérifiée."
+            exit 1
+          fi
+          badging=$("$aapt" dump badging livrables/HydroBassinPro4-4.0.1.apk)
+          echo "$badging" | head -3
+          # Exiger l'identifiant attendu suffit : un paquet n'en a qu'un, donc
+          # celui des versions précédentes est exclu du même coup. Le nommer ici n'ajouterait
+          # rien et le ferait réapparaître dans les réglages.
+          attendu="be.hydrobassin.hydrobassinpro4"
+          if ! echo "$badging" | grep -qF "package: name='$attendu'"; then
+            echo "::error::identifiant inattendu — HydroBassin Pro 4.0 doit s'installer à côté des versions précédentes, pas les remplacer."
+            echo "$badging" | grep "^package:" || true
+            exit 1
+          fi
+          if ! echo "$badging" | grep -qF "application-label:'HydroBassin Pro 4.0'"; then
+            echo "::error::le nom affiché ne distingue pas les deux applications sur l'écran d'accueil."
+            echo "$badging" | grep "application-label" || true
+            exit 1
+          fi
+          echo "Identité vérifiée : $attendu, affiché « HydroBassin Pro 4.0 »."
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HydroBassin-apk
+          name: HydroBassinPro4-apk
           path: livrables/*.apk
           if-no-files-found: error
 
