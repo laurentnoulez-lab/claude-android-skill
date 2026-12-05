@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Goutte -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,26C54,26 38,44 38,56A16,16 0,0 0,70 56C70,44 54,26 54,26Z" />
+    <!-- Règle graduée -->
+    <path android:fillColor="#FF1A5276" android:pathData="M51,46h6v28h-6z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M51,50h3v1.5h-3zM51,56h4v1.5h-4zM51,62h3v1.5h-3zM51,68h4v1.5h-4z" />
+    <!-- Vagues -->
+    <path android:fillColor="#FFAED6F1"
+        android:pathData="M30,78c4,0 4,-3 8,-3s4,3 8,3 4,-3 8,-3 4,3 8,3 4,-3 8,-3 4,3 8,3v4c-4,0 -4,-3 -8,-3s-4,3 -8,3 -4,-3 -8,-3 -4,3 -8,3 -4,-3 -8,-3 -4,3 -8,3z" />
+</vector>
