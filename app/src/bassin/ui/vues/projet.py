@@ -3,6 +3,10 @@
 Les surfaces ont quitté cet onglet pour celui des **bassins versants** : un
 projet peut en compter plusieurs, chacun avec son propre tableau de surfaces et
 son propre raccordement. Ce qui reste ici est ce qui vaut pour tout le système.
+
+Version 4 : tout ce qui s'encode ici est **commun** au dimensionnement et à la
+simulation ; la composition du projet montre, côte à côte, ce que chacun des
+deux modules en fait (ses ouvrages, ses raccordements).
 """
 
 from __future__ import annotations
@@ -12,7 +16,7 @@ from typing import List, Optional
 
 import flet as ft
 
-from ...core import rainfall
+from ...core import rainfall, reseau
 from .. import theme
 from ..state import (EXTENSION_PROJET, destination_utilisable, repertoire_documents,
                      source_utilisable)
@@ -22,10 +26,12 @@ from .base import Vue
 class VueProjet(Vue):
     titre = "Projet"
     icone = ft.Icons.FOLDER_OPEN
-    sous_titre = "Identification, pluie de projet et contraintes"
+    sous_titre = "Données communes au dimensionnement et à la simulation"
 
     def __init__(self, page, etat):
         super().__init__(page, etat)
+        #: Fourni par l'application : ouvre une plaquette (« Dimensionnement:Réseau »).
+        self.naviguer = None
         self._selecteur_export: Optional[ft.FilePicker] = None
         self._selecteur_import: Optional[ft.FilePicker] = None
         self._dernier_export: str = ""
@@ -383,27 +389,84 @@ class VueProjet(Vue):
 
         self.zone.controls = self.resultats()
         return [
+            theme.message(
+                "Tout ce qui s'encode ici vaut pour les deux modules : identification, "
+                "pluie de projet et contraintes du GTI — comme les bassins versants. Les "
+                "bassins d'orage et leurs raccordements, eux, sont propres à chaque module : "
+                "le Dimensionnement cherche les ouvrages minimaux, la Simulation éprouve les "
+                "ouvrages tels qu'ils sont encodés.", "info"),
             theme.section("Identification du projet", identification, ft.Icons.EDIT_DOCUMENT),
             theme.section("Sauvegarde du projet", self._bloc_sauvegarde(), ft.Icons.SAVE_ALT,
                           "Exporter pour reprendre plus tard · importer un projet existant"),
             theme.section("Pluie de projet", ft.Column([pluie] + avertissements, spacing=12),
                           ft.Icons.WATER_DROP_OUTLINED,
-                          "Pluies statistiques du GTI (Région wallonne) · commune à tout le réseau"),
-            theme.section("Contraintes du GTI", contraintes, ft.Icons.RULE,
-                          "Elles s'appliquent à tous les bassins d'orage du projet"),
+                          "Pluies statistiques du GTI (Région wallonne) · commune au "
+                          "dimensionnement et à la simulation"),
+            theme.section("Contraintes du GTI", ft.Column([contraintes, ft.Text(
+                "Dimensionnement : l'ouvrage minimal doit se vider dans ce délai. "
+                "Simulation : un ouvrage encodé qui le dépasse est déclaré non conforme. "
+                "Le coefficient de sécurité divise la perméabilité K dans les deux modules.",
+                size=11.5, color=theme.GRIS, no_wrap=False)], spacing=10), ft.Icons.RULE,
+                          "Communes au dimensionnement et à la simulation"),
             theme.section("Composition du projet", self.zone, ft.Icons.ACCOUNT_TREE,
-                          "Les surfaces s'encodent dans l'onglet « Bassins versants »"),
+                          "Bassins versants communs · bassins d'orage propres à chaque module"),
         ]
+
+    def _ouvrir(self, cible: str):
+        def _f(_=None) -> None:
+            if self.naviguer is not None:
+                self.naviguer(cible)
+        return _f
+
+    def _carte_module(self, module: str) -> ft.Control:
+        """Ce que le réseau d'un module fait des données communes : ses ouvrages,
+        ses bassins versants raccordés, ses alertes. Rien n'y est recalculé : la
+        carte reste instantanée pendant la saisie de la pluie ou des contraintes."""
+        systeme = self.etat.reseau_de(module)
+        ouvrages = systeme.ouvrages
+        raccordes = sum(1 for bv in systeme.bassins_versants
+                        if bv.bassin_id and bv.bassin_id != reseau.VERS_EXUTOIRE)
+        directs = sum(1 for bv in systeme.bassins_versants
+                      if bv.bassin_id == reseau.VERS_EXUTOIRE)
+        if module == reseau.DIMENSIONNEMENT:
+            titre, icone, couleur, fond = ("Dimensionnement", ft.Icons.CALCULATE,
+                                           theme.BLEU, theme.BLEU_CLAIR)
+            figes = sum(1 for o in ouvrages if o.existant)
+            lignes = [f"{len(ouvrages) - figes} bassin(s) d'orage à dimensionner"
+                      + (f", {figes} existant(s) figé(s)" if figes else "")]
+            cible = "Dimensionnement:Réseau"
+            bouton = "Ouvrir le dimensionnement"
+        else:
+            titre, icone, couleur, fond = ("Simulation", ft.Icons.SCIENCE,
+                                           theme.ARDOISE, theme.GRIS_CLAIR)
+            lignes = [f"{len(ouvrages)} bassin(s) d'orage encodé(s), "
+                      f"{theme.nombre(systeme.volume_total_m3, 1)} m³ au total"]
+            cible = "Simulation:Réseau"
+            bouton = "Ouvrir la simulation"
+        lignes.append(f"{raccordes} bassin(s) versant(s) raccordé(s) à un ouvrage"
+                      + (f", {directs} rejeté(s) directement à l'exutoire" if directs else ""))
+        alertes = systeme.anomalies()
+        contenu: List[ft.Control] = [
+            ft.Row([ft.Icon(icone, color=couleur, size=20),
+                    ft.Text(titre, size=14, weight=ft.FontWeight.W_700, color=couleur)],
+                   spacing=8),
+        ] + [ft.Text(theme.fr(t), size=12.5, no_wrap=False) for t in lignes]
+        contenu += [theme.message(a, "alerte") for a in alertes]
+        contenu.append(ft.Row([theme.bouton_secondaire(bouton,
+                                                       ft.Icons.ARROW_FORWARD,
+                                                       self._ouvrir(cible))], wrap=True))
+        return ft.Container(
+            ft.Column(contenu, spacing=6), bgcolor=fond, border_radius=12, padding=12,
+            col={"xs": 12, "md": 6})
 
     def resultats(self) -> List[ft.Control]:
         systeme = self.etat.systeme
         return [
+            ft.Text("Commun aux deux modules", size=13, weight=ft.FontWeight.W_700),
             ft.Row(
                 [
                     theme.etiquette(f"{len(systeme.bassins_versants)} bassin(s) versant(s)",
                                     theme.VERT, theme.VERT_CLAIR, ft.Icons.LANDSCAPE),
-                    theme.etiquette(f"{len(systeme.ouvrages)} bassin(s) d'orage", theme.BLEU,
-                                    theme.BLEU_CLAIR, ft.Icons.WATER_DAMAGE),
                     theme.etiquette(
                         f"Surface totale {theme.nombre(systeme.aire_totale_m2, 0)} m²",
                         theme.ARDOISE, theme.GRIS_CLAIR, ft.Icons.CROP_LANDSCAPE),
@@ -416,4 +479,7 @@ class VueProjet(Vue):
                 ],
                 wrap=True, spacing=8, run_spacing=8,
             ),
-        ] + [theme.message(a, "alerte") for a in systeme.anomalies()]
+            ft.ResponsiveRow([self._carte_module(reseau.DIMENSIONNEMENT),
+                              self._carte_module(reseau.SIMULATION)],
+                             spacing=12, run_spacing=12),
+        ]

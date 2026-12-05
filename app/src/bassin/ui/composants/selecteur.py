@@ -115,8 +115,8 @@ def barre_ouvrage(vue) -> ft.Control:
         couleur, fond = theme.COULEURS_STATUT.get(fiche.statut, (theme.GRIS, theme.GRIS_CLAIR))
         etiquettes.append(theme.etiquette(
             theme.fr(f"{fiche.volume_encode_m3:.1f} m³ encodés / "
-                     + (f"{fiche.volume_requis_projete_m3:.1f} m³ requis"
-                        if fiche.minimum_defini else "aucune vidange")
+                     + (f"{fiche.volume_requis_ouvrage_m3:.1f} m³ requis"
+                        if fiche.requis_connu else _sans_requis(fiche))
                      + f" · {theme.LIBELLES_STATUT.get(fiche.statut, fiche.statut)}"),
             couleur, fond, ft.Icons.WATER, multiligne=True))
     elif fiche is not None:
@@ -179,3 +179,11 @@ def barre_ouvrage(vue) -> ft.Control:
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         border=ft.border.all(1, ft.Colors.OUTLINE_VARIANT),
     )
+
+
+def _sans_requis(fiche) -> str:
+    """Pourquoi un ouvrage encodé n'a pas de volume requis."""
+    b = fiche.ouvrage.etude.bassin
+    if b.debit_ajutage_ls <= 0 and fiche.ouvrage.debit_infiltration_ls() <= 0:
+        return "aucune vidange (ni ajutage ni infiltration)"
+    return "ne reçoit rien"

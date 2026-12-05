@@ -134,7 +134,7 @@ class VueSyntheseProjet(Vue):
                             color=couleur, weight=ft.FontWeight.W_700),
                     bgcolor=fond, padding=ft.padding.symmetric(3, 8), border_radius=8)),
                 theme.nombre(f.volume_encode_m3, 1),
-                theme.nombre(f.volume_requis_projete_m3, 1) if f.minimum_defini else "—",
+                theme.nombre(f.volume_requis_ouvrage_m3, 1) if f.requis_connu else "—",
                 s.taux_remplissage_texte if s else "—",
                 s.temps_vidange_h_texte if s else "—"])
         tableau = _tableau(["Bassin d'orage", "Statut", "V encodé [m³]", "V requis [m³]",

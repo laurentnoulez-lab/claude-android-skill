@@ -125,6 +125,10 @@ class VueSynthese(Vue):
         # et rien pour les distinguer. C'est celle de l'ouvrage construit que le
         # maître d'ouvrage doit tenir.
         vidange = sim.temps_vidange_max_h if sim is not None else 0.0
+        # Module Simulation : ni « dimensionnante » ni « projetés » — les
+        # ouvrages y sont simulés tels qu'ils sont encodés.
+        simule = self.mode == "simulation"
+        qui = "ouvrages simulés" if simule else "ouvrages projetés"
         # La tuile doit porter sur ce qui est réellement routé : un bassin versant
         # laissé sans raccordement ne ruisselle nulle part, et le compter faisait
         # dire à la tuile 45 000 m² au-dessus d'un volume ruisselé qui n'en
@@ -154,16 +158,17 @@ class VueSynthese(Vue):
                     col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(
                     theme.nombre(sim.hauteur_mm, 1) if sim else "—",
-                    "Pluie dimensionnante du système", "mm", theme.BLEU,
+                    "Pluie la plus défavorable du système" if simule
+                    else "Pluie dimensionnante du système", "mm", theme.BLEU,
                     ft.Icons.WATER_DROP_OUTLINED,
-                    (f"ouvrages projetés · {hydro.formater_duree(sim.duree_min)} · "
+                    (f"{qui} · {hydro.formater_duree(sim.duree_min)} · "
                      f"T = {sim.periode_retour} ans" if sim else "")),
                     col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(
                     heures_minutes(vidange), "Vidange la plus longue", "",
                     theme.ROUGE if vidange > systeme.temps_vidange_max_h else theme.ARDOISE,
                     ft.Icons.TIMELAPSE,
-                    theme.fr(f"ouvrages projetés · maximum admis : "
+                    theme.fr(f"{qui} · maximum admis : "
                              f"{systeme.temps_vidange_max_h:.0f} h")),
                     col={"xs": 12, "sm": 6, "md": 3}),
             ],
@@ -586,6 +591,8 @@ class VueSynthese(Vue):
         self.zone.controls = self.resultats()
         blocs: List[ft.Control] = [
             theme.section("Vue d'ensemble du système", self.zone, ft.Icons.INSIGHTS,
+                          "Surfaces, volumes, pluie la plus défavorable et vidange maximale"
+                          if self.mode == "simulation" else
                           "Surfaces, volumes, pluie dimensionnante et vidange maximale"),
             theme.section("Schéma du réseau", self._schema(), ft.Icons.SCHEMA,
                           "De l'amont vers l'exutoire · le rapport PDF reprend le même schéma"),

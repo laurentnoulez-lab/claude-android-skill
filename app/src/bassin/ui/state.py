@@ -286,7 +286,11 @@ class EtatApplication:
             if ancien is not None:
                 copie.bassin_id = ancien.bassin_id
             elif bv.bassin_id not in ouvrages_autre and bv.bassin_id != reseau.VERS_EXUTOIRE:
-                copie.bassin_id = ""
+                # L'ouvrage n'existe pas dans l'autre réseau : le bassin versant
+                # s'y rejette à l'exutoire plutôt que nulle part (« raccordé à
+                # rien » faisait surgir une alerte dans l'autre module). Il se
+                # raccorde ensuite dans la plaquette Bassins versants.
+                copie.bassin_id = reseau.VERS_EXUTOIRE
             versants.append(copie)
         autre.bassins_versants = versants
 
@@ -681,7 +685,14 @@ class EtatApplication:
     # -- réseau ------------------------------------------------------------
     @property
     def minima_disponibles(self) -> bool:
-        """Les minima par ouvrage sont-ils calculés dans les fiches du réseau ?"""
+        """Les minima par ouvrage sont-ils calculés dans les fiches du réseau ?
+
+        Jamais dans le réseau de simulation : ce module ne dimensionne rien et
+        n'affiche aucun minimum. Les calculer y coûtait les trois quarts de
+        chaque recalcul (deux dichotomies par ouvrage) — ce qui se sentait sur
+        téléphone à chaque saisie."""
+        if self.module == reseau.SIMULATION:
+            return False
         return (len(self.systeme.ouvrages) <= SEUIL_MINIMA_AUTOMATIQUES
                 or self.minima_demandes)
 

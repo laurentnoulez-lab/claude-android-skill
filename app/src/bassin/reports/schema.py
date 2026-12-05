@@ -240,8 +240,10 @@ def _lignes_ouvrage(systeme, ouvrage, fiche, simulation_systeme, mode=None) -> L
                  + f"Volume {bassin.volume_total_m3:.1f} m³")]
     if fiche is not None and mode is not None:
         if fiche.simulation is not None:
-            if fiche.minimum_defini:
-                lignes.append(fr(f"requis {fiche.volume_requis_projete_m3:.1f} m³ "
+            requis = (fiche.volume_requis_ouvrage_m3 if mode == "simulation"
+                      else (fiche.volume_requis_projete_m3 if fiche.minimum_defini else None))
+            if requis is not None:
+                lignes.append(fr(f"requis {requis:.1f} m³ "
                                  f"({formater_duree(fiche.simulation.duree_pluie_min)})"))
             lignes.append(fr(f"vidange {fiche.simulation.temps_vidange_h_texte}"))
             if fiche.simulation.debordement:

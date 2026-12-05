@@ -23,19 +23,26 @@ ORANGE = (234, 88, 12)
 
 
 
-def _dans_le_trois(x: float, y: float) -> bool:
-    """Le chiffre 3 de la pastille, deux arcs ouverts à gauche, en tracé lisse.
+def _segment(x: float, y: float, a, b, demi: float) -> bool:
+    """Le point (x, y) est-il à moins de ``demi`` du segment [a, b] ?"""
+    (ax, ay), (bx, by) = a, b
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(x - (ax + t * dx), y - (ay + t * dy)) <= demi
 
-    HydroBassin Pro 3.0 se distingue ainsi d'un coup d'œil de la version 2.0
-    installée à côté. Repère écran : y vers le bas, angle 0 à droite.
+
+def _dans_le_quatre(x: float, y: float) -> bool:
+    """Le chiffre 4 de la pastille : une oblique, une barre et un fût.
+
+    HydroBassin Pro 4.0 se distingue ainsi d'un coup d'œil des versions 2.0 et
+    3.0 installées à côté. Repère écran : y vers le bas, centré sur la pastille.
     """
-    epaisseur = 0.017
-    for cy, r, debut, fin in ((-0.031, 0.031, -165.0, 90.0), (0.034, 0.036, -90.0, 160.0)):
-        d = math.hypot(x, y - cy)
-        angle = math.degrees(math.atan2(y - cy, x))
-        if abs(d - r) <= epaisseur / 2 and debut <= angle <= fin:
-            return True
-    return False
+    demi = 0.0095
+    haut, barre, bas = -0.068, 0.024, 0.070
+    gauche, fut, droite = -0.045, 0.018, 0.042
+    return (_segment(x, y, (fut, haut), (gauche, barre), demi)
+            or _segment(x, y, (gauche, barre), (droite, barre), demi)
+            or _segment(x, y, (fut, haut), (fut, bas), demi))
 
 
 def melange(a, b, f):
@@ -104,7 +111,7 @@ def _couleur(u: float, v: float, fond: bool):
         bx, by, br = 0.735, 0.265, 0.115
         if (u - bx) ** 2 + (v - by) ** 2 <= br * br:
             couleur = ORANGE
-            if _dans_le_trois(u - bx, v - by):
+            if _dans_le_quatre(u - bx, v - by):
                 couleur = BLANC
         elif (u - bx) ** 2 + (v - by) ** 2 <= (br + 0.018) ** 2:
             couleur = BLANC
@@ -112,7 +119,7 @@ def _couleur(u: float, v: float, fond: bool):
 
 
 def dessiner(taille: int, echelle: int = 3, fond: bool = True) -> Canevas:
-    """Logo de HydroBassin Pro 3.0, lissé par sur-échantillonnage."""
+    """Logo de HydroBassin Pro 4.0, lissé par sur-échantillonnage."""
     sortie = Canevas(taille, taille, BLANC)
     k = echelle * echelle
     n = float(taille * echelle)

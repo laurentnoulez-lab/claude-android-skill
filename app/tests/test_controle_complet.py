@@ -271,6 +271,7 @@ class TestEnteteSurTelephone(unittest.TestCase):
         page.on_resized(None)
         boutons = {b.tooltip: b for b in _rechercher(page.controls[0], ft.IconButton)}
         menus = _rechercher(page.controls[0], ft.PopupMenuButton)
+        self.page = page
         return boutons, menus
 
     def test_compact(self):
@@ -284,8 +285,20 @@ class TestEnteteSurTelephone(unittest.TestCase):
         self.assertIn("Thème clair / sombre", libelles)
         self.assertTrue(all(i.on_click for i in plus[0].items))
         self.assertTrue(any(i.text.startswith("À propos") for i in plus[0].items))
-        for nom in ("Annuler (Ctrl+Z)", "Rétablir (Ctrl+Y)", "Aide (F1)"):
+        for nom in ("Annuler (Ctrl+Z)", "Aide (F1)"):
             self.assertNotEqual(boutons[nom].visible, False, nom)
+        # 4.0.1 : « Rétablir » passe dans le menu, pour que le titre de la
+        # plaquette (« Dimensionnement ») s'écrive en entier.
+        self.assertFalse(boutons["Rétablir (Ctrl+Y)"].visible)
+        self.assertEqual(libelles[0], "Rétablir")
+        # L'entête passe sur deux lignes courtes (commune et pluie, puis
+        # l'ouvrage) au lieu d'une ligne coupée à « Bütgenbach · T =… ».
+        import flet as ft
+        from test_ui import _rechercher
+        resumes = [t for t in _rechercher(self.page.controls[0], ft.Text)
+                   if t.max_lines == 2 and t.size == 11]
+        self.assertEqual(len(resumes), 1)
+        self.assertIn("\n", resumes[0].value or "")
 
     def test_large(self):
         boutons, menus = self._page(1280)

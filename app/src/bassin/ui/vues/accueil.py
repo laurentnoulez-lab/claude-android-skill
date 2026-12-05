@@ -258,7 +258,6 @@ class VueAccueil(Vue):
         minimaux = {f.ouvrage.id: f for f in self._fiches_dim()}
         lignes = []
         for fiche in fiches:
-            res = fiche.resultat
             dim = minimaux.get(fiche.ouvrage.id)
             if dim is None:
                 minimal = "—"
@@ -272,8 +271,8 @@ class VueAccueil(Vue):
                 self.etat.choisir_ouvrage(identifiant)
                 self._aller("Bassin réel")()
 
-            requis = (theme.nombre(fiche.volume_requis_projete_m3, 1)
-                      if fiche.minimum_defini and res.dimensionnable else "—")
+            requis = (theme.nombre(fiche.volume_requis_ouvrage_m3, 1)
+                      if fiche.requis_connu else "—")
             encode = (theme.nombre(fiche.volume_encode_m3, 1)
                       if fiche.volume_encode_m3 > 0 else "—")
             lignes.append(ft.DataRow(

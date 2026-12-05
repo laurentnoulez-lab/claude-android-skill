@@ -1147,6 +1147,17 @@ class FicheOuvrage:
         return self.volume_requis_ouvrage_m3
 
     @property
+    def requis_connu(self) -> bool:
+        """Le volume requis de l'**ouvrage encodé** est-il calculé ?
+
+        C'est la question du module Simulation : l'ouvrage tel qu'il est encodé
+        se vide-t-il (infiltration ou ajutage) et reçoit-il quelque chose ? Elle
+        ne dépend pas du scénario de dimensionnement, que ce module n'utilise
+        pas : un ouvrage à ajutage seul, laissé sur un scénario à infiltration,
+        affichait « aucune vidange » et pas de volume requis."""
+        return self.volume_requis_ouvrage_m3 is not None
+
+    @property
     def projete_differe(self) -> bool:
         """L'ouvrage projeté demande-t-il un autre volume que l'ouvrage minimal ?"""
         return (self.volume_requis_ouvrage_m3 is not None

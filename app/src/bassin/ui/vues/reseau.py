@@ -97,7 +97,10 @@ def _bloc_projete(fiche, systeme, mode=None) -> List[ft.Control]:
         return blocs
     if sim is None:
         blocs.append(theme.message(
-            "Sans débit de sortie ou sans apport, l'ouvrage projeté ne se simule pas.", "info"))
+            ("Sans débit de sortie (ajutage ou infiltration) ou sans apport, l'ouvrage ne se "
+             "simule pas." if mode else
+             "Sans débit de sortie ou sans apport, l'ouvrage projeté ne se simule pas."),
+            "info"))
         return blocs
     couleur, _fond = theme.COULEURS_STATUT.get(sim.statut, (theme.GRIS, theme.GRIS_CLAIR))
     mort = (f"dont {theme.nombre(b.volume_sous_ajutage_m3, 1)} m³ sous l'axe de l'ajutage"
@@ -647,8 +650,8 @@ class VueReseau(Vue):
                     bgcolor=fond, padding=ft.padding.symmetric(3, 8), border_radius=8)),
                 ft.DataCell(ft.Text(aval.nom if aval is not None else "exutoire", size=12)),
                 ft.DataCell(ft.Text(theme.nombre(fiche.volume_encode_m3, 1), size=12)),
-                ft.DataCell(ft.Text(theme.nombre(fiche.volume_requis_projete_m3, 1)
-                                    if fiche.minimum_defini else "—", size=12)),
+                ft.DataCell(ft.Text(theme.nombre(fiche.volume_requis_ouvrage_m3, 1)
+                                    if fiche.requis_connu else "—", size=12)),
                 ft.DataCell(ft.Text(sim.taux_remplissage_texte if sim else "—", size=12)),
                 ft.DataCell(ft.Text(theme.nombre(sim.volume_debordement_m3, 2) if sim else "—",
                                     size=12)),
@@ -804,7 +807,7 @@ class VueReseau(Vue):
                 + (". Ajustez leur volume ou leurs exutoires (sous-plaquette « Ouvrage »), ou "
                    "reprenez le réseau du dimensionnement." if self.sim else
                    ". Le dimensionnement en cascade propose un volume pour chacun."), "erreur"))
-        if not self.etat.minima_disponibles:
+        if not self.etat.minima_disponibles and not self.sim:
             blocs.append(ft.Row(
                 [
                     ft.Switch(value=self.etat.minima_demandes,

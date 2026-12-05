@@ -9,13 +9,13 @@ de zéro ni défaire ce qui a été vérifié.
 |---|---|
 | dépôt | `laurentnoulez-lab/claude-android-skill` |
 | branche de travail | `claude/hydrobassin-multi-basin-qt40v6` |
-| version | HydroBassin Pro **4.0.0** (dimensionnement et simulation séparés) |
+| version | HydroBassin Pro **4.0.1** (dimensionnement et simulation séparés) |
 | points de retour | Pro 3.0 contrôlée : commit `0fc6d04` · Pro 3.0 d'origine : `f3db4f2` · 2.0.0 : `289a3cf` (branche `claude/storm-basin-sizing-app-4v53u1`) |
 
 ```bash
 git fetch origin
 
-# a) Reprendre le développement — code 4.0.0
+# a) Reprendre le développement — code 4.0.1
 git checkout -b <ma-branche> origin/claude/hydrobassin-multi-basin-qt40v6
 
 # b) Revenir à HydroBassin Pro 3.0 (contrôle complet compris)

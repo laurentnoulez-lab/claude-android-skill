@@ -358,10 +358,10 @@ class VueRapport(Vue):
         except Exception:
             fiche = None
         sim = getattr(fiche, "simulation", None)
-        if fiche is None or sim is None or not fiche.minimum_defini:
+        if fiche is None or sim is None or not fiche.requis_connu:
             return lignes
         lignes.append(("    volume requis (simulation)",
-                       theme.nombre(fiche.volume_requis_projete_m3, 1, "m³")
+                       theme.nombre(fiche.volume_requis_ouvrage_m3, 1, "m³")
                        + f" · pluie critique {formater_duree(sim.duree_pluie_min)}"))
         lignes.append(("    " + sim.libelle_vidange[:1].lower() + sim.libelle_vidange[1:],
                        sim.temps_vidange_h_texte))

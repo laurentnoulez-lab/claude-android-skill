@@ -180,6 +180,8 @@ def main(page: ft.Page) -> None:
         duration=180, reverse_duration=90,
         switch_in_curve=ft.AnimationCurve.EASE_OUT, switch_out_curve=ft.AnimationCurve.EASE_IN)
     marge = {"valeur": ft.padding.symmetric(18, 22)}
+    #: Écran étroit (téléphone) : l'entête se fait plus court.
+    affichage = {"compact": False}
 
     # ------------------------------------------------------------------ entête
     resume = ft.Text("", size=11.5, color=theme.GRIS, max_lines=1,
@@ -209,10 +211,16 @@ def main(page: ft.Page) -> None:
         # avec un point, seul endroit de l'application à le faire.
         cible = (f"{etat.ouvrage.nom} : {volume}" if ouvrages
                  else "sans bassin d'orage, rejet direct à l'exutoire")
-        resume.value = theme.fr(
-            f"{systeme.commune_nom} · T = {systeme.periode_retour} ans · "
-            f"{systeme.aire_ponderee_m2:.0f} m² actifs · {detail}{cible}"
-        )
+        if affichage["compact"]:
+            # Sur téléphone, la ligne unique s'arrêtait à « Bütgenbach · T =… » :
+            # deux lignes courtes, la commune et la pluie, puis l'ouvrage.
+            resume.value = theme.fr(
+                f"{systeme.commune_nom} · T = {systeme.periode_retour} ans\n{cible}")
+        else:
+            resume.value = theme.fr(
+                f"{systeme.commune_nom} · T = {systeme.periode_retour} ans · "
+                f"{systeme.aire_ponderee_m2:.0f} m² actifs · {detail}{cible}"
+            )
 
     def enregistrer_en_arriere_plan() -> None:
         try:
@@ -480,14 +488,17 @@ def main(page: ft.Page) -> None:
     )
     bouton_plus = ft.PopupMenuButton(
         icon=ft.Icons.MORE_VERT, tooltip="Plus d'actions", visible=False,
-        items=[ft.PopupMenuItem(text=b.tooltip, icon=b.icon, on_click=b.on_click)
-               for b in actions_secondaires]
+        # Sur téléphone, « Rétablir » passe dans ce menu : le titre de la page
+        # (« Dimensionnement ») n'avait plus la place de s'écrire en entier.
+        items=[ft.PopupMenuItem(text="Rétablir", icon=ft.Icons.REDO,
+                                on_click=lambda e: retablir(e))]
+        + [ft.PopupMenuItem(text=b.tooltip, icon=b.icon, on_click=b.on_click)
+           for b in actions_secondaires]
         # Le logo cède sa place au titre de la page sur téléphone ; « À propos »,
         # qu'il ouvrait, passe dans ce menu.
         + [ft.PopupMenuItem(text=f"À propos de {__app_name__}", icon=ft.Icons.INFO_OUTLINE,
                             on_click=a_propos)])
-    barre = ft.Container(
-        content=ft.Row(
+    rangee_barre = ft.Row(
             [
                 bouton_menu,
                 logo,
@@ -504,7 +515,9 @@ def main(page: ft.Page) -> None:
             ],
             spacing=8,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
+        )
+    barre = ft.Container(
+        content=rangee_barre,
         padding=ft.padding.symmetric(8, 12),
         bgcolor=ft.Colors.SURFACE,
         border=ft.border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
@@ -583,6 +596,19 @@ def main(page: ft.Page) -> None:
     def adapter(_=None) -> None:
         largeur = page.width or 1200
         compact = sur_mobile() or largeur < LARGEUR_COMPACTE
+        if compact != affichage["compact"]:
+            affichage["compact"] = compact
+            resume.max_lines = 2 if compact else 1
+            resume.size = 11 if compact else 11.5
+            # « Dimensionnement » ne tenait pas entre le menu et les boutons d'un
+            # téléphone : « Dimensionn… ».
+            titre_page.size = 14 if compact else 15
+            try:
+                maj_entete(calculer=False)
+            except Exception:
+                trace("entête non adapté à la largeur")
+        bouton_retablir.visible = not compact
+        rangee_barre.spacing = 2 if compact else 8
         rail.visible = not compact
         separateur.visible = not compact
         bouton_menu.visible = compact
@@ -705,6 +731,9 @@ def main(page: ft.Page) -> None:
     _PARTAGE["vues"] = vues
     vues[ACCUEIL].actions = {"exemple": charger_exemple, "nouveau": reinitialiser}
     vues[AIDE].naviguer = vues[ACCUEIL].naviguer
+    for vue in vues:
+        if vue.titre == "Projet":
+            vue.naviguer = naviguer
     page.add(ft.SafeArea(ft.Column([barre, corps, pied], expand=True, spacing=0), expand=True))
     page_prete["oui"] = True
     trace("coquille affichée")

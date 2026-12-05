@@ -14,6 +14,28 @@ Livrables : **APK Android** et **installateur Windows**, à partir d'un code uni
 
 ![Icône](src/assets/icon.png)
 
+## Corrections de HydroBassin Pro 4.0.1
+
+* **Simulation — volume requis** : un ouvrage ajouté en Simulation (ajutage seul, par
+  exemple) affichait « aucune vidange » et pas de volume requis dans l'étiquette, le schéma
+  et les tableaux, alors que la simulation l'avait calculé. Ces affichages lisaient le
+  scénario de dimensionnement, caché dans ce module ; ils lisent désormais la simulation de
+  l'ouvrage encodé (contrôle à la main : 10 000 m² actifs, ajutage 5 l/s, T = 25 ans →
+  532,3 m³ à 9 h 45).
+* **Rapidité** : le module Simulation ne calcule plus les minima d'infiltration et
+  d'ajutage, qu'il n'affiche pas (trois quarts du temps de chaque recalcul) — environ 3,5 fois
+  plus rapide à chaque saisie.
+* **Bassin versant ajouté dans un module** : dans l'autre réseau, il se rejette à l'exutoire au
+  lieu de n'être raccordé « nulle part » (alerte injustifiée).
+* **Logo** : la pastille porte le chiffre 4.
+* **Plaquette Projet** : elle dit ce qui est commun aux deux modules, puis montre côte à côte
+  ce que font le Dimensionnement et la Simulation (ouvrages, raccordements, alertes), avec un
+  bouton pour ouvrir chacun.
+* **Téléphone** : titre de la plaquette en entier (« Dimensionnement »), commune et période
+  de retour lisibles dans l'entête, « Rétablir » dans le menu ⋮.
+* **Vocabulaire** : la sous-plaquette Système de la Simulation parle de « pluie la plus
+  défavorable » et d'« ouvrages simulés », plus de « pluie dimensionnante ».
+
 ## Nouveautés de HydroBassin Pro 4.0
 
 Le **dimensionnement** et la **simulation** sont deux plaquettes séparées, chacune avec son
@@ -318,8 +340,8 @@ Les binaires sont produits par GitHub Actions (`Actions` → workflow → *Run w
 
 | Workflow | Livrable |
 |---|---|
-| `Build APK Android` | `HydroBassinPro4-4.0.0.apk` |
-| `Build Windows` | `HydroBassinPro4-Setup-4.0.0.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
+| `Build APK Android` | `HydroBassinPro4-4.0.1.apk` |
+| `Build Windows` | `HydroBassinPro4-Setup-4.0.1.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
 | `Captures d'interface` | copies d'écran de chaque onglet en formats téléphone, tablette et bureau (branche `ui-captures`) |
 
 ### Chaque version s'installe à côté des précédentes
@@ -357,7 +379,7 @@ flet build apk        # Android
 flet build windows    # Windows (à lancer sur Windows, Visual Studio 2022 requis)
 
 # puis l'installeur (Inno Setup 6) :
-iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=4.0.0 \
+iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=4.0.1 \
      /DOutputDir=..\..\..\livrables packaging\windows\hydrobassin.iss
 ```
 

@@ -407,13 +407,19 @@ AIDE: List[Chapitre] = [
                               "volumes minimal et encodé, avancement de l'étude."),
             ], onglet="Accueil"),
             Rubrique("Projet", [
+                _t("Tout ce qui s'encode dans cette plaquette est commun au dimensionnement et "
+                   "à la simulation. Sa dernière section, « Composition du projet », montre ce "
+                   "qui est commun (bassins versants, surfaces) puis, côte à côte, ce que chaque "
+                   "module en fait : ses bassins d'orage, ses raccordements et ses alertes, "
+                   "avec un bouton pour l'ouvrir."),
                 _l("Identification : nom, localisation, auteur, remarques — repris dans les "
                    "rapports.",
                    "Pluie de projet : commune (recherche par nom), période de retour "
                    f"({_T_LISTE} ans), source des pluies (Montana ou tables QDF).",
-                   f"Contraintes du GTI, communes à tous les ouvrages : vidange maximale "
-                   f"({_VIDANGE} par défaut), coefficient de sécurité sur la perméabilité "
-                   f"({_SECU} par défaut).",
+                   f"Contraintes du GTI, communes aux deux modules : vidange maximale "
+                   f"({_VIDANGE} par défaut) — que l'ouvrage minimal doit respecter en "
+                   "dimensionnement et au-delà de laquelle un ouvrage simulé est non conforme —, "
+                   f"coefficient de sécurité sur la perméabilité ({_SECU} par défaut).",
                    "Sauvegarde : exporter / importer le projet."),
                 _n(f"Le GTI recommande une période de retour d'au moins {_T_MIN} ans pour le "
                    "dimensionnement : en dessous, l'écran le signale."),

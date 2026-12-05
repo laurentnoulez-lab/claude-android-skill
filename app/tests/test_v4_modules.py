@@ -165,6 +165,19 @@ class TestDonneesCommunes(unittest.TestCase):
         self.assertIsNotNone(e.reseau_simulation.versant(bv.id))
         self.assertEqual(e.raccordement(bv.id, reseau.SIMULATION), bv.bassin_id)
 
+    def test_versant_ajoute_en_simulation_vers_un_ouvrage_propre(self):
+        """Raccordé à un ouvrage qui n'existe qu'en simulation, le bassin versant
+        se rejette à l'exutoire dans le réseau de dimensionnement — jamais
+        « nulle part », qui y faisait surgir une alerte."""
+        e = _etat()
+        e.choisir_module(reseau.SIMULATION)
+        o = e.ajouter_ouvrage()
+        bv = e.ajouter_versant("Gros pet", o.id)
+        e.raccorder(bv.id, reseau.SIMULATION, o.id)
+        self.assertEqual(e.raccordement(bv.id, reseau.SIMULATION), o.id)
+        self.assertEqual(e.raccordement(bv.id, reseau.DIMENSIONNEMENT), reseau.VERS_EXUTOIRE)
+        self.assertEqual(e.reseau_dimensionnement.anomalies(), [])
+
 
 class TestPersistance(unittest.TestCase):
 
@@ -311,6 +324,29 @@ class TestPlaquettes(unittest.TestCase):
         self.assertNotEqual(self.etat.raccordement(bv.id, reseau.SIMULATION),
                             reseau.VERS_EXUTOIRE)
 
+    def test_projet_distingue_les_deux_modules(self):
+        """La plaquette Projet dit ce qui est commun et ce que fait chaque module."""
+        from bassin.ui.vues.projet import VueProjet
+        v = VueProjet(self.page, self.etat)
+        allees = []
+        v.naviguer = allees.append
+        texte = _textes_de([v.afficher()])
+        for attendu in ("vaut pour les deux modules", "Commun aux deux modules",
+                        "Dimensionnement", "2 bassin(s) d'orage à dimensionner",
+                        "Simulation", "2 bassin(s) d'orage encodé(s), 305,0 m³ au total",
+                        "Communes au dimensionnement et à la simulation"):
+            self.assertIn(attendu, texte)
+        from test_ui import _rechercher
+        import flet as ft
+        boutons = [b for b in _rechercher(v.corps, ft.Control)
+                   if getattr(b, "on_click", None) is not None
+                   and str(getattr(b, "text", "") or "").startswith("Ouvrir l")]
+        for b in boutons:
+            b.on_click(None)
+        self.assertEqual([b.text for b in boutons],
+                         ["Ouvrir le dimensionnement", "Ouvrir la simulation"])
+        self.assertEqual(allees, ["Dimensionnement:Réseau", "Simulation:Réseau"])
+
     def test_synthese_des_deux_modules(self):
         from bassin.ui.vues.synthese_projet import VueSyntheseProjet
         texte = _textes_de(VueSyntheseProjet(self.page, self.etat).construire())
@@ -448,6 +484,51 @@ class TestDossiersParModule(unittest.TestCase):
             with self.subTest(module=module):
                 self.assertIn(f"Réseau de {mot}", ws["A3"].value)
                 self.assertIn(mot.upper(), ws["A1"].value)
+
+
+class TestSimulationSansScenario(unittest.TestCase):
+    """Le module Simulation ne dépend pas du scénario de dimensionnement (caché)."""
+
+    def _projet(self, volume):
+        from bassin.core.model import SurfaceIncidente
+        e = _etat()
+        e.choisir_module(reseau.SIMULATION)
+        o = e.ajouter_ouvrage()            # hérite du scénario « mixte »
+        o.etude.bassin.volume_total_m3 = volume
+        o.etude.bassin.debit_ajutage_ls = 5.0
+        bv = e.ajouter_versant("Gros pet", o.id)
+        bv.surfaces = [SurfaceIncidente("Toiture", 1.0, 10000.0)]
+        e.raccorder(bv.id, reseau.SIMULATION, o.id)
+        return e, o
+
+    def test_volume_requis_d_un_ouvrage_a_ajutage_seul(self):
+        from bassin.reports import schema
+        e, o = self._projet(580.0)
+        f = e.fiche(o.id)
+        # Le dimensionnement caché (scénario mixte, sans ajutage d'étude) n'a pas
+        # de minimum : la simulation, elle, a son volume requis.
+        self.assertFalse(f.minimum_defini)
+        self.assertTrue(f.requis_connu)
+        # Calcul à la main : max sur D de h(D) × 10 000 m² − 5 l/s × D.
+        src = rainfall.SourcePluie(e.systeme.commune_ins, e.systeme.periode_retour,
+                                   e.systeme.source_pluie)
+        main = max(src.hauteur(d) * 10.0 - 5.0 * d * 0.06 for d in range(10, 6000, 5))
+        self.assertAlmostEqual(f.volume_requis_ouvrage_m3, main, delta=0.5)
+        self.assertEqual(f.statut, "OK")
+        lignes = next(b.lignes for b in schema.construire(e.systeme, e.fiches,
+                                                          mode="simulation").boites
+                      if getattr(b, "titre", "") == o.nom)
+        self.assertTrue(any(l.startswith("requis 532") for l in lignes), lignes)
+
+    def test_etiquette_du_selecteur(self):
+        from test_ui import PageFactice
+        from bassin.ui.vues.module import VueModuleSimulation
+        e, o = self._projet(500.0)
+        m = VueModuleSimulation(PageFactice(), e)
+        m.courante = m.libelles.index("Ouvrage")
+        texte = _textes_de([m.afficher()])
+        self.assertIn("500,0 m³ encodés / 532,3 m³ requis", texte)
+        self.assertNotIn("aucune vidange", texte)
 
 
 class TestNavigationV4(unittest.TestCase):
