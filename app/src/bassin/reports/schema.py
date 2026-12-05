@@ -209,7 +209,7 @@ def construire(systeme, fiches=None, simulation_systeme=None, mode=None) -> Sche
 
     schema.boites = _placer(colonnes, versants_par_ouvrage, schema)
     schema.fleches = _relier(systeme, schema)
-    schema.notes = _notes(systeme, fiches, simulation_systeme)
+    schema.notes = _notes(systeme, fiches, simulation_systeme, mode)
     return schema
 
 
@@ -439,12 +439,35 @@ def _relier(systeme, schema: Schema) -> List[Fleche]:
     return fleches
 
 
-def _notes(systeme, fiches, simulation_systeme) -> List[str]:
+def _notes(systeme, fiches, simulation_systeme, mode=None) -> List[str]:
     notes: List[str] = []
     notes.append(fr(f"Surface active totale : {systeme.aire_ponderee_m2:.0f} m² "
                     f"sur {systeme.aire_totale_m2:.0f} m² incidents "
                     f"(C moyen {systeme.coefficient_moyen:.3f})."))
-    if systeme.ouvrages:
+    if mode == "dimensionnement" and systeme.ouvrages:
+        # Le réseau de dimensionnement n'a pas de volume « encodé » : ses
+        # ouvrages sont calculés, sauf les existants figés, pris tels quels.
+        a_dim = [f for f in (fiches or []) if not f.ouvrage.existant]
+        figes = [o for o in systeme.ouvrages if o.existant]
+        if figes:
+            notes.append(fr(f"Ouvrage(s) existant(s) figé(s) : {len(figes)}, "
+                            f"{sum(o.etude.bassin.volume_total_m3 for o in figes):.1f} m³ "
+                            "pris tels quels."))
+        if a_dim:
+            sans_vidange = [f.nom for f in a_dim if not f.minimum_defini]
+            if sans_vidange:
+                notes.append("Volume minimal cumulé : sans objet — "
+                             + ", ".join(f"« {n} »" for n in sans_vidange)
+                             + " ne se vide pas (ni infiltration ni ajutage).")
+            else:
+                notes.append(fr(f"Volume minimal cumulé des ouvrages à dimensionner : "
+                                f"{sum(f.volume_minimal_m3 for f in a_dim):.1f} m³."))
+        fiches = None
+    elif mode == "simulation" and systeme.ouvrages:
+        notes.append(fr(f"Volume de temporisation encodé : {systeme.volume_total_m3:.1f} m³ "
+                        f"sur {len(systeme.ouvrages)} ouvrage(s)."))
+        fiches = None
+    elif systeme.ouvrages:
         notes.append(fr(f"Volume de temporisation encodé : {systeme.volume_total_m3:.1f} m³ "
                         f"sur {len(systeme.ouvrages)} ouvrage(s)."))
     else:

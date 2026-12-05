@@ -7,7 +7,6 @@ from typing import List, Sequence
 from ..core import hydro, rainfall
 from ..core.model import LIBELLES_SCENARIOS
 from ..core import rapport as mod_rapport
-from ..core import reseau as reseau_mod
 from ..formats import duree_h
 from . import charts, schema as mod_schema
 from .docx_writer import Cellule, DocxBuilder
@@ -17,7 +16,11 @@ from .dossier import (Dossier, METHODE_GRANDS_BASSINS, ORDRE_SCENARIOS, notation
                       pointes_versants_sans_ouvrage, rang_pointe, sans_ouvrage,
                       texte_pointe_exutoire,
                       avertissements_grands_bassins, grands_bassins,
-                      LEGENDE_SYNTHESE_RESEAU, etat_ouvrage_encode,
+                      bandeau_ouvrage, bandeau_reseau, conclusion_reseau,
+                      intro_synthese_reseau, legende_synthese_reseau,
+                      ligne_en_alerte, lignes_pluie_critique,
+                      notes_synthese_reseau, phrase_conclusion_ouvrage,
+                      libelle_statut, statut_affiche, titre_synthese_reseau,
                       phrases_ouvrage_projete,
                       synthese_reseau, synthese_scenarios, synthese_simulation_systeme,
                       synthese_versants)
@@ -27,6 +30,11 @@ ORANGE = "FEF3C7"
 ROUGE = "FEE2E2"
 GRIS = "F1F5F9"
 BLEU = "DBEAFE"
+
+
+#: Précision du libellé de la simulation d'ensemble, selon le module.
+_DES_MINIMAUX = {"dimensionnement": " des ouvrages minimaux",
+                 "simulation": " du système encodé"}
 
 
 def ecrire(dossier: Dossier, chemin: str) -> str:
@@ -91,7 +99,6 @@ def _w_conclusion(doc, dossier, titre, sous_titre, reseau, chapitres):
         # La conclusion d'un rapport de réseau porte sur le réseau : résumer le
         # seul ouvrage courant laisserait croire que l'étude s'arrête à lui.
         systeme = dossier.systeme
-        encode = sum(f.volume_encode_m3 for f in dossier.fiches)
         doc.paragraphe(
             f"Pour la commune de {p.commune_nom} et une période de retour de "
             f"{p.periode_retour} ans, le réseau compte "
@@ -99,34 +106,25 @@ def _w_conclusion(doc, dossier, titre, sous_titre, reseau, chapitres):
             f"{systeme.aire_ponderee_m2:.0f} m² de surface active, et "
             f"{len(systeme.ouvrages)} bassins d'orage."
         )
-        doc.paragraphe(f"Volume de temporisation minimal cumulé : "
-                       f"{reseau_mod.volume_minimal_cumule_texte(dossier.fiches)} "
-                       f"(encodé : {encode:.1f} m³).", puce=True)
-        fiches = {f.ouvrage.id: f for f in dossier.fiches}
-        for sous in chapitres:
-            r = sous.resultat_principal
-            doc.paragraphe(
-                f"{sous.ouvrage_courant.nom} : ouvrage minimal {r.volume_m3:.1f} m³ "
-                f"(pluie critique {r.duree_critique_hm}, vidange {r.temps_vidange_hm}, "
-                f"{'conforme' if r.conforme else 'NON CONFORME'})"
-                f"{etat_ouvrage_encode(fiches.get(sous.ouvrage_courant.id))}.", puce=True)
-            if r.surface_infiltration_min_m2 is not None:
-                doc.paragraphe("    " + sous.phrase_minimum(
-                    r.surface_infiltration_min_m2, 1, "m²",
-                    "Surface d'infiltration minimale", "l'ajutage"), couleur="475569")
-            if r.debit_ajutage_min_ls is not None:
-                doc.paragraphe("    " + sous.phrase_minimum(
-                    r.debit_ajutage_min_ls, 3, "l/s",
-                    "Débit d'ajutage minimal", "l'infiltration"), couleur="475569")
+        for texte, sous_ligne in conclusion_reseau(dossier, chapitres):
+            if sous_ligne:
+                doc.paragraphe(texte, couleur="475569")
+            else:
+                doc.paragraphe(texte, puce=True)
         sim = dossier.simulation_systeme
         if sim is not None:
-            doc.paragraphe(f"Simulation d'ensemble : averse la plus défavorable "
+            doc.paragraphe(f"Simulation d'ensemble{_DES_MINIMAUX.get(dossier.module, '')} : "
+                           f"averse la plus défavorable "
                            f"{sim.hauteur_mm:.1f} mm en {sim.duree_min:.0f} min, "
                            f"débordement total {sim.volume_debordement_m3:.2f} m³, "
                            f"vidange la plus longue {duree_h(sim.temps_vidange_max_h)}.",
                            puce=True)
         for anomalie in systeme.anomalies():
             doc.paragraphe(anomalie, puce=True)
+    elif phrase_conclusion_ouvrage(dossier) is not None:
+        doc.paragraphe(phrase_conclusion_ouvrage(dossier))
+        for phrase in phrases_ouvrage_projete(dossier):
+            doc.paragraphe(phrase, puce=True)
     else:
         doc.paragraphe(
             f"Pour la commune de {p.commune_nom}, une période de retour de {p.periode_retour} ans et une surface "
@@ -201,7 +199,8 @@ def _section_reseau(doc, dossier, titre=None, sous_titre=None,
     systeme = dossier.systeme
     doc.saut_de_page()
     titre("Synthèse du réseau")
-    schema = mod_schema.construire(systeme, dossier.fiches, dossier.simulation_systeme)
+    schema = mod_schema.construire(systeme, dossier.fiches, dossier.simulation_systeme,
+                                   mode=dossier.module or None)
     doc.paragraphe(schema.sous_titre, gras=True)
     sous_titre("Raccordements")
     doc.paragraphe("Un bassin versant se rejette dans un bassin d'orage ou directement à "
@@ -218,20 +217,18 @@ def _section_reseau(doc, dossier, titre=None, sous_titre=None,
                           {len(systeme.bassins_versants) + 1: BLEU}),
                 largeurs=[3.7, 3.7, 2.1, 1.8, 2.4, 2.3])
 
-    sous_titre("Dimensionnement de chaque bassin d'orage")
-    doc.paragraphe("Chaque ouvrage est dimensionné sur ses propres bassins versants et sur ce "
-                   "que lui restituent les ouvrages amont, tels qu'ils sont encodés. Un ouvrage "
-                   "amont sous-dimensionné surverse : son trop-plein arrive sans laminage et "
-                   "gonfle le volume à prévoir en aval.")
+    sous_titre(titre_synthese_reseau(dossier))
+    doc.paragraphe(intro_synthese_reseau(dossier))
+    lignes = synthese_reseau(dossier)
     fonds = {i: ROUGE for i, fiche in enumerate(dossier.fiches, start=1)
-             if not fiche.suffisant and fiche.volume_encode_m3 > 0}
-    doc.tableau(_cellules(synthese_reseau(dossier), fonds),
-                largeurs=[2.4, 2.0, 1.3, 1.3, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.3], taille=13)
-    doc.paragraphe(LEGENDE_SYNTHESE_RESEAU, taille=17, couleur="475569")
-    for fiche in dossier.fiches:
-        if fiche.note_ouvrage_projete:
-            doc.paragraphe(f"{fiche.nom} — {fiche.note_ouvrage_projete}", taille=17,
-                           couleur="475569")
+             if ligne_en_alerte(dossier, fiche)}
+    n = len(lignes[0])
+    largeurs = ([2.4, 2.0, 1.3, 1.3, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.3] if n == 12
+                else [2.4, 2.0] + [round(12.3 / (n - 2), 2)] * (n - 2))
+    doc.tableau(_cellules(lignes, fonds), largeurs=largeurs, taille=13)
+    doc.paragraphe(legende_synthese_reseau(dossier), taille=17, couleur="475569")
+    for note in notes_synthese_reseau(dossier):
+        doc.paragraphe(note, taille=17, couleur="475569")
 
     sim = dossier.simulation_systeme
     if sim is not None:
@@ -243,8 +240,8 @@ def _section_reseau(doc, dossier, titre=None, sous_titre=None,
             f"en jeu.")
         couleurs = {"OK": VERT, "LIMITE": ORANGE, "DEBORDEMENT": ROUGE,
                     "NON CONFORME": ROUGE, "NON ENCODE": GRIS}
-        fonds = {i: couleurs[res.statut]
-                 for i, (_o, res) in enumerate(sim.resultats, start=1)}
+        fonds = {i: couleurs[statut_affiche(dossier, o, res)]
+                 for i, (o, res) in enumerate(sim.resultats, start=1)}
         doc.tableau(_cellules(synthese_simulation_systeme(dossier), fonds),
                     largeurs=[4.0, 1.8, 1.8, 1.9, 2.0, 2.0, 1.6, 1.3])
         doc.encadre(
@@ -405,6 +402,11 @@ def _w_pluie(doc, dossier, titre, sous_titre, reseau=False, chapitres=()):
         )
     else:
         doc.paragraphe("Hauteurs de pluie issues des tables QDF du GTI (interpolation logarithmique).")
+    lignes_sim = lignes_pluie_critique(dossier)
+    if lignes_sim is not None:
+        for ligne in lignes_sim:
+            doc.paragraphe(ligne, puce=True)
+        return
     doc.paragraphe(
         f"Pluie critique retenue : {res.hauteur_pluie_mm:.1f} mm en {res.duree_critique_hm} "
         f"(intensité {res.intensite_mmh:.1f} mm/h, soit {res.intensite_ls_ha:.1f} l/s/ha).",
@@ -497,9 +499,9 @@ def _w_verification(doc, dossier, titre, sous_titre):
             ["Volume débordé", f"{sim.volume_debordement_m3:.2f} m³"],
             ["Temps de vidange", duree_h(sim.temps_vidange_h)],
             [Cellule("Statut", gras=True),
-             Cellule(sim.statut, gras=True,
-                     fond={"OK": VERT, "LIMITE": ORANGE, "NON ENCODE": GRIS}.get(sim.statut,
-                                                                                 ROUGE))],
+             Cellule(libelle_statut(dossier, dossier.ouvrage_courant, sim), gras=True,
+                     fond={"OK": VERT, "LIMITE": ORANGE, "NON ENCODE": GRIS}.get(
+                         statut_affiche(dossier, dossier.ouvrage_courant, sim), ROUGE))],
         ],
         largeurs=[8.0, 8.0],
     )
@@ -633,7 +635,6 @@ def _w_comparaison(doc, dossier, titre, sous_titre):
 def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
     """Titre du document, tableau d'identification et bandeau de résultat."""
     p = dossier.projet
-    res = dossier.resultat_principal
     _w_entete_bureau(doc, dossier)
     doc.titre_principal(
         dossier.titre_document,
@@ -652,23 +653,10 @@ def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
     )
 
     if dossier.reseau_multiple and dossier.fiches:
-        encode_total = sum(f.volume_encode_m3 for f in dossier.fiches)
-        plus_longue = max(dossier.fiches, key=lambda f: f.resultat.temps_vidange_h)
-        conforme = all(f.resultat.conforme for f in dossier.fiches)
-        doc.encadre(
-            f"Volume minimal cumulé : {reseau_mod.volume_minimal_cumule_texte(dossier.fiches)}"
-            "   |   "
-            f"Volume encodé : {encode_total:.1f} m³   |   "
-            f"Vidange la plus longue des ouvrages minimaux : {plus_longue.resultat.temps_vidange_hm}",
-            fond=BLEU if conforme else ROUGE,
-        )
+        texte, ok = bandeau_reseau(dossier)
     else:
-        doc.encadre(
-            f"Volume minimal (dimensionnement) : {res.volume_m3:.1f} m³   |   "
-            f"Durée de pluie critique : {res.duree_critique_hm}   |   "
-            f"{res.libelle_vidange} de l'ouvrage minimal : {res.temps_vidange_hm}",
-            fond=BLEU if res.conforme else ROUGE,
-        )
+        texte, ok = bandeau_ouvrage(dossier)
+    doc.encadre(texte.replace("    |    ", "   |   "), fond=BLEU if ok else ROUGE)
 
 
 #: Quelle fonction écrit quelle rubrique d'origine.

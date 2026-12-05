@@ -40,6 +40,12 @@ choisit pour chacun des deux réseaux.
 * **« Reprendre le réseau du dimensionnement »** (Simulation) crée un ouvrage encodé par
   ouvrage minimal (volume minimal + 10 %, ou exact) ; **« Reprendre le réseau de la
   simulation »** (Dimensionnement) fait l'inverse. Annulables (Ctrl+Z).
+* **Dossiers propres à chaque module** : le dossier de dimensionnement ne parle que
+  d'ouvrages minimaux et d'existants figés (bandeau « volume minimal cumulé », tableau
+  « V minimal », conclusion par ouvrage minimal) ; le dossier de simulation ne parle que
+  du système encodé (bandeau « volume encodé total · ouvrages suffisants », tableau
+  « V encodé / V requis / remplissage / statut », pluie la plus défavorable du système
+  simulé). Le classeur Excel indique en tête le réseau dont il est issu.
 * Fichier de projet version 4 : la clé `systeme` reste le réseau d'ouvrages encodés (lisible
   par la version 3) ; `dimensionnement` s'y ajoute. Un projet de version 3 s'ouvre : il
   devient le réseau de simulation tel quel et le point de départ du dimensionnement.

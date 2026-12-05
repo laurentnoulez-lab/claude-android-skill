@@ -343,6 +343,113 @@ class TestPlaquettes(unittest.TestCase):
                     self.assertNotIn("ouvrage encodé", xml)
 
 
+class TestDossiersParModule(unittest.TestCase):
+    """Chaque dossier ne parle que de son module : pas de volume « encodé » dans
+    un dimensionnement, pas d'ouvrage minimal dans une simulation."""
+
+    def _texte_word(self, dos):
+        import html
+        import re
+        import zipfile
+        from bassin.reports import docx_report
+        chemin = docx_report.ecrire(dos, os.path.join(tempfile.mkdtemp(), "d.docx"))
+        with zipfile.ZipFile(chemin) as z:
+            return html.unescape(re.sub(r"<[^>]+>", " ",
+                                        z.read("word/document.xml").decode("utf-8")))
+
+    def test_dossier_de_dimensionnement(self):
+        from bassin.reports import dossier as mod
+        e = _etat()
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        dos = e.dossier()
+        texte, ok = mod.bandeau_reseau(dos)
+        self.assertTrue(ok)
+        self.assertIn("Volume minimal cumulé : 184.5 m³", texte)
+        self.assertNotIn("encodé", texte)
+        entete = mod.synthese_reseau(dos)[0]
+        self.assertIn("V minimal [m³]", entete)
+        self.assertNotIn("V encodé [m³]", entete)
+        self.assertEqual(mod.notes_synthese_reseau(dos), [])
+        conclusion = " ".join(t for t, _ in mod.conclusion_reseau(dos, dos.par_ouvrage()))
+        self.assertIn("ouvrage minimal 118.2 m³", conclusion)
+        self.assertNotIn("encodé", conclusion)
+        xml = self._texte_word(dos)
+        for interdit in ("Volume encodé", "V encodé", "Volume de temporisation encodé",
+                         "n'est pas l'ouvrage minimal"):
+            self.assertNotIn(interdit, xml)
+        self.assertIn("Volume minimal cumulé des ouvrages à dimensionner", xml)
+        # Un ouvrage minimal est plein par définition : ni « LIMITE » ni orange.
+        statuts = [l[-1] for l in mod.synthese_simulation_systeme(dos)[1:]]
+        self.assertEqual(statuts, ["Plein (minimal)"] * 2)
+        for o, res in dos.simulation_systeme.resultats:
+            self.assertEqual(mod.statut_affiche(dos, o, res), "OK")
+
+    def test_dossier_de_simulation(self):
+        from bassin.reports import dossier as mod
+        e = _etat()
+        e.choisir_module(reseau.SIMULATION)
+        dos = e.dossier()
+        texte, ok = mod.bandeau_reseau(dos)
+        self.assertTrue(ok)
+        self.assertIn("Volume encodé total : 305.0 m³", texte)
+        self.assertIn("Ouvrages suffisants : 2 sur 2", texte)
+        self.assertNotIn("minimal", texte)
+        entete = mod.synthese_reseau(dos)[0]
+        self.assertNotIn("V minimal [m³]", entete)
+        self.assertIn("V requis [m³]", entete)
+        self.assertEqual(mod.titre_synthese_reseau(dos), "Simulation de chaque bassin d'orage")
+        conclusion = " ".join(t for t, _ in mod.conclusion_reseau(dos, dos.par_ouvrage()))
+        self.assertIn("ouvrage encodé 210.0 m³ pour 120.6 m³ requis", conclusion)
+        self.assertNotIn("minimal", conclusion)
+        self.assertTrue(mod.lignes_pluie_critique(dos)[0].startswith(
+            "Pluie la plus défavorable du système simulé"))
+        xml = self._texte_word(dos)
+        for interdit in ("Volume minimal cumulé", "V minimal", "ouvrage minimal",
+                         "Dimensionnement de chaque bassin", "Volume de dimensionnement",
+                         "n'est pas l'ouvrage minimal"):
+            self.assertNotIn(interdit, xml)
+        sous = dos.par_ouvrage()[0]
+        texte, _ok = mod.bandeau_ouvrage(sous)
+        self.assertTrue(texte.startswith("Ouvrage simulé :"))
+        self.assertTrue(mod.phrases_ouvrage_projete(sous)[0].startswith("Ouvrage simulé :"))
+
+    def test_dossier_de_dimensionnement_avec_existant_fige(self):
+        from bassin.reports import dossier as mod
+        e = _etat()
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        amont = _o(e.systeme, "lotissement")
+        amont.existant = True
+        amont.etude.bassin.volume_total_m3 = 30.0
+        e.invalider()
+        dos = e.dossier()
+        texte, ok = mod.bandeau_reseau(dos)
+        self.assertFalse(ok, "l'existant figé déborde : le bandeau le signale")
+        self.assertIn("Existant(s) figé(s) : 1 (30.0 m³)", texte)
+        fiches = {f.ouvrage.id: f for f in dos.fiches}
+        self.assertTrue(mod.ligne_en_alerte(dos, fiches[amont.id]))
+        ligne = next(l for l in mod.synthese_reseau(dos)[1:] if l[0] == amont.nom)
+        self.assertEqual(ligne[4], "existant figé")
+        self.assertEqual(ligne[5], "30.0 (réel)")
+        conclusion = [t for t, _ in mod.conclusion_reseau(dos, dos.par_ouvrage())]
+        self.assertTrue(any("ouvrage existant figé" in t and "déborde" in t for t in conclusion))
+        sous = next(d for d in dos.par_ouvrage() if d.ouvrage_courant.id == amont.id)
+        self.assertTrue(mod.bandeau_ouvrage(sous)[0].startswith("Ouvrage existant figé"))
+
+    def test_classeur_excel_annonce_son_module(self):
+        import openpyxl
+        from bassin.reports import xlsx_report
+        e = _etat()
+        for module, mot in ((reseau.DIMENSIONNEMENT, "dimensionnement"),
+                            (reseau.SIMULATION, "simulation")):
+            e.choisir_module(module)
+            chemin = xlsx_report.ecrire(e.dossier(),
+                                        os.path.join(tempfile.mkdtemp(), "c.xlsx"))
+            ws = openpyxl.load_workbook(chemin)["Projet"]
+            with self.subTest(module=module):
+                self.assertIn(f"Réseau de {mot}", ws["A3"].value)
+                self.assertIn(mot.upper(), ws["A1"].value)
+
+
 class TestNavigationV4(unittest.TestCase):
 
     def test_l_aide_ouvre_les_sous_plaquettes(self):

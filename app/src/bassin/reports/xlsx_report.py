@@ -186,6 +186,24 @@ def _renvoi_ouvrage(dossier: Dossier) -> int:
     return 5
 
 
+#: Ligne d'en-tête du classeur exporté depuis l'un des deux modules (version 4).
+_MODULE_CLASSEUR = {
+    "dimensionnement": ("Réseau de dimensionnement : chaque « ouvrage construit » est l'ouvrage "
+                        "minimal calculé par l'application ; un ouvrage existant figé est pris "
+                        "tel quel."),
+    "simulation": ("Réseau de simulation : les ouvrages sont repris tels qu'ils sont encodés ; "
+                   "les feuilles « Scénarios » rappellent, pour comparaison, le dimensionnement "
+                   "de chacun."),
+}
+
+
+def _v_ouvrage(dossier: Dossier) -> str:
+    """Intitulé du volume de l'ouvrage : « encodé » n'a pas de sens pour un
+    ouvrage minimal, calculé et non saisi."""
+    return ("V de l'ouvrage [m³]" if dossier.module == "dimensionnement"
+            else "V encodé [m³]")
+
+
 def construire_classeur(dossier: Dossier) -> Workbook:
     from .dossier import sans_ouvrage
 
@@ -198,10 +216,13 @@ def construire_classeur(dossier: Dossier) -> Workbook:
     ws = wb.active
     ws.title = "Projet"
     _largeurs(ws, {"A": 46, "B": 16, "C": 16, "D": 18, "E": 30})
-    _titre(ws, "A1", "DIMENSIONNEMENT D'UN RÉSEAU DE BASSINS D'ORAGE"
-           if dossier.reseau_multiple else "DIMENSIONNEMENT D'UN BASSIN D'ORAGE", 16)
+    _titre(ws, "A1", dossier.titre_document.upper(), 16)
     ws["A2"] = "Méthode rationnelle - pluies statistiques du GTI (Région wallonne)"
     ws["A2"].font = Font(italic=True, color="475569")
+    if dossier.module:
+        # Version 4 : le classeur vient de l'un des deux réseaux ; il le dit.
+        ws["A3"] = _MODULE_CLASSEUR[dossier.module]
+        ws["A3"].font = Font(italic=True, size=9, color="1D4ED8")
 
     _label(ws, 4, "Projet", projet.nom_projet or "-", gras=True)
     _label(ws, 5, "Localisation", projet.localisation or "-")
@@ -718,7 +739,7 @@ def _projet_systeme(wb: Workbook, ws, dossier: Dossier) -> None:
 
     # 3. Les bassins d'orage, tous, avec leurs chiffres tirés d'« Ouvrages ».
     _titre(ws, f"A{l}", "3. Bassins d'orage du projet", 12); l += 1
-    _entete(ws, l, ["Bassin d'orage", "Se déverse vers", "V encodé [m³]",
+    _entete(ws, l, ["Bassin d'orage", "Se déverse vers", _v_ouvrage(dossier),
                     "V minimal [m³]", "Feuilles de calcul"])
     premiere = l + 1
     for i, fiche in enumerate(dossier.fiches):
@@ -1754,7 +1775,7 @@ def _feuille_reseau(wb: Workbook, dossier: Dossier,
     _titre(ws, f"A{ligne}", "3. Dimensionnement de chaque bassin d'orage", 12)
     ligne += 1
     _entete(ws, ligne, ["Bassin d'orage", "Se déverse vers", "S active propre [m²]",
-                        "S active amont [m²]", "V minimal [m³]", "V encodé [m³]",
+                        "S active amont [m²]", "V minimal [m³]", _v_ouvrage(dossier),
                         "Suffisant ?"])
     for ancrage, fiche in zip(ancrages, dossier.fiches):
         ligne += 1
@@ -1782,7 +1803,7 @@ def _feuille_reseau(wb: Workbook, dossier: Dossier,
         ligne += 1
         _entete(ws, ligne, ["Bassin d'orage", "Scénario retenu", "V minimal [m³]",
                             "Apport amont [m³]", "V à mettre en œuvre [m³]",
-                            "V encodé [m³]", "Suffisant ?"])
+                            _v_ouvrage(dossier), "Suffisant ?"])
         ligne += 1
         colonne_scenario = {s: get_column_letter(2 + j) for j, s in enumerate(ORDRE_SCENARIOS)}
         for ancrage, fiche in zip(ancrages, dossier.fiches):

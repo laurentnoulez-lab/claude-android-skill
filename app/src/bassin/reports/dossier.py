@@ -397,7 +397,13 @@ def phrases_ouvrage_projete(dossier: "Dossier") -> List[str]:
         return []
     mort = (f", dont {nombre(b.volume_sous_ajutage_m3, 1)} m³ sous l'axe de l'ajutage"
             if b.volume_sous_ajutage_m3 > 0 and b.debit_ajutage_ls > 0 else "")
-    phrase = (f"Ouvrage projeté : {nombre(b.volume_total_m3, 1)} m³{mort}. À son averse "
+    nom = "Ouvrage projeté"
+    if dossier.module == "simulation":
+        nom = "Ouvrage simulé"
+    elif dossier.module == "dimensionnement":
+        nom = ("Ouvrage existant figé" if getattr(dossier.ouvrage_courant, "existant", False)
+               else "Ouvrage minimal")
+    phrase = (f"{nom} : {nombre(b.volume_total_m3, 1)} m³{mort}. À son averse "
               f"critique ({nombre(sim.hauteur_pluie_mm, 1)} mm en "
               f"{formater_duree(sim.duree_pluie_min)}, T = {sim.periode_retour} ans), "
               f"il se remplit à {sim.taux_remplissage_texte} % "
@@ -830,6 +836,10 @@ LEGENDE_SYNTHESE_RESEAU = (
 
 def synthese_reseau(dossier: Dossier) -> List[List[str]]:
     """Tableau du dimensionnement ouvrage par ouvrage (entête + lignes)."""
+    if dossier.systeme is not None and dossier.module == "dimensionnement":
+        return _synthese_dimensionnement(dossier)
+    if dossier.systeme is not None and dossier.module == "simulation":
+        return _synthese_simulation(dossier)
     lignes = [["Bassin d'orage", "Se déverse vers", "S active propre [m²]",
                "S active amont [m²]", "V minimal [m³]", "Pluie critique", "Vidange",
                "S infiltration min [m²]", "Q ajutage min [l/s]", "V encodé [m³]",
@@ -861,6 +871,297 @@ def synthese_reseau(dossier: Dossier) -> List[List[str]]:
     return lignes
 
 
+#: Ce que distinguent les colonnes du tableau, dossier de dimensionnement (v4).
+LEGENDE_SYNTHESE_DIMENSIONNEMENT = (
+    "V minimal : volume de l'ouvrage minimal du scénario de chaque ouvrage, calculé de "
+    "l'amont vers l'aval. Un ouvrage existant figé est pris tel quel : son volume réel est "
+    "simulé sous sa propre averse critique, et ce qu'il restitue (ajutage et surverse) "
+    "alimente l'ouvrage aval.")
+
+#: Ce que distinguent les colonnes du tableau, dossier de simulation (v4).
+LEGENDE_SYNTHESE_SIMULATION = (
+    "Chaque ouvrage est simulé tel qu'il est encodé, sous sa propre averse critique. "
+    "V requis : volume que demande l'ouvrage à cette averse, sans limite de capacité. "
+    "Statut : OK, Limite (réserve inférieure à 5 %), Débordement, Non conforme (vidange "
+    "trop longue).")
+
+
+def titre_synthese_reseau(dossier: Dossier) -> str:
+    """Intertitre du tableau ouvrage par ouvrage, selon le module."""
+    return ("Simulation de chaque bassin d'orage" if dossier.module == "simulation"
+            else "Dimensionnement de chaque bassin d'orage")
+
+
+def intro_synthese_reseau(dossier: Dossier) -> str:
+    """Phrase qui précède le tableau ouvrage par ouvrage, selon le module."""
+    if dossier.module == "dimensionnement":
+        return ("Chaque ouvrage est dimensionné sur ses propres bassins versants et sur ce que "
+                "lui restituent les ouvrages amont : ouvrages minimaux, ou ouvrages existants "
+                "figés pris tels qu'ils sont. Un existant figé trop petit surverse : son "
+                "trop-plein arrive sans laminage et gonfle le volume à prévoir en aval.")
+    if dossier.module == "simulation":
+        return ("Chaque ouvrage est simulé tel qu'il est encodé, sur ses propres bassins "
+                "versants et sur ce que lui restituent les ouvrages amont encodés (ajutage et "
+                "surverse). Aucun volume n'est ici dimensionné : le tableau dit si le système "
+                "tel qu'il est conçu encaisse la pluie de projet.")
+    return ("Chaque ouvrage est dimensionné sur ses propres bassins versants et sur ce que "
+            "lui restituent les ouvrages amont, tels qu'ils sont encodés. Un ouvrage amont "
+            "sous-dimensionné surverse : son trop-plein arrive sans laminage et gonfle le "
+            "volume à prévoir en aval.")
+
+
+def legende_synthese_reseau(dossier: Dossier) -> str:
+    return {"dimensionnement": LEGENDE_SYNTHESE_DIMENSIONNEMENT,
+            "simulation": LEGENDE_SYNTHESE_SIMULATION}.get(dossier.module,
+                                                         LEGENDE_SYNTHESE_RESEAU)
+
+
+def notes_synthese_reseau(dossier: Dossier) -> List[str]:
+    """Notes sous le tableau : l'écart entre ouvrage projeté et ouvrage minimal
+    n'a de sens que dans un dossier qui montre les deux (hors module)."""
+    if dossier.module:
+        return []
+    return [f"{f.nom} — {f.note_ouvrage_projete}" for f in dossier.fiches
+            if f.note_ouvrage_projete]
+
+
+def ligne_en_alerte(dossier: Dossier, fiche) -> bool:
+    """Ligne du tableau à surligner en rouge."""
+    if dossier.module == "dimensionnement":
+        if fiche.ouvrage.existant:
+            return fiche.simulation is not None and fiche.simulation.debordement
+        return fiche.minimum_defini and not fiche.resultat.conforme
+    return not fiche.suffisant and fiche.volume_encode_m3 > 0
+
+
+def _vers(systeme, o) -> str:
+    aval = systeme.aval(o.id)
+    vers = aval.nom if aval is not None else "exutoire"
+    if aval is not None and o.surverse_vers_milieu_naturel:
+        vers += " (surverse : milieu naturel)"
+    return vers
+
+
+def _synthese_dimensionnement(dossier: Dossier) -> List[List[str]]:
+    lignes = [["Bassin d'orage", "Se déverse vers", "S active propre [m²]",
+               "S active amont [m²]", "Rôle", "V minimal [m³]", "Pluie critique", "Vidange",
+               "S infiltration min [m²]", "Q ajutage min [l/s]"]]
+    systeme = dossier.systeme
+    for fiche in dossier.fiches:
+        o, res = fiche.ouvrage, fiche.resultat
+        debut = [o.nom, _vers(systeme, o), f"{fiche.aire_ponderee_propre_m2:.0f}",
+                 f"{fiche.aire_ponderee_amont_m2:.0f}"]
+        if o.existant:
+            sim = fiche.simulation
+            lignes.append(debut + [
+                "existant figé", f"{o.etude.bassin.volume_total_m3:.1f} (réel)",
+                formater_duree(sim.duree_pluie_min) if sim is not None else "—",
+                sim.temps_vidange_h_texte if sim is not None else "—",
+                "—", "—"])
+            continue
+        lignes.append(debut + [
+            LIBELLES_SCENARIOS[o.scenario].split(" (")[0],
+            fiche.volume_minimal_texte,
+            res.duree_critique_hm if fiche.minimum_defini else "—",
+            res.temps_vidange_hm if res.temps_vidange_h != float("inf") else "-",
+            _minimum(res.surface_infiltration_min_m2, 1),
+            _minimum(res.debit_ajutage_min_ls, 3)])
+    return lignes
+
+
+def _synthese_simulation(dossier: Dossier) -> List[List[str]]:
+    lignes = [["Bassin d'orage", "Se déverse vers", "S active propre [m²]",
+               "S active amont [m²]", "V encodé [m³]", "V requis [m³]", "Pluie critique",
+               "Remplissage [%]", "Débordement [m³]", "Vidange", "Statut"]]
+    systeme = dossier.systeme
+    for fiche in dossier.fiches:
+        o, sim = fiche.ouvrage, fiche.simulation
+        lignes.append([
+            o.nom + (" (existant)" if o.existant else ""), _vers(systeme, o),
+            f"{fiche.aire_ponderee_propre_m2:.0f}", f"{fiche.aire_ponderee_amont_m2:.0f}",
+            f"{fiche.volume_encode_m3:.1f}",
+            f"{fiche.volume_requis_ouvrage_m3:.1f}"
+            if fiche.volume_requis_ouvrage_m3 is not None else "—",
+            formater_duree(sim.duree_pluie_min) if sim is not None else "—",
+            sim.taux_remplissage_texte if sim is not None else "—",
+            f"{sim.volume_debordement_m3:.1f}" if sim is not None else "—",
+            sim.temps_vidange_h_texte if sim is not None else "—",
+            LIBELLES_STATUT.get(fiche.statut, fiche.statut)])
+    return lignes
+
+
+def bandeau_reseau(dossier: Dossier) -> Tuple[str, bool]:
+    """Encadré d'en-tête d'un dossier de réseau : (texte, tout va bien)."""
+    fiches = dossier.fiches
+    from ..core import reseau as reseau_mod
+
+    if dossier.module == "simulation":
+        avec_sim = [f for f in fiches if f.simulation is not None]
+        suffisants = [f for f in fiches if f.suffisant]
+        plus_longue = max(avec_sim, key=lambda f: f.simulation.temps_vidange_h, default=None)
+        texte = (f"Volume encodé total : {sum(f.volume_encode_m3 for f in fiches):.1f} m³"
+                 f"    |    Ouvrages suffisants : {len(suffisants)} sur {len(fiches)}")
+        if plus_longue is not None:
+            texte += (f"    |    Vidange la plus longue : "
+                      f"{plus_longue.simulation.temps_vidange_h_texte}")
+        return texte, len(suffisants) == len(fiches)
+    if dossier.module == "dimensionnement":
+        a_dim = [f for f in fiches if not f.ouvrage.existant]
+        figes = [f for f in fiches if f.ouvrage.existant]
+        definis = [f for f in a_dim if f.minimum_defini]
+        texte = ("Volume minimal cumulé : " + reseau_mod.volume_minimal_cumule_texte(a_dim)
+                 if a_dim else "Aucun ouvrage à dimensionner")
+        if definis:
+            plus_longue = max(definis, key=lambda f: f.resultat.temps_vidange_h)
+            texte += (f"    |    Vidange la plus longue des ouvrages minimaux : "
+                      f"{plus_longue.resultat.temps_vidange_hm}")
+        if figes:
+            texte += (f"    |    Existant(s) figé(s) : {len(figes)} "
+                      f"({sum(f.ouvrage.etude.bassin.volume_total_m3 for f in figes):.1f} m³)")
+        ok = (len(definis) == len(a_dim) and all(f.resultat.conforme for f in definis)
+              and not any(ligne_en_alerte(dossier, f) for f in figes))
+        return texte, ok
+    encode_total = sum(f.volume_encode_m3 for f in fiches)
+    plus_longue = max(fiches, key=lambda f: f.resultat.temps_vidange_h)
+    return (f"Volume minimal cumulé : {reseau_mod.volume_minimal_cumule_texte(fiches)}"
+            "    |    "
+            f"Volume encodé : {encode_total:.1f} m³    |    "
+            f"Vidange la plus longue des ouvrages minimaux : "
+            f"{plus_longue.resultat.temps_vidange_hm}",
+            all(f.resultat.conforme for f in fiches))
+
+
+def bandeau_ouvrage(dossier: Dossier) -> Tuple[str, bool]:
+    """Encadré d'en-tête d'un dossier à un seul ouvrage : (texte, tout va bien)."""
+    res = dossier.resultat_principal
+    if dossier.module == "simulation":
+        sim, b = dossier.simulation, dossier.projet.bassin
+        if sim is None:
+            return (f"Ouvrage simulé : {b.volume_total_m3:.1f} m³    |    non simulé "
+                    "(aucun apport ou ouvrage incomplet)", False)
+        return (f"Ouvrage simulé : {b.volume_total_m3:.1f} m³    |    "
+                f"Remplissage à l'averse critique ({formater_duree(sim.duree_pluie_min)}) : "
+                f"{sim.taux_remplissage_texte} %    |    Vidange : {sim.temps_vidange_h_texte}",
+                sim.statut in ("OK", "LIMITE"))
+    if dossier.module == "dimensionnement" and dossier.ouvrage_courant is not None \
+            and dossier.ouvrage_courant.existant:
+        sim, b = dossier.simulation, dossier.projet.bassin
+        texte = f"Ouvrage existant figé : {b.volume_total_m3:.1f} m³"
+        if sim is not None:
+            texte += (f"    |    Remplissage à l'averse critique : {sim.taux_remplissage_texte} %"
+                      f"    |    Vidange : {sim.temps_vidange_h_texte}")
+        return texte, sim is None or not sim.debordement
+    return (f"Volume minimal (dimensionnement) : {res.volume_m3:.1f} m³    |    "
+            f"Durée de pluie critique : {res.duree_critique_hm}    |    "
+            f"{res.libelle_vidange} de l'ouvrage minimal : {res.temps_vidange_hm}",
+            res.conforme)
+
+
+def lignes_pluie_critique(dossier: Dossier) -> Optional[List[str]]:
+    """Dossier de simulation : la pluie critique est celle de la simulation, pas
+    celle d'un dimensionnement. ``None`` : garder les lignes habituelles."""
+    if dossier.module != "simulation":
+        return None
+    sys_sim = dossier.simulation_systeme
+    if sys_sim is not None and dossier.reseau_multiple:
+        return [f"Pluie la plus défavorable du système simulé : {sys_sim.hauteur_mm:.1f} mm "
+                f"en {formater_duree(sys_sim.duree_min)} (T = {sys_sim.periode_retour} ans)."]
+    sim = dossier.simulation
+    if sim is None:
+        return []
+    return [f"Pluie critique de l'ouvrage simulé : {sim.hauteur_pluie_mm:.1f} mm en "
+            f"{formater_duree(sim.duree_pluie_min)} (T = {sim.periode_retour} ans)."]
+
+
+def conclusion_reseau(dossier: Dossier, chapitres) -> List[Tuple[str, bool]]:
+    """Puces de la conclusion d'un dossier de réseau : (texte, sous-ligne)."""
+    from ..core import reseau as reseau_mod
+
+    fiches = {f.ouvrage.id: f for f in dossier.fiches}
+    sortie: List[Tuple[str, bool]] = []
+    if dossier.module == "simulation":
+        suffisants = [f for f in dossier.fiches if f.suffisant]
+        sortie.append((f"Volume de temporisation encodé : "
+                       f"{sum(f.volume_encode_m3 for f in dossier.fiches):.1f} m³ ; "
+                       f"{len(suffisants)} ouvrage(s) suffisant(s) sur {len(dossier.fiches)}.",
+                       False))
+        for sous in chapitres:
+            fiche = fiches.get(sous.ouvrage_courant.id)
+            if fiche is None:
+                continue
+            sim = fiche.simulation
+            if sim is None:
+                sortie.append((f"{fiche.nom} : ouvrage encodé {fiche.volume_encode_m3:.1f} m³, "
+                               "non simulé (aucun apport ou ouvrage incomplet).", False))
+                continue
+            requis = (f" pour {fiche.volume_requis_ouvrage_m3:.1f} m³ requis"
+                      if fiche.volume_requis_ouvrage_m3 is not None else "")
+            texte = (f"{fiche.nom} : ouvrage encodé {fiche.volume_encode_m3:.1f} m³{requis} à "
+                     f"son averse critique ({sim.hauteur_pluie_mm:.1f} mm en "
+                     f"{formater_duree(sim.duree_pluie_min)}) : remplissage "
+                     f"{sim.taux_remplissage_texte} %")
+            if sim.debordement:
+                texte += f", débordement {sim.volume_debordement_m3:.1f} m³"
+            texte += (f", vidange {sim.temps_vidange_h_texte} — "
+                      f"{_STATUTS_FICHE.get(fiche.statut, fiche.statut)}.")
+            sortie.append((texte, False))
+        return sortie
+    if dossier.module == "dimensionnement":
+        a_dim = [f for f in dossier.fiches if not f.ouvrage.existant]
+        if a_dim:
+            sortie.append((f"Volume de temporisation minimal cumulé des ouvrages à "
+                           f"dimensionner : {reseau_mod.volume_minimal_cumule_texte(a_dim)}.",
+                           False))
+    else:
+        encode = sum(f.volume_encode_m3 for f in dossier.fiches)
+        sortie.append((f"Volume de temporisation minimal cumulé : "
+                       f"{reseau_mod.volume_minimal_cumule_texte(dossier.fiches)} "
+                       f"(encodé : {encode:.1f} m³).", False))
+    for sous in chapitres:
+        fiche = fiches.get(sous.ouvrage_courant.id)
+        if dossier.module == "dimensionnement" and fiche is not None and fiche.ouvrage.existant:
+            sim = fiche.simulation
+            etat = ("non simulé" if sim is None else
+                    f"déborde de {sim.volume_debordement_m3:.1f} m³ vers l'aval"
+                    if sim.debordement else
+                    f"remplissage {sim.taux_remplissage_texte} % à son averse critique, "
+                    f"vidange {sim.temps_vidange_h_texte}")
+            sortie.append((f"{fiche.nom} : ouvrage existant figé, "
+                           f"{fiche.ouvrage.etude.bassin.volume_total_m3:.1f} m³ pris tels "
+                           f"quels ({etat}).", False))
+            continue
+        r = sous.resultat_principal
+        suite = "" if dossier.module else etat_ouvrage_encode(fiche)
+        sortie.append((f"{sous.ouvrage_courant.nom} : ouvrage minimal {r.volume_m3:.1f} m³ "
+                       f"(pluie critique {r.duree_critique_hm}, vidange {r.temps_vidange_hm}, "
+                       f"{'conforme' if r.conforme else 'NON CONFORME'}){suite}.", False))
+        if r.surface_infiltration_min_m2 is not None:
+            sortie.append(("    " + sous.phrase_minimum(
+                r.surface_infiltration_min_m2, 1, "m²",
+                "Surface d'infiltration minimale", "l'ajutage"), True))
+        if r.debit_ajutage_min_ls is not None:
+            sortie.append(("    " + sous.phrase_minimum(
+                r.debit_ajutage_min_ls, 3, "l/s",
+                "Débit d'ajutage minimal", "l'infiltration"), True))
+    return sortie
+
+
+def phrase_conclusion_ouvrage(dossier: Dossier) -> Optional[str]:
+    """Phrase d'ouverture de la conclusion d'un dossier à un ouvrage, ou ``None``
+    pour garder celle du dimensionnement (scénario → volume)."""
+    p = dossier.projet
+    if dossier.module == "simulation":
+        return (f"Pour la commune de {p.commune_nom}, une période de retour de "
+                f"{p.periode_retour} ans et une surface active de {p.aire_ponderee_m2:.0f} m², "
+                f"l'ouvrage encodé est simulé tel qu'il est conçu.")
+    if dossier.module == "dimensionnement" and dossier.ouvrage_courant is not None \
+            and dossier.ouvrage_courant.existant:
+        return (f"Pour la commune de {p.commune_nom}, une période de retour de "
+                f"{p.periode_retour} ans et une surface active de {p.aire_ponderee_m2:.0f} m², "
+                f"l'ouvrage existant est figé : il est pris tel quel, sans dimensionnement.")
+    return None
+
+
 def synthese_simulation_systeme(dossier: Dossier) -> List[List[str]]:
     """Tableau de la simulation d'ensemble (entête + lignes)."""
     lignes = [["Bassin d'orage", "Pointe [m³]", "Capacité [m³]", "Remplissage [%]",
@@ -877,6 +1178,26 @@ def synthese_simulation_systeme(dossier: Dossier) -> List[List[str]]:
             f"{res.volume_debordement_m3:.2f}",
             f"{res.volume_amont_m3:.1f}",
             res.temps_vidange_h_texte,
-            res.statut,
+            libelle_statut(dossier, ouvrage, res),
         ])
     return lignes
+
+
+def minimal_plein(dossier: Dossier, ouvrage, res) -> bool:
+    """Ouvrage minimal rempli à ras bord : c'est sa définition, pas une alerte.
+
+    Un ouvrage minimal a exactement le volume que demande sa pluie critique ; la
+    simulation le trouve donc « limite » (moins de 5 % de réserve). Dans un
+    dossier de dimensionnement, l'orange laisserait croire à un défaut."""
+    return (dossier.module == "dimensionnement" and ouvrage is not None
+            and not ouvrage.existant and res.statut == "LIMITE")
+
+
+def libelle_statut(dossier: Dossier, ouvrage, res) -> str:
+    """Statut écrit dans les tableaux de simulation."""
+    return "Plein (minimal)" if minimal_plein(dossier, ouvrage, res) else res.statut
+
+
+def statut_affiche(dossier: Dossier, ouvrage, res) -> str:
+    """Statut qui commande la couleur de la ligne de la simulation d'ensemble."""
+    return "OK" if minimal_plein(dossier, ouvrage, res) else res.statut
