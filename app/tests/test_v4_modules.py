@@ -211,3 +211,172 @@ class TestPersistance(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Interface
+# ---------------------------------------------------------------------------
+def _textes_de(controles):
+    from test_ui import textes
+    return " | ".join(t for c in controles for t in textes(c))
+
+
+class TestPlaquettes(unittest.TestCase):
+
+    def setUp(self):
+        from test_ui import PageFactice
+        self.page = PageFactice()
+        self.etat = _etat()
+
+    def test_dimensionnement_sans_ouvrage_encode(self):
+        """Le module Dimensionnement ne parle que d'ouvrages minimaux."""
+        from bassin.ui.vues.module import VueModuleDimensionnement
+        m = VueModuleDimensionnement(self.page, self.etat)
+        self.assertEqual(m.libelles, ["Réseau", "Ouvrage", "Ajutage", "Table QDF"])
+        for rang in range(4):
+            m.courante = rang
+            texte = _textes_de([m.afficher()])
+            with self.subTest(sous_plaquette=m.libelles[rang]):
+                self.assertEqual(self.etat.module, reseau.DIMENSIONNEMENT)
+                for interdit in ("pour l'ouvrage projeté", "Ouvrage projeté", "Reprendre le dimensionnement",
+                                 "encodés /"):
+                    self.assertNotIn(interdit, texte)
+        m.courante = 0
+        texte = _textes_de([m.afficher()])
+        self.assertIn("Réseau à dimensionner", texte)
+        self.assertIn("118,2", texte)
+        self.assertIn("Reprendre le réseau de la simulation", texte)
+
+    def test_ouvrage_fige_montre_ses_caracteristiques(self):
+        from bassin.ui.vues.module import VueModuleDimensionnement
+        self.etat.choisir_module(reseau.DIMENSIONNEMENT)
+        o = _o(self.etat.systeme, "lotissement")
+        o.existant = True
+        self.etat.choisir_ouvrage(o.id)
+        m = VueModuleDimensionnement(self.page, self.etat)
+        m.courante = 1
+        texte = _textes_de([m.afficher()])
+        self.assertIn("Ouvrage existant figé — caractéristiques réelles", texte)
+        self.assertIs(m._vue, m.vue_existant)
+
+    def test_simulation_sans_dimensionnement(self):
+        """Le module Simulation ne parle que d'ouvrages encodés."""
+        from bassin.ui.vues.module import VueModuleSimulation
+        m = VueModuleSimulation(self.page, self.etat)
+        self.assertEqual(m.libelles, ["Réseau", "Ouvrage", "Système", "Table QDF"])
+        for rang in range(4):
+            m.courante = rang
+            texte = _textes_de([m.afficher()])
+            with self.subTest(sous_plaquette=m.libelles[rang]):
+                self.assertEqual(self.etat.module, reseau.SIMULATION)
+                for interdit in ("Volume minimal sans surverse", "minimum du scénario",
+                                 "pour l'ouvrage projeté", "Reprendre le dimensionnement",
+                                 "Scénario de dimensionnement", "Volume minimal cumulé"):
+                    self.assertNotIn(interdit, texte)
+        m.courante = 0
+        texte = _textes_de([m.afficher()])
+        self.assertIn("Réseau simulé", texte)
+        self.assertIn("Reprendre le réseau du dimensionnement", texte)
+
+    def test_reprendre_le_reseau_par_le_dialogue(self):
+        import flet as ft
+        from bassin.ui.vues.reseau import VueReseau
+        self.etat.choisir_module(reseau.SIMULATION)
+        vue = VueReseau(self.page, self.etat, mode=reseau.SIMULATION)
+        vue.afficher()
+        vue._reprendre_reseau()
+        dialogue = vue.dialogue_reprise
+        self.assertIsInstance(dialogue, ft.AlertDialog)
+        valider = next(b for b in dialogue.actions if isinstance(b, ft.FilledButton))
+        valider.on_click(None)
+        volumes = [o.etude.bassin.volume_total_m3 for o in self.etat.reseau_simulation.ouvrages]
+        self.assertEqual(sorted(volumes), [73.0, 130.1])
+
+    def test_bassins_versants_deux_raccordements(self):
+        import flet as ft
+        from bassin.ui.vues.versants import VueVersants
+        from test_ui import _rechercher
+        vue = VueVersants(self.page, self.etat)
+        listes = [d for c in vue.construire() for d in _rechercher(c, ft.Dropdown)
+                  if d.label and "se rejette dans" in d.label]
+        libelles = {d.label for d in listes}
+        self.assertEqual(libelles, {"Dimensionnement : se rejette dans",
+                                    "Simulation : se rejette dans"})
+        dim = next(d for d in listes if d.label.startswith("Dimensionnement"))
+        dim.value = reseau.VERS_EXUTOIRE
+        dim.on_change(type("E", (), {"control": dim})())
+        bv = self.etat.systeme.bassins_versants[0]
+        self.assertEqual(self.etat.raccordement(bv.id, reseau.DIMENSIONNEMENT),
+                         reseau.VERS_EXUTOIRE)
+        self.assertNotEqual(self.etat.raccordement(bv.id, reseau.SIMULATION),
+                            reseau.VERS_EXUTOIRE)
+
+    def test_synthese_des_deux_modules(self):
+        from bassin.ui.vues.synthese_projet import VueSyntheseProjet
+        texte = _textes_de(VueSyntheseProjet(self.page, self.etat).construire())
+        self.assertIn("Dimensionnement — ouvrages minimaux", texte)
+        self.assertIn("Simulation — système encodé", texte)
+        self.assertIn("Rapprochement", texte)
+        self.assertIn("184,5", texte)      # volume minimal cumulé (cascade)
+        self.assertIn("305,0", texte)      # volume encodé total
+
+    def test_dossiers_des_deux_modules(self):
+        from bassin.reports import docx_report
+        rep = tempfile.mkdtemp()
+        import zipfile
+        for module, titre in ((reseau.DIMENSIONNEMENT, "Dimensionnement d'un réseau"),
+                              (reseau.SIMULATION, "Simulation d'un réseau")):
+            self.etat.choisir_module(module)
+            dos = self.etat.dossier()
+            chemin = docx_report.ecrire(dos, os.path.join(rep, f"{module}.docx"))
+            import html
+            import re
+            with zipfile.ZipFile(chemin) as z:
+                xml = html.unescape(re.sub(r"<[^>]+>", " ",
+                                           z.read("word/document.xml").decode("utf-8")))
+            with self.subTest(module=module):
+                self.assertIn(titre, xml)
+                if module == reseau.SIMULATION:
+                    self.assertNotIn("Comparaison des scénarios", xml)
+                else:
+                    self.assertIn("Vérification de l'ouvrage minimal", xml)
+                    self.assertNotIn("ouvrage encodé", xml)
+
+
+class TestNavigationV4(unittest.TestCase):
+
+    def test_l_aide_ouvre_les_sous_plaquettes(self):
+        import main as application
+        from test_ui import PageFactice, _rechercher
+        import flet as ft
+        application.reinitialiser_partage()
+        page = PageFactice()
+        application.main(page)
+        vues = application._PARTAGE["vues"]
+        aide = next(v for v in vues if v.titre == "Aide")
+        aide.naviguer("Bassin réel")
+        titres = [t.value for t in _rechercher(page.controls[0], ft.Text)]
+        self.assertIn("Simulation", titres)
+        module = next(v for v in vues if v.titre == "Simulation")
+        self.assertEqual(module.libelles[module.courante], "Ouvrage")
+        aide.naviguer("Ajutage")
+        module = next(v for v in vues if v.titre == "Dimensionnement")
+        self.assertEqual(module.libelles[module.courante], "Ajutage")
+        application.reinitialiser_partage()
+
+
+class TestScenarioSeuilEnDimensionnement(unittest.TestCase):
+    """La carte du scénario « seuil » répétait le scénario mixte : son volume sous
+    l'axe était lu dans le bassin de l'ouvrage minimal (0 hors scénario seuil),
+    pas dans la donnée de l'ouvrage."""
+
+    def test_le_seuil_suit_la_donnee_de_l_ouvrage(self):
+        e = _etat()
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        o = _o(e.systeme, "voirie")
+        e.choisir_ouvrage(o.id)
+        self.assertEqual(o.v_sous_seuil_m3, 15.0)
+        r = e.resultats
+        self.assertGreater(r[reseau.SCENARIO_SEUIL].volume_m3,
+                           r[reseau.SCENARIO_MIXTE].volume_m3 + 1.0)
+        self.assertAlmostEqual(r[reseau.SCENARIO_SEUIL].volume_sous_ajutage_m3, 15.0)

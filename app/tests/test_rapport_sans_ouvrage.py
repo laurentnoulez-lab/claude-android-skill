@@ -260,12 +260,15 @@ class TestOngletRapport(unittest.TestCase):
         etat.invalider()
         contenu = " | ".join(t for c in VueRapport(PageFactice(), etat).construire()
                              for t in textes(c))
-        self.assertIn("Scénario de cet ouvrage", contenu)
+        # Version 4 : le dossier par défaut décrit la simulation, sans scénario.
+        self.assertIn("Portée du dossier", contenu)
         self.assertNotIn("Pointe maximale à l'exutoire", contenu)
 
     def test_recapitulatif_nomme_ouvrage_minimal_et_projete(self):
-        """Audit n° 7 : la vidange et la durée critique affichées sont celles de
-        l'ouvrage minimal ; celles de l'ouvrage projeté figurent à part, nommées."""
+        """Version 4 : le dossier décrit un module. Dimensionnement : l'ouvrage
+        minimal (sans « ouvrage encodé ») ; simulation : l'ouvrage encodé (sans
+        minimum ni scénario)."""
+        from bassin.core import reseau as mod_reseau
         from bassin.ui.vues.rapport import VueRapport
         from test_ui import PageFactice, textes
 
@@ -277,11 +280,19 @@ class TestOngletRapport(unittest.TestCase):
         contenu = " | ".join(t for c in VueRapport(PageFactice(), etat).construire()
                              for t in textes(c))
         fiche = etat.fiche(o.id)
-        self.assertIn("Ouvrage minimal (dimensionnement) | 116,3 m³", contenu)
-        self.assertIn("Ouvrage projeté (encodé) | 210,0 m³", contenu)
+        self.assertIn("Ouvrage encodé (simulation) | 210,0 m³", contenu)
         requis = f"{fiche.volume_requis_projete_m3:.1f}".replace(".", ",")
         self.assertIn(f"volume requis (simulation) | {requis} m³", contenu)
         self.assertIn(fiche.simulation.temps_vidange_h_texte, contenu)
+        self.assertNotIn("Ouvrage minimal (dimensionnement)", contenu)
+        self.assertNotIn("Scénario de cet ouvrage", contenu)
+
+        etat.choisir_module(mod_reseau.DIMENSIONNEMENT)
+        etat.choisir_ouvrage(o.id)
+        contenu = " | ".join(t for c in VueRapport(PageFactice(), etat).construire()
+                             for t in textes(c))
+        self.assertIn("Ouvrage minimal (dimensionnement) | 118,2 m³", contenu)
+        self.assertNotIn("Ouvrage encodé", contenu)
         self.assertNotIn("Volume de temporisation", contenu)
 
 

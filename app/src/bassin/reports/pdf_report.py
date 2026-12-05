@@ -724,7 +724,7 @@ def _section_verification(pdf, dossier, L, titre, sous_titre):
     sim = dossier.simulation
     b = p.bassin
     pdf.nouvelle_page()
-    titre("Vérification de l'ouvrage encodé")
+    titre(dossier.titre_verification)
     pdf.tableau(
         [["Caractéristique", "Valeur", "Unité"],
          ["Volume tampon total (sous l'ajutage + au-dessus)",
@@ -944,8 +944,7 @@ def _identification(pdf, dossier, L, titre, sous_titre, reseau, chapitres):
     p = dossier.projet
     res = dossier.resultat_principal
     _entete_bureau(pdf, dossier, L)
-    pdf.titre("Dimensionnement d'un bassin d'orage" if not dossier.reseau_multiple
-              else "Dimensionnement d'un réseau de bassins d'orage", 18)
+    pdf.titre(dossier.titre_document, 18)
     pdf.texte("Méthode rationnelle - pluies statistiques du GTI (Région wallonne)", 9.5,
               italique=True, couleur=GRIS, apres=10)
     pdf.tableau(

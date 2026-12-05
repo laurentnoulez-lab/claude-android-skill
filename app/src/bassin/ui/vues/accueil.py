@@ -24,9 +24,9 @@ from .base import Vue
 ETAPES = (
     ("Identifier le projet", "Projet"),
     ("Encoder les surfaces", "Bassins versants"),
-    ("Définir sol et exutoire", "Dimensionnement"),
-    ("Encoder les ouvrages", "Bassin réel"),
-    ("Vérifier le réseau", "Synthèse"),
+    ("Dimensionner les ouvrages", "Dimensionnement"),
+    ("Encoder les ouvrages à simuler", "Simulation"),
+    ("Vérifier le système simulé", "Simulation"),
     ("Composer le dossier", "Rapport"),
 )
 
@@ -51,8 +51,16 @@ class VueAccueil(Vue):
         return _f
 
     def _fiches(self) -> list:
+        """Fiches du réseau de simulation : ouvrages encodés, statut, volume requis."""
         try:
-            return list(self.etat.fiches)
+            return list(self.etat.fiches_de(reseau.SIMULATION))
+        except Exception:
+            return []
+
+    def _fiches_dim(self) -> list:
+        """Fiches du réseau de dimensionnement : ouvrages minimaux ou figés."""
+        try:
+            return list(self.etat.fiches_de(reseau.DIMENSIONNEMENT))
         except Exception:
             return []
 
@@ -64,7 +72,9 @@ class VueAccueil(Vue):
         identifie = bool((systeme.nom_projet or "").strip())
         surfaces = systeme.aire_ponderee_m2 > 0
         sans_exutoire = []
-        for ouvrage in ouvrages:
+        for ouvrage in self.etat.reseau_dimensionnement.ouvrages:
+            if ouvrage.existant:
+                continue
             etude = ouvrage.etude
             infiltre = etude.surface_infiltration_m2 > 0 and etude.k_infiltration_ms > 0
             if not infiltre and etude.debit_ajutage_ls <= 0:
@@ -100,7 +110,7 @@ class VueAccueil(Vue):
                       f"{len(systeme.bassins_versants)} bassin(s) versant(s)") if surfaces
              else "aucune surface encodée"),
             (ETAPES[2][0], ETAPES[2][1], surfaces and not sans_exutoire,
-             "infiltration ou ajutage définis pour chaque ouvrage" if not sans_exutoire
+             "ouvrage minimal défini pour chaque bassin à dimensionner" if not sans_exutoire
              else "sans exutoire : " + ", ".join(sans_exutoire)),
             (ETAPES[3][0], ETAPES[3][1], tous_encodes,
              f"{len(encodes)} ouvrage(s) encodé(s) sur {len(ouvrages)}"),
@@ -176,8 +186,9 @@ class VueAccueil(Vue):
     def _tuiles(self) -> ft.Control:
         systeme = self.etat.systeme
         fiches = self._fiches()
-        cumul = sum(f.volume_minimal_m3 for f in fiches)
-        defini = all(f.minimum_defini for f in fiches)
+        a_dim = [f for f in self._fiches_dim() if not f.ouvrage.existant]
+        cumul = sum(f.volume_minimal_m3 for f in a_dim)
+        defini = all(f.minimum_defini for f in a_dim)
         encode = sum(f.volume_encode_m3 for f in fiches)
         if not systeme.ouvrages:
             return self._tuiles_sans_ouvrage()
@@ -188,12 +199,13 @@ class VueAccueil(Vue):
             theme.tuile(str(len(systeme.ouvrages)), "Bassins d'orage", "",
                         theme.BLEU_FONCE, ft.Icons.WATER,
                         "raccordés en réseau" if len(systeme.ouvrages) > 1 else "ouvrage unique"),
-            theme.tuile(theme.fr(f"{cumul:.1f}") if fiches and defini else "—",
+            theme.tuile(theme.fr(f"{cumul:.1f}") if a_dim and defini else "—",
                         "Volume minimal cumulé", "m³", theme.VERT, ft.Icons.STRAIGHTEN,
-                        "dimensionnement" if defini else reseau.motif_sans_minimum(fiches)),
+                        "plaquette Dimensionnement" if defini
+                        else reseau.motif_sans_minimum(a_dim)),
             theme.tuile(f"{encode:.1f}" if encode > 0 else "—", "Volume encodé", "m³",
                         theme.VERT if encode + 1e-6 >= cumul and encode > 0 else theme.ORANGE,
-                        ft.Icons.INVENTORY_2, "ouvrages projetés"),
+                        ft.Icons.INVENTORY_2, "plaquette Simulation"),
         ]
         return ft.ResponsiveRow(
             [ft.Container(t, col={"xs": 6, "md": 3}) for t in tuiles],
@@ -243,11 +255,20 @@ class VueAccueil(Vue):
         fiches = self._fiches()
         if not fiches:
             return None
+        minimaux = {f.ouvrage.id: f for f in self._fiches_dim()}
         lignes = []
         for fiche in fiches:
             res = fiche.resultat
+            dim = minimaux.get(fiche.ouvrage.id)
+            if dim is None:
+                minimal = "—"
+            elif dim.ouvrage.existant:
+                minimal = "figé"
+            else:
+                minimal = dim.volume_minimal_texte
 
             def ouvrir(_=None, identifiant=fiche.ouvrage.id) -> None:
+                self.etat.choisir_module(reseau.SIMULATION)
                 self.etat.choisir_ouvrage(identifiant)
                 self._aller("Bassin réel")()
 
@@ -257,11 +278,9 @@ class VueAccueil(Vue):
                       if fiche.volume_encode_m3 > 0 else "—")
             lignes.append(ft.DataRow(
                 cells=[
-                    ft.DataCell(ft.Text(fiche.nom + (" (existant)" if fiche.ouvrage.existant
-                                                     else ""),
-                                        size=12.5, weight=ft.FontWeight.W_600)),
+                    ft.DataCell(ft.Text(fiche.nom, size=12.5, weight=ft.FontWeight.W_600)),
                     ft.DataCell(theme.etiquette_statut(fiche.statut)),
-                    ft.DataCell(ft.Text(fiche.volume_minimal_texte, size=12.5)),
+                    ft.DataCell(ft.Text(minimal, size=12.5)),
                     ft.DataCell(ft.Text(f"{encode} / {requis}", size=12.5)),
                 ],
                 on_select_changed=ouvrir,
@@ -275,8 +294,9 @@ class VueAccueil(Vue):
             show_checkbox_column=False,
         ))
         legende = ft.Text(
-            "Volumes en m³. Minimal : ouvrage minimal du scénario (dimensionnement). État, "
-            "encodé et requis : ouvrage projeté, simulé sous sa propre averse critique.",
+            "Volumes en m³. Minimal : plaquette Dimensionnement (ouvrage minimal, ou « figé » "
+            "pour un ouvrage existant). État, encodé et requis : plaquette Simulation, chaque "
+            "ouvrage sous sa propre averse critique.",
             size=11, color=theme.GRIS, no_wrap=False)
         return theme.section("Bassins d'orage", ft.Column([tableau, legende], spacing=6),
                              ft.Icons.WATER, "Un clic sur une ligne ouvre l'ouvrage")
@@ -390,5 +410,8 @@ class VueAccueil(Vue):
         return blocs
 
     def construire(self) -> List[ft.Control]:
+        # L'accueil décrit le système encodé ; le dimensionnement s'y lit par
+        # ses fiches (volume minimal), jamais en mélangeant les deux réseaux.
+        self.etat.choisir_module(reseau.SIMULATION)
         self.zone.controls = self.resultats()
         return [self.zone]

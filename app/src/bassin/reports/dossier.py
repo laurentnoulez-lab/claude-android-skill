@@ -46,6 +46,30 @@ class Dossier:
     #: Identité du bureau d'études (``nom``, ``coordonnees``, ``logo_base64``),
     #: réglage du poste repris en tête du dossier. Vide : rien n'est ajouté.
     bureau: Dict[str, str] = field(default_factory=dict)
+    #: Version 4 : « dimensionnement » (ouvrages minimaux) ou « simulation »
+    #: (système encodé) ; vide pour un dossier construit hors module.
+    module: str = ""
+
+    #: Rubriques de dimensionnement, sans objet dans un dossier de simulation.
+    RUBRIQUES_DIMENSIONNEMENT = ("scenarios", "ajutage")
+
+    @property
+    def titre_document(self) -> str:
+        if self.module == "simulation":
+            return ("Simulation d'un réseau de bassins d'orage" if self.reseau_multiple
+                    else "Simulation d'un bassin d'orage")
+        return ("Dimensionnement d'un réseau de bassins d'orage" if self.reseau_multiple
+                else "Dimensionnement d'un bassin d'orage")
+
+    @property
+    def titre_verification(self) -> str:
+        if self.module == "dimensionnement":
+            return ("Comportement de l'ouvrage existant figé"
+                    if getattr(getattr(self.fiche, "ouvrage", None), "existant", False)
+                    else "Vérification de l'ouvrage minimal")
+        if self.module == "simulation":
+            return "Simulation de l'ouvrage"
+        return "Vérification de l'ouvrage encodé"
 
     def logo_bureau(self) -> bytes:
         """Octets du logo du bureau d'études, ou vide s'il n'y en a pas de lisible."""
@@ -86,7 +110,23 @@ class Dossier:
         from ..core import rapport as mod_rapport
 
         plan = getattr(self.systeme, "plan_rapport", None)
-        return plan if plan is not None else mod_rapport.plan_par_defaut()
+        plan = plan if plan is not None else mod_rapport.plan_par_defaut()
+        if self.module:
+            import copy
+            plan = copy.deepcopy(plan)
+            for rubrique in plan.rubriques:
+                # Un dossier de simulation ne compare pas de scénarios et ne
+                # dimensionne pas d'ajutage : ces rubriques n'y ont pas d'objet.
+                if self.module == "simulation" and rubrique.cle in self.RUBRIQUES_DIMENSIONNEMENT:
+                    rubrique.active = False
+                # « Ouvrage encodé » n'a de sens qu'en simulation ; dans un
+                # dossier de dimensionnement, c'est l'ouvrage minimal (ou
+                # l'existant figé) que la simulation vérifie.
+                if rubrique.cle == "verification" and not rubrique.titre:
+                    rubrique.titre = ("Vérification par simulation"
+                                      if self.module == "dimensionnement"
+                                      else "Simulation de l'ouvrage")
+        return plan
 
     @property
     def reseau_multiple(self) -> bool:
@@ -151,6 +191,7 @@ class Dossier:
             sous.fiches = self.fiches
             sous.simulation_systeme = self.simulation_systeme
             sous.fiche = fiche
+            sous.module = self.module
             dossiers.append(sous)
         self.__dict__["_chapitres"] = tuple(dossiers)
         return dossiers

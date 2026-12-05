@@ -30,9 +30,17 @@ class VueTableQDF(Vue):
 
     def construire(self) -> List[ft.Control]:
         if not self.etat.bassin_valide:
-            return [theme.message(
-                "Encodez d'abord un bassin (onglet « Bassin réel ») pour construire la table QDF.",
-                "info")]
+            if self.mode == "dimensionnement":
+                texte = ("Pas d'ouvrage minimal pour cet ouvrage : donnez-lui une infiltration "
+                         "ou un ajutage (sous-plaquette « Ouvrage »), et raccordez-lui un "
+                         "bassin versant.")
+            elif self.mode == "simulation":
+                texte = ("Encodez d'abord l'ouvrage (sous-plaquette « Ouvrage ») pour construire "
+                         "la table QDF.")
+            else:
+                texte = ("Encodez d'abord un bassin (onglet « Bassin réel ») pour construire la "
+                         "table QDF.")
+            return [theme.message(texte, "info")]
 
         table = self.etat.table_acceptation
         assert table is not None
@@ -150,6 +158,11 @@ class VueTableQDF(Vue):
         else:
             texte = (f"{self._nom_ouvrage()} : {requis:.1f} m³ requis à {p.periode_retour} ans pour "
                      f"{table.capacite_m3:.1f} m³ encodés")
+        if self.mode == "dimensionnement" and not self.etat.ouvrage.existant:
+            # L'ouvrage minimal n'est pas « encodé » : il est calculé.
+            texte = (f"Ouvrage minimal : {table.capacite_m3:.1f} m³ ; aux durées du tableau, "
+                     f"il lui faut au plus {requis:.1f} m³ à {p.periode_retour} ans. La "
+                     "matrice dit quelles autres pluies il absorbe.")
         # Un encadré plutôt qu'une pastille : ce rappel tient deux lignes, et la
         # pastille le coupait net au bord de l'écran.
         exige = theme.message(theme.fr(texte), "info")

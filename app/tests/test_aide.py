@@ -65,9 +65,22 @@ class TestContenu(unittest.TestCase):
         from bassin.ui.vues.aide import VueAide
         from test_ui import VUES
 
-        titres = {v.titre for v in VUES} | {VueAccueil.titre, VueAide.titre}
+        from bassin.ui.vues.module import VueModuleDimensionnement, VueModuleSimulation
+        from bassin.ui.vues.synthese_projet import VueSyntheseProjet
+        from test_ui import PageFactice
+        from bassin.ui.state import EtatApplication
+
+        titres = {v.titre for v in VUES} | {VueAccueil.titre, VueAide.titre,
+                                            VueSyntheseProjet.titre}
+        # Version 4 : « Plaquette:Sous-plaquette » désigne une sous-plaquette.
+        modules = {m.titre: m(PageFactice(), EtatApplication()).libelles
+                   for m in (VueModuleDimensionnement, VueModuleSimulation)}
+        titres |= set(modules)
         for _, r in aide.rubriques():
-            if r.onglet:
+            if r.onglet and ":" in r.onglet:
+                module, sous = r.onglet.split(":", 1)
+                self.assertIn(sous, modules.get(module, []), r.titre)
+            elif r.onglet:
                 self.assertIn(r.onglet, titres, r.titre)
 
     def test_genres_de_blocs_connus(self):
@@ -150,6 +163,13 @@ class TestExemplePasAPas(unittest.TestCase):
         cls.systeme = exemple.systeme_demonstration()
         cls.systeme.synchroniser()
         cls.fiches = {f.ouvrage.id: f for f in reseau.dimensionner(cls.systeme)}
+        # Version 4 : le réseau de dimensionnement (ouvrages minimaux en cascade).
+        from bassin.ui.state import EtatApplication
+        etat = EtatApplication()
+        etat.systeme = exemple.systeme_demonstration()
+        etat.invalider()
+        cls.dim = etat.reseau_dimensionnement
+        cls.fiches_dim = {f.ouvrage.id: f for f in reseau.dimensionner(cls.dim)}
         cls.source = rainfall.SourcePluie("63013", 25, cls.systeme.source_pluie)
 
     def assertDit(self, attendu: str, texte: str = None):
@@ -188,39 +208,31 @@ class TestExemplePasAPas(unittest.TestCase):
         self.assertDit(f"Il demande donc {nombre(f.volume_requis_projete_m3, 1)} m³")
 
     def test_bassin_de_la_voirie(self):
-        o = _voirie(self.systeme)
-        f = self.fiches[o.id]
+        """Version 4 : le volume minimal se lit dans le réseau de dimensionnement,
+        où l'amont est son ouvrage minimal (ajutage au fond, 1,0 l/s d'emblée)."""
+        o = _voirie(self.dim)
+        f = self.fiches_dim[o.id]
         r = f.resultat
         self.assertDit(f"Pluie de {r.duree_critique_hm} ({r.duree_critique_min:.0f} min) : "
                        f"h = {nombre(r.hauteur_pluie_mm, 1)} mm")
         propre = (r.hauteur_pluie_mm * f.aire_ponderee_propre_m2 / 1000
                   - r.debit_sortant_ls * r.duree_critique_min * 0.06)
         self.assertDit(f"= {nombre(propre, 1)} m³")
-        # Apport du bassin amont pendant la pluie : son ajutage, dès que le
-        # volume sous son axe est rempli.
-        apport = reseau.apport_amont(self.systeme.noeuds()[o.id], r.hauteur_pluie_mm,
+        apport = reseau.apport_amont(self.dim.noeuds()[o.id], r.hauteur_pluie_mm,
                                      r.duree_critique_min)
-        debut = min(a for a, _, q in apport.segments if q > 0)
+        self.assertEqual(min(a for a, _, q in apport.segments if q > 0), 0.0)
         pendant = sum(q * (min(b, r.duree_critique_min) - a) * 0.06
                       for a, b, q in apport.segments if a < r.duree_critique_min)
-        self.assertDit(f"{nombre(debut, 0)} min après le début de la pluie")
-        self.assertDit(f"(255 − {nombre(debut, 0)}) min × 0,06 = {nombre(pendant, 1)} m³")
+        self.assertDit(f"1,0 l/s × {r.duree_critique_min:.0f} min × 0,06 = "
+                       f"{nombre(pendant, 1)} m³")
         self.assertAlmostEqual(propre + pendant, r.volume_m3, places=6)
         self.assertDit(f"V = {nombre(propre, 1)} + {nombre(pendant, 1)} = "
                        f"{nombre(r.volume_m3, 1)} m³")
-        self.assertDit(f"restitue {nombre(f.apport_amont_m3, 1)} m³")
-        # « Retenir » part du volume requis par l'ouvrage projeté (15 m³ sous l'axe).
-        self.assertGreater(f.volume_requis_projete_m3, f.volume_minimal_m3)
         self.assertDit(f"{nombre(f.volume_minimal_m3, 1)} m³ est le volume de l'ouvrage minimal")
-        self.assertDit(f"il demande {nombre(f.volume_requis_projete_m3, 1)} m³")
-        self.assertDit(f"Retenir {nombre(f.volume_a_retenir_m3 * MARGE_PROPOSEE, 1)} m³ pour "
-                       "l'ouvrage projeté")
-        self.assertDit(f"{nombre(f.volume_encode_m3, 0)} m³ encodés, "
-                       f"{nombre(f.volume_requis_projete_m3, 1)} m³ requis, "
-                       f"{f.simulation.taux_remplissage_texte} % de remplissage, vidange "
-                       f"{f.simulation.temps_vidange_h_texte}")
-        self.assertDit(f"ajutage minimal {nombre(r.debit_ajutage_min_ls, 3)} l/s")
-        self.assertDit(f"vidange {r.temps_vidange_hm}")
+        # Côté simulation : l'ouvrage encodé de la voirie et son volume requis.
+        fs = self.fiches[_voirie(self.systeme).id]
+        self.assertDit(f"demande {nombre(fs.volume_requis_projete_m3, 1)} m³")
+        self.assertDit("au bout de 31 min")
 
     def test_debit_de_fuite_admissible(self):
         o = _voirie(self.systeme)
@@ -235,12 +247,15 @@ class TestExemplePasAPas(unittest.TestCase):
             self.systeme.synchroniser()
 
     def test_quatre_scenarios(self):
-        etude = _voirie(self.systeme).etude
+        # Version 4 : la comparaison est celle de la plaquette Dimensionnement.
+        from bassin.ui.state import resultats_par_scenario
+        o = _voirie(self.dim)
+        resultats = resultats_par_scenario(o.etude, o, reseau.DIMENSIONNEMENT, avec_minima=False)
         for scenario, debut in ((SCENARIO_TEMPORISATION, "Temporisation seule"),
                                 (SCENARIO_DISPERSION, "Dispersion seule"),
                                 (SCENARIO_MIXTE, "Temporisation et dispersion"),
                                 (SCENARIO_SEUIL, "Dispersion avec temporisation")):
-            r = hydro.dimensionner(etude, scenario, avec_minima=False)
+            r = resultats[scenario]
             ligne = next(x for x in _rubrique("Étape 5 — Comparer les scénarios").blocs[1].contenu
                          if x.startswith(debut))
             self.assertIn(f"{nombre(r.volume_m3, 1)} m³", ligne)
@@ -265,7 +280,7 @@ class TestExemplePasAPas(unittest.TestCase):
         self.assertDit(f"dure {r.duree_pluie_min:.0f} min ({nombre(r.hauteur_pluie_mm, 1)} mm)")
         self.assertDit(f"au plus {nombre(r.volume_max_m3, 1)} m³ "
                        f"({r.taux_remplissage * 100:.0f} % de remplissage)")
-        self.assertDit(f"se vide en {nombre(r.temps_vidange_h, 1)} h")
+        self.assertDit(f"se vide en {r.temps_vidange_h_texte}")
 
     def test_table_qdf(self):
         o = _voirie(self.systeme)
@@ -403,7 +418,7 @@ class TestVueAide(unittest.TestCase):
         controles = vue.construire()
         boutons = [b for c in controles for t in _rechercher(c, ft.ExpansionTile)
                    for x in t.controls for b in _rechercher(x, ft.TextButton)
-                   if "Ouvrir l'onglet « Ajutage »" in (b.text or "")]
+                   if "Ouvrir « Dimensionnement › Ajutage »" in (b.text or "")]
         self.assertTrue(boutons)
         boutons[0].on_click(None)
         self.assertIn(("onglet", "Ajutage"), page.ouverts)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import traceback
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import flet as ft
 
@@ -51,6 +51,12 @@ def motif_d_echec(exc: BaseException) -> str:
 
 
 class VueRapport(Vue):
+    @property
+    def mode(self):
+        """Le dossier décrit le réseau du module actif : le sélecteur d'ouvrage
+        en suit les pastilles."""
+        return self.etat.module
+
     titre = "Rapport"
     icone = ft.Icons.SUMMARIZE
     sous_titre = "Excel, Word et PDF"
@@ -341,10 +347,12 @@ class VueRapport(Vue):
     def _recap_projete(self) -> List[Tuple[str, str]]:
         """Lignes du récapitulatif propres à l'ouvrage projeté (simulé)."""
         etat = self.etat
+        nom = {"simulation": "Ouvrage encodé (simulation)",
+               "dimensionnement": "Ouvrage existant figé"}.get(etat.module,
+                                                               "Ouvrage projeté (encodé)")
         if not etat.bassin_valide:
-            return [("Ouvrage projeté (encodé)", "non encodé")]
-        lignes = [("Ouvrage projeté (encodé)",
-                   theme.nombre(etat.bassin.volume_total_m3, 1, "m³"))]
+            return [(nom, "non encodé")]
+        lignes = [(nom, theme.nombre(etat.bassin.volume_total_m3, 1, "m³"))]
         try:
             fiche = etat.fiche(etat.ouvrage.id)
         except Exception:
@@ -419,18 +427,21 @@ class VueRapport(Vue):
                      if len(etat.systeme.ouvrages) > 1 else "le bassin d'orage du projet"),
                     ("Ouvrage affiché à l'écran", etat.ouvrage.nom),
                     ("Surface active raccordée", theme.nombre(p.aire_ponderee_m2, 1, "m²")),
-                    ("Scénario de cet ouvrage", LIBELLES_SCENARIOS[etat.scenario_principal]),
+                    *([] if etat.module == "simulation" else [
+                        ("Scénario de cet ouvrage", LIBELLES_SCENARIOS[etat.scenario_principal])]),
                     # Dimensionnement (ouvrage minimal du scénario) et simulation
                     # (ouvrage projeté) : deux ouvrages, deux jeux de valeurs,
                     # chacun nommé — mêlés sans titre, la vidange de l'un
                     # semblait être celle de l'autre.
+                    *([] if etat.module == "simulation" or etat.ouvrage.existant else [
                     ("Ouvrage minimal (dimensionnement)",
                      theme.nombre(res.volume_m3, 1, "m³") if res.dimensionnable
                      else "— (aucun débit de sortie)"),
                     ("    durée critique", res.duree_critique_hm if res.dimensionnable else "—"),
                     ("    " + res.libelle_vidange[:1].lower() + res.libelle_vidange[1:],
-                     res.temps_vidange_hm if res.dimensionnable else "—"),
-                    *self._recap_projete(),
+                     res.temps_vidange_hm if res.dimensionnable else "—")]),
+                    *([] if etat.module == "dimensionnement" and not etat.ouvrage.existant
+                      else self._recap_projete()),
                 ])
             ],
             spacing=2,
@@ -463,7 +474,26 @@ class VueRapport(Vue):
             run_spacing=12,
         )
 
+        def choisir_dossier(e: ft.ControlEvent) -> None:
+            etat.choisir_module(e.control.value)
+            self.rafraichir()
+
+        choix = theme.section(
+            "Dossier à produire",
+            ft.Column([
+                theme.selecteur("Le dossier décrit", etat.module, [
+                    ("dimensionnement", "Le dimensionnement — ouvrages minimaux"),
+                    ("simulation", "La simulation — système encodé")], choisir_dossier),
+                ft.Text("Dimensionnement : chaque bassin d'orage à dimensionner y est décrit "
+                        "par son ouvrage minimal (scénarios, ajutage) ; un ouvrage existant "
+                        "figé par son comportement. Simulation : les ouvrages tels qu'ils sont "
+                        "encodés et leur comportement ; la comparaison des scénarios et le "
+                        "dimensionnement de l'ajutage n'y figurent pas.",
+                        size=11.5, color=theme.GRIS, no_wrap=False),
+            ], spacing=8),
+            ft.Icons.DESCRIPTION)
         return [
+            choix,
             self.bloc_derive(lambda: barre_ouvrage(self)),
             theme.section("Récapitulatif du dossier", recap, ft.Icons.FACT_CHECK),
             self._section_bureau(),

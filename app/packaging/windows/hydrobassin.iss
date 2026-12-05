@@ -6,13 +6,13 @@
 ; L'espace ne passe pas partout : les chemins et le nom de l'installeur
 ; utilisent NomFichier, l'affichage utilise MonApp.
 #ifndef MonApp
-  #define MonApp "HydroBassin Pro 3.0"
+  #define MonApp "HydroBassin Pro 4.0"
 #endif
 #ifndef NomFichier
-  #define NomFichier "HydroBassinPro3"
+  #define NomFichier "HydroBassinPro4"
 #endif
 #ifndef MaVersion
-  #define MaVersion "3.0.0"
+  #define MaVersion "4.0.0"
 #endif
 #ifndef ExeName
   #define ExeName "HydroBassin.exe"
@@ -25,9 +25,9 @@
 #endif
 
 [Setup]
-; GUID propre a HydroBassin Pro 3.0 : les versions precedentes gardent le leur, si bien que les
+; GUID propre a HydroBassin Pro 4.0 : les versions precedentes gardent le leur, si bien que les
 ; deux versions s'installent et se desinstallent independamment.
-AppId={{0B6EDCD4-7818-49DA-B154-D0EEF90951F7}
+AppId={{FC22B3D3-99E4-47E7-A777-D78DE000557D}
 AppName={#MonApp}
 AppVersion={#MaVersion}
 AppVerName={#MonApp} ({#MaVersion})

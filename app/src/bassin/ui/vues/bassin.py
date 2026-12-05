@@ -70,7 +70,8 @@ class VueBassin(Vue):
                     "Vitesse d'infiltration K", "m/s", p.k_bassin_ms,
                     "soit", "mm/h", 3600000.0, maj_k, on_valide=self.maj_resultats,
                     aide_a=("essai en fond de fouille" if b.k_propre else
-                            "repris du dimensionnement · 0 pour y revenir"),
+                            ("K du sol de l'ouvrage · 0 pour y revenir" if self.mode
+                             else "repris du dimensionnement · 0 pour y revenir")),
                     aide_b="équivalent, modifiable aussi",
                     decimales_a=8, decimales_b=2, domaine="k_infiltration_ms",
                     col_a={"xs": 12, "sm": 6, "md": 3}, col_b={"xs": 12, "sm": 6, "md": 3}),
@@ -209,7 +210,9 @@ class VueBassin(Vue):
                     + f") : {sim.volume_amont_m3:.1f} m³ sous la pluie simulée "
                       f"({hydro.formater_duree(sim.duree_pluie_min)}), pointe "
                       f"{sim.q_amont_max_ls:.2f} l/s. " + sim.commentaire_amont
-                      + " Les raccordements se règlent dans l'onglet « Réseau »."), "info"))
+                      + (" Les raccordements se règlent dans la sous-plaquette « Réseau »."
+                         if self.mode else
+                         " Les raccordements se règlent dans l'onglet « Réseau ».")), "info"))
         if sim.debordement:
             avis.append(theme.message(
                 f"Le bassin déborde de {sim.volume_debordement_m3:.2f} m³ pour la pluie de projet "

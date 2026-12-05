@@ -1642,8 +1642,12 @@ class TestCoquilleApplication(unittest.TestCase):
         application.main(page)
         tiroirs = [c for c in page.ouverts if isinstance(c, ft.NavigationDrawer)]
         rails = _rechercher(page.controls[0], ft.NavigationRail)
-        # Les dix sections de l'étude, précédées de l'accueil et suivies de l'aide.
-        self.assertEqual(len(rails[0].destinations), 12)
+        # Version 4 : sept sections (Dimensionnement et Simulation à
+        # sous-plaquettes), précédées de l'accueil et suivies de l'aide.
+        self.assertEqual(len(rails[0].destinations), 9)
+        self.assertEqual([d.label for d in rails[0].destinations],
+                         ["Accueil", "Projet", "Bassins versants", "Dimensionnement",
+                          "Simulation", "Synthèse", "Pluies GTI", "Rapport", "Aide"])
         self.assertEqual(rails[0].destinations[0].label, "Accueil")
         self.assertEqual(rails[0].destinations[-1].label, "Aide")
         rails[0].on_change(_Evenement(rails[0], 3))
@@ -1654,14 +1658,16 @@ class TestCoquilleApplication(unittest.TestCase):
         import main as application
         from bassin.ui import state as mod_state
 
-        original = mod_state.EtatApplication.resultat
-        mod_state.EtatApplication.resultat = property(
+        # Version 4 : l'accueil lit le réseau de dimensionnement ; c'est lui
+        # qu'on fait échouer.
+        original = mod_state.EtatApplication.reseau_dimensionnement
+        mod_state.EtatApplication.reseau_dimensionnement = property(
             lambda self: (_ for _ in ()).throw(RuntimeError("calcul impossible")))
         try:
             page = PageFactice()
             application.main(page)
         finally:
-            mod_state.EtatApplication.resultat = original
+            mod_state.EtatApplication.reseau_dimensionnement = original
         colonnes = _rechercher(page.controls[0], ft.Column)
         self.assertTrue(colonnes)
         textes = [t.value for t in _rechercher(page.controls[0], ft.Text) if t.value]
@@ -1794,7 +1800,7 @@ class TestCoquilleApplication(unittest.TestCase):
         application.main(page)
         titres = [t.value for t in _rechercher(page.controls[0], ft.Text)
                   if t.value in {v.titre for v in VUES}]
-        self.assertIn(VueTableQDF.titre, titres)
+        self.assertIn(VuePluies.titre, titres)
 
     def test_route_invalide_ouvre_le_projet(self):
         import main as application
@@ -1812,13 +1818,13 @@ class TestCoquilleApplication(unittest.TestCase):
         application.main(page)
         titres = [t.value for t in _rechercher(page.controls[0], ft.Text)]
         self.assertIn("Accueil", titres)
-        self.assertNotIn("Ajutage", titres)
+        self.assertNotIn("Simulation", titres)
 
-        page.route = "/vue/6"
+        page.route = "/vue/3"
         self.assertIsNotNone(page.on_route_change)
         page.on_route_change(None)
         titres = [t.value for t in _rechercher(page.controls[0], ft.Text)]
-        self.assertIn("Ajutage", titres)
+        self.assertIn("Simulation", titres)
 
     def test_adresse_du_navigateur_ouvre_la_bonne_section(self):
         """Sur le web, Flet ne transmet pas le chemin : l'adresse est lue directement."""
@@ -1828,10 +1834,10 @@ class TestCoquilleApplication(unittest.TestCase):
 
         faux_js = types.ModuleType("js")
         faux_js.window = types.SimpleNamespace(
-            location=types.SimpleNamespace(pathname="/vue/8", hash=""))
+            location=types.SimpleNamespace(pathname="/vue/5", hash=""))
         sys.modules["js"] = faux_js
         try:
-            self.assertEqual(application._adresse_navigateur(), "/vue/8")
+            self.assertEqual(application._adresse_navigateur(), "/vue/5")
             page = PageFactice()
             page.route = "/"  # ce que Flet transmet réellement dans la version web
             application.main(page)
@@ -1855,16 +1861,19 @@ class TestCoquilleApplication(unittest.TestCase):
         application.main(page)
         self.assertIsNotNone(page.on_keyboard_event)
 
-        page.on_keyboard_event(_Touche("7", ctrl=True))
+        page.on_keyboard_event(_Touche("3", ctrl=True))
         titres = [t.value for t in _rechercher(page.controls[0], ft.Text)]
-        self.assertIn("Ajutage", titres)
+        self.assertIn("Dimensionnement", titres)
+
+        page.on_keyboard_event(_Touche("4", ctrl=True))
+        titres = [t.value for t in _rechercher(page.controls[0], ft.Text)]
+        self.assertIn("Simulation", titres)
 
         page.on_keyboard_event(_Touche("1", ctrl=False))
         titres = [t.value for t in _rechercher(page.controls[0], ft.Text)]
-        self.assertIn("Ajutage", titres)  # inchangé : la touche seule ne navigue pas
+        self.assertIn("Simulation", titres)  # inchangé : la touche seule ne navigue pas
 
-        # Ctrl+0 ouvre la dixième section, comme la touche 0 d'un navigateur.
-        page.on_keyboard_event(_Touche("0", ctrl=True))
+        page.on_keyboard_event(_Touche("7", ctrl=True))
         titres = [t.value for t in _rechercher(page.controls[0], ft.Text)]
         self.assertIn("Rapport", titres)
 

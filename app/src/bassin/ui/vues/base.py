@@ -87,10 +87,11 @@ class Vue:
             ft.Column([
                 ft.Text(f"Ce projet étudie {nombre} bassin(s) versant(s) qui se rejettent "
                         "directement à l'exutoire, sans ouvrage de temporisation. Leurs "
-                        "débits se lisent dans l'onglet Réseau : cliquez sur un bassin "
+                        "débits se lisent dans la sous-plaquette « Réseau » : cliquez sur un bassin "
                         "versant ou sur l'exutoire du schéma.", size=13, no_wrap=False),
-                ft.Text("Pour dimensionner un bassin d'orage, ajoutez-en un dans l'onglet "
-                        "Réseau, puis raccordez-lui des bassins versants.", size=12.5,
+                ft.Text("Pour dimensionner ou simuler un bassin d'orage, ajoutez-en un dans la "
+                        "sous-plaquette « Réseau » du module, puis raccordez-lui des bassins "
+                        "versants.", size=12.5,
                         color=theme.GRIS, no_wrap=False),
             ], spacing=10),
             ft.Icons.INFO_OUTLINE)]

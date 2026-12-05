@@ -409,6 +409,10 @@ class VueReseau(Vue):
 
         couleur, fond = theme.COULEURS_STATUT.get(
             fiche.statut if fiche else "OK", (theme.GRIS, theme.GRIS_CLAIR))
+        if self.dim and not ouvrage.existant:
+            # L'ouvrage minimal est plein par définition : la couleur « limite »
+            # serait un faux signal.
+            couleur = theme.BLEU
         courant = ouvrage.id == etat.systeme.ouvrage_courant
         # Sur téléphone, quatre commandes à droite du titre ne laissaient au nom
         # qu'une colonne de quelques caractères : ils passent sous le titre.
@@ -776,12 +780,14 @@ class VueReseau(Vue):
                     # Rien d'encodé : « aucun débordement » en vert passait pour un
                     # verdict favorable sur un projet vide.
                     theme.etiquette(
-                        "Ouvrages projetés : aucun volume encodé", theme.GRIS, theme.GRIS_CLAIR,
+                        ("Ouvrages" if self.sim else "Ouvrages projetés") + " : aucun volume encodé",
+                        theme.GRIS, theme.GRIS_CLAIR,
                         ft.Icons.FACT_CHECK, multiligne=True)
                     if not any(f.volume_encode_m3 > 0 for f in fiches) else
                     theme.etiquette(
-                        "Ouvrages projetés : aucun débordement" if not insuffisants else
-                        f"Ouvrages projetés : {len(insuffisants)} débordement(s)",
+                        ("Ouvrages" if self.sim else "Ouvrages projetés")
+                        + (" : aucun débordement" if not insuffisants else
+                           f" : {len(insuffisants)} débordement(s)"),
                         theme.VERT if not insuffisants else theme.ROUGE,
                         theme.VERT_CLAIR if not insuffisants else theme.ROUGE_CLAIR,
                         ft.Icons.FACT_CHECK, multiligne=True),

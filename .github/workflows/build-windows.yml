@@ -16,7 +16,7 @@ env:
   PYTHONIOENCODING: "utf-8"
   PYTHONUTF8: "1"
   FLET_CLI_NO_RICH_OUTPUT: "1"
-  VERSION: "3.0.0"
+  VERSION: "4.0.0"
 
 concurrency:
   group: windows-${{ github.ref }}
@@ -54,10 +54,10 @@ jobs:
           chcp 65001 | Out-Null
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           flet build windows `
-            --project HydroBassinPro3 `
-            --product "HydroBassin Pro 3.0" `
+            --project HydroBassinPro4 `
+            --product "HydroBassin Pro 4.0" `
             --org be.hydrobassin `
-            --bundle-id be.hydrobassin.hydrobassinpro3 `
+            --bundle-id be.hydrobassin.hydrobassinpro4 `
             --company HydroBassin `
             --copyright "HydroBassin" `
             --build-version $env:VERSION `
@@ -102,7 +102,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HydroBassinPro3-installateur-windows
+          name: HydroBassinPro4-installateur-windows
           path: livrables/*.exe
           if-no-files-found: error
 

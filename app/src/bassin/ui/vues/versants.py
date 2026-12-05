@@ -141,6 +141,20 @@ class VueVersants(Vue):
             pass
 
     # --------------------------------------------------------- un versant
+    def _destinations(self, versant) -> str:
+        """« vers X (dimensionnement) · vers Y (simulation) », ou une seule fois si
+        les deux réseaux le raccordent au même endroit."""
+        def nom(module):
+            r = self.etat.reseau_de(module)
+            cible = self.etat.raccordement(versant.id, module)
+            o = r.ouvrage(cible)
+            return (o.nom if o else "l'exutoire (direct)" if cible == reseau.VERS_EXUTOIRE
+                    else "rien : à raccorder")
+        d, s_ = nom(reseau.DIMENSIONNEMENT), nom(reseau.SIMULATION)
+        if d == s_:
+            return f"vers {d}"
+        return f"vers {d} (dimensionnement) · {s_} (simulation)"
+
     def _carte_versant(self, versant: BassinVersant) -> ft.Control:
         etat = self.etat
         systeme = etat.systeme
@@ -159,11 +173,6 @@ class VueVersants(Vue):
         def maj_note(e: ft.ControlEvent) -> None:
             versant.note = e.control.value
             etat.invalider()
-
-        def maj_raccordement(e: ft.ControlEvent) -> None:
-            versant.bassin_id = e.control.value
-            etat.invalider()
-            self.rafraichir()
 
         def maj_reference(v: float) -> None:
             versant.surface_reference_m2 = max(v, 0.0)
@@ -192,8 +201,28 @@ class VueVersants(Vue):
                 return
             self.rafraichir()
 
-        direct = versant.bassin_id == reseau.VERS_EXUTOIRE
-        raccorde = systeme.ouvrage(versant.bassin_id) or direct
+        def liste_raccordement(module: str, libelle: str) -> ft.Control:
+            """Raccordement du bassin versant dans le réseau d'un module : les
+            bassins versants sont communs, mais chaque réseau a ses ouvrages."""
+            reseau_m = etat.reseau_de(module)
+            cible = etat.raccordement(versant.id, module)
+            raccorde_m = reseau_m.ouvrage(cible) is not None or cible == reseau.VERS_EXUTOIRE
+
+            def changer(e: ft.ControlEvent, m=module) -> None:
+                etat.raccorder(versant.id, m, e.control.value)
+                self.rafraichir()
+
+            return ft.Container(
+                ft.Dropdown(
+                    label=libelle,
+                    value=cible if raccorde_m else None,
+                    options=[ft.dropdown.Option(o.id, o.nom) for o in reseau_m.ouvrages]
+                    + [ft.dropdown.Option(reseau.VERS_EXUTOIRE,
+                                          "l'exutoire, sans bassin d'orage")],
+                    on_change=changer, dense=True, border_radius=10,
+                    error_text=None if raccorde_m else "à raccorder"),
+                col={"xs": 12, "md": 4})
+
         entete = ft.ResponsiveRow(
             [
                 ft.Container(
@@ -201,20 +230,8 @@ class VueVersants(Vue):
                                  border_radius=10, on_change=maj_nom),
                     col={"xs": 12, "md": 4},
                 ),
-                ft.Container(
-                    ft.Dropdown(
-                        label="Se rejette dans",
-                        value=versant.bassin_id if raccorde else None,
-                        options=[ft.dropdown.Option(o.id, o.nom) for o in systeme.ouvrages]
-                        + [ft.dropdown.Option(reseau.VERS_EXUTOIRE,
-                                              "l'exutoire, sans bassin d'orage")],
-                        on_change=maj_raccordement,
-                        dense=True,
-                        border_radius=10,
-                        error_text=None if raccorde else "à raccorder",
-                    ),
-                    col={"xs": 12, "md": 4},
-                ),
+                liste_raccordement(reseau.DIMENSIONNEMENT, "Dimensionnement : se rejette dans"),
+                liste_raccordement(reseau.SIMULATION, "Simulation : se rejette dans"),
                 ft.Container(
                     theme.champ_nombre("Surface de référence", versant.surface_reference_m2,
                                        maj_reference, "m²", "parcelle concernée",
@@ -251,12 +268,8 @@ class VueVersants(Vue):
                                         self.texte_derive(
                                             lambda v=versant: theme.fr(
                                                 f"{v.aire_totale_m2:.0f} m² · "
-                                                f"{v.aire_ponderee_m2:.0f} m² actifs · vers "
-                                                + (systeme.ouvrage(v.bassin_id).nom
-                                                   if systeme.ouvrage(v.bassin_id) else
-                                                   ("l'exutoire (direct)"
-                                                    if v.bassin_id == reseau.VERS_EXUTOIRE
-                                                    else "rien : à raccorder"))),
+                                                f"{v.aire_ponderee_m2:.0f} m² actifs · "
+                                                + self._destinations(v)),
                                             size=11.5, color=theme.GRIS, no_wrap=False),
                                     ],
                                     spacing=0, expand=True, tight=True,
@@ -715,8 +728,10 @@ class VueVersants(Vue):
                     [
                         ft.Text("Chaque bassin versant porte ses propres surfaces et se "
                                 "rejette dans un bassin d'orage, ou directement à l'exutoire "
-                                "s'il n'y en a pas. Les coefficients de ruissellement sont "
-                                "ceux du GTI.", size=12, color=theme.GRIS),
+                                "s'il n'y en a pas. Les bassins versants sont communs au "
+                                "dimensionnement et à la simulation ; leur raccordement se "
+                                "choisit pour chacun des deux réseaux. Les coefficients de "
+                                "ruissellement sont ceux du GTI.", size=12, color=theme.GRIS),
                         self.zone,
                         ft.Row(
                             [

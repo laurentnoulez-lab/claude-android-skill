@@ -128,6 +128,30 @@ def diagnostic_stockage() -> List[Tuple[str, bool]]:
     return [(c, _ecriture_possible(c)) for c in repertoires_candidats()]
 
 
+def resultats_par_scenario(projet: Projet, ouvrage, module: str,
+                           avec_minima: bool = True) -> Dict[str, hydro.Resultat]:
+    """Les quatre scénarios de l'ouvrage étudié.
+
+    Dans le réseau de dimensionnement, le bassin de l'ouvrage est son ouvrage
+    minimal, recalculé : son volume sous l'axe vaut 0 hors scénario « seuil ».
+    Ce scénario-là se calcule donc avec la donnée de l'ouvrage
+    (``v_sous_seuil_m3``) — sans quoi sa carte répétait le scénario mixte.
+    """
+    import copy
+
+    resultats = {}
+    for s in ORDRE_SCENARIOS:
+        etude = projet
+        if (module == reseau.DIMENSIONNEMENT and s == reseau.SCENARIO_SEUIL
+                and ouvrage is not None
+                and abs(projet.bassin.volume_sous_ajutage_m3 - ouvrage.v_sous_seuil_m3) > 1e-12):
+            etude = copy.copy(projet)
+            etude.bassin = copy.copy(projet.bassin)
+            etude.bassin.volume_sous_ajutage_m3 = ouvrage.v_sous_seuil_m3
+        resultats[s] = hydro.dimensionner(etude, s, avec_minima=avec_minima)
+    return resultats
+
+
 class EtatApplication:
     """Système courant, résultats dérivés et abonnements des vues.
 
@@ -209,6 +233,10 @@ class EtatApplication:
         self._preparer_dimensionnement()
         return self._reseaux[reseau.DIMENSIONNEMENT]
 
+    def reseau_de(self, module: str) -> Systeme:
+        """Réseau d'un module, tel qu'il est (sans recalcul des minimaux)."""
+        return self._reseaux[module]
+
     @property
     def reseau_simulation(self) -> Systeme:
         return self._reseaux[reseau.SIMULATION]
@@ -249,7 +277,6 @@ class EtatApplication:
                               else reseau.DIMENSIONNEMENT]
         for champ in CHAMPS_GLOBAUX:
             setattr(autre, champ, getattr(source, champ))
-        autre.plan_rapport = copy.deepcopy(source.plan_rapport)
         anciens = {bv.id: bv for bv in autre.bassins_versants}
         ouvrages_autre = {o.id for o in autre.ouvrages}
         versants = []
@@ -288,11 +315,14 @@ class EtatApplication:
         if depuis == reseau.DIMENSIONNEMENT:
             self._preparer_dimensionnement()
             cible = reseau.reseau_de_simulation(self._reseaux[reseau.DIMENSIONNEMENT], marge)
-            self._reseaux[reseau.SIMULATION] = cible
+            module_cible = reseau.SIMULATION
         else:
             cible = reseau.reseau_de_dimensionnement(self._reseaux[reseau.SIMULATION],
                                                      self._reseaux[reseau.DIMENSIONNEMENT])
-            self._reseaux[reseau.DIMENSIONNEMENT] = cible
+            module_cible = reseau.DIMENSIONNEMENT
+        # Le dossier de chaque module garde sa composition.
+        cible.plan_rapport = self._reseaux[module_cible].plan_rapport
+        self._reseaux[module_cible] = cible
         self.invalider()
         return cible
 
@@ -339,6 +369,7 @@ class EtatApplication:
             generation = self._generation
             self._preparer()
             donnees = self.systeme.to_dict()
+            module = self.module
 
             def travail() -> None:
                 resultat = None
@@ -348,12 +379,10 @@ class EtatApplication:
                         return
                     copie = Systeme.from_dict(donnees)
                     if nom == "resultats":
-                        projet = copie.courant.etude
-                        resultat = {}
-                        for sc in ORDRE_SCENARIOS:
-                            if generation != self._generation:
-                                return
-                            resultat[sc] = hydro.dimensionner(projet, sc)
+                        resultat = resultats_par_scenario(copie.courant.etude, copie.courant,
+                                                          module)
+                        if generation != self._generation:
+                            return
                     else:
                         resultat = reseau.dimensionner(copie, avec_minima=True)
                 except Exception:
@@ -605,13 +634,14 @@ class EtatApplication:
             # Volumes tout de suite ; minima en arrière-plan.
             if self._resultats_rapides is None:
                 self.systeme.synchroniser()
-                self._resultats_rapides = {
-                    s: hydro.dimensionner(self.projet, s, avec_minima=False)
-                    for s in ORDRE_SCENARIOS}
+                self._resultats_rapides = resultats_par_scenario(
+                    self.projet, self.ouvrage if self.systeme.ouvrages else None, self.module,
+                    avec_minima=False)
             self._lancer("resultats")
             return self._resultats if self._resultats is not None else self._resultats_rapides
         self.systeme.synchroniser()
-        self._resultats = {s: hydro.dimensionner(self.projet, s) for s in ORDRE_SCENARIOS}
+        self._resultats = resultats_par_scenario(
+            self.projet, self.ouvrage if self.systeme.ouvrages else None, self.module)
         return self._resultats
 
     @property
@@ -679,6 +709,21 @@ class EtatApplication:
         if self._fiches is None:
             self._fiches = reseau.dimensionner(self.systeme, avec_minima=False)
         return self._fiches
+
+    def fiches_de(self, module: str) -> List[reseau.FicheOuvrage]:
+        """Fiches du réseau d'un module, quel que soit le module actif : l'accueil,
+        la synthèse et le rapport lisent le volume minimal dans le réseau de
+        dimensionnement et l'ouvrage encodé dans celui de simulation."""
+        if module == self.module:
+            return self.fiches
+        cache = getattr(self, "_fiches_autre", None)
+        if cache is not None and cache[0] == (self._generation, module):
+            return cache[1]
+        systeme = (self.reseau_dimensionnement if module == reseau.DIMENSIONNEMENT
+                   else self._reseaux[reseau.SIMULATION])
+        fiches = reseau.dimensionner(systeme, avec_minima=False)
+        self._fiches_autre = ((self._generation, module), fiches)
+        return fiches
 
     def fiche(self, identifiant: str) -> Optional[reseau.FicheOuvrage]:
         for f in self.fiches:
@@ -780,6 +825,7 @@ class EtatApplication:
         self.systeme.synchroniser()
         dossier = construire(self.projet, self.scenario_principal, systeme=self.systeme)
         dossier.bureau = self.bureau
+        dossier.module = self.module
         return dossier
 
     # -- modifications -----------------------------------------------------

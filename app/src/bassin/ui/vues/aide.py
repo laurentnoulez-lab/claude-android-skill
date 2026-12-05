@@ -108,8 +108,18 @@ class VueAide(Vue):
         controles: List[ft.Control] = [self._bloc(b) for b in rubrique.blocs]
         if rubrique.onglet and self.naviguer is not None:
             onglet = rubrique.onglet
+            # Version 4 : les anciens onglets vivent dans une sous-plaquette.
+            destination = {"Réseau": "Dimensionnement › Réseau",
+                           "Ajutage": "Dimensionnement › Ajutage",
+                           "Bassin réel": "Simulation › Ouvrage",
+                           "Table QDF": "Simulation › Table QDF",
+                           "Dimensionnement": "Dimensionnement"}.get(onglet)
+            if ":" in onglet:
+                destination = onglet.replace(":", " › ")
+            libelle = (f"Ouvrir « {destination} »" if destination and destination != onglet
+                       else f"Ouvrir l'onglet « {onglet} »")
             controles.append(ft.Row([ft.TextButton(
-                f"Ouvrir l'onglet « {onglet} »", icon=ft.Icons.ARROW_FORWARD,
+                libelle, icon=ft.Icons.ARROW_FORWARD,
                 on_click=lambda _, o=onglet: self.naviguer(o))]))
         return ft.ExpansionTile(
             title=ft.Text(rubrique.titre, size=14.5, weight=ft.FontWeight.W_600),

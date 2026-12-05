@@ -1,4 +1,4 @@
-# Reprendre HydroBassin+ dans une autre conversation
+# Reprendre HydroBassin Pro dans une autre conversation
 
 Ce document est le point d'entrée pour poursuivre le développement ailleurs, sans repartir
 de zéro ni défaire ce qui a été vérifié.
@@ -9,18 +9,35 @@ de zéro ni défaire ce qui a été vérifié.
 |---|---|
 | dépôt | `laurentnoulez-lab/claude-android-skill` |
 | branche de travail | `claude/hydrobassin-multi-basin-qt40v6` |
-| version | HydroBassin+ **3.0.0** |
-| version de référence précédente | **2.0.0**, branche `claude/storm-basin-sizing-app-4v53u1`, commit `289a3cf` |
+| version | HydroBassin Pro **4.0.0** (dimensionnement et simulation séparés) |
+| points de retour | Pro 3.0 contrôlée : commit `0fc6d04` · Pro 3.0 d'origine : `f3db4f2` · 2.0.0 : `289a3cf` (branche `claude/storm-basin-sizing-app-4v53u1`) |
 
 ```bash
 git fetch origin
 
-# a) Reprendre le développement — code 3.0.0
+# a) Reprendre le développement — code 4.0.0
 git checkout -b <ma-branche> origin/claude/hydrobassin-multi-basin-qt40v6
 
-# b) Revenir à la version 2.0.0, à bassin unique
+# b) Revenir à HydroBassin Pro 3.0 (contrôle complet compris)
+git checkout 0fc6d04
+
+# c) Revenir à la version 2.0.0, à bassin unique
 git checkout 289a3cf
 ```
+
+### Version 4.0 en bref
+
+* `core/reseau.py` : `appliquer_ouvrages_minimaux` (réseau de dimensionnement : ouvrages
+  minimaux en cascade, existants figés), `reseau_de_simulation`, `reseau_de_dimensionnement`.
+* `ui/state.py` : deux réseaux (`reseau_dimensionnement`, `reseau_simulation`), module actif
+  (`choisir_module`), données communes et bassins versants synchronisés, raccordements par
+  réseau (`raccorder`), fichier version 4.
+* `ui/vues/module.py` : plaquettes Dimensionnement et Simulation à sous-plaquettes ; les
+  vues Réseau, Dimensionnement, Bassin réel, Table QDF, Ajutage, Synthèse y servent dans le
+  mode du module (`mode`).
+* `ui/vues/synthese_projet.py` : la plaquette Synthèse des deux réseaux.
+* Tests : `tests/test_v4_modules.py` (moteur, intégrateur indépendant, interface),
+  `tests/test_controle_complet.py` (défauts du contrôle de la version 3).
 
 **Un commit ne bouge jamais** : c'est lui, et non la branche, qui est le point de retour
 garanti.

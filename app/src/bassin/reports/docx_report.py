@@ -456,7 +456,7 @@ def _w_verification(doc, dossier, titre, sous_titre):
     sim = dossier.simulation
     b = p.bassin
     doc.saut_de_page()
-    titre("Vérification de l'ouvrage")
+    titre(dossier.titre_verification)
     doc.tableau(
         [
             ["Caractéristique", "Valeur", "Unité"],
@@ -636,8 +636,7 @@ def _w_identification(doc, dossier, titre, sous_titre, reseau, chapitres):
     res = dossier.resultat_principal
     _w_entete_bureau(doc, dossier)
     doc.titre_principal(
-        "Dimensionnement d'un réseau de bassins d'orage" if dossier.reseau_multiple
-        else "Dimensionnement d'un bassin d'orage",
+        dossier.titre_document,
         "Méthode rationnelle - pluies statistiques du GTI (Région wallonne)",
     )
     doc.tableau(

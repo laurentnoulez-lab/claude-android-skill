@@ -1,4 +1,4 @@
-# HydroBassin Pro 3.0 — dimensionnement de réseaux de bassins d'orage
+# HydroBassin Pro 4.0 — dimensionnement et simulation de réseaux de bassins d'orage
 
 Application de dimensionnement et de vérification de **réseaux de bassins d'orage** par la
 **méthode rationnelle**, à partir des **pluies statistiques du GTI** (Guide Technique
@@ -13,6 +13,38 @@ Livrables : **APK Android** et **installateur Windows**, à partir d'un code uni
 (Python + [Flet](https://flet.dev)).
 
 ![Icône](src/assets/icon.png)
+
+## Nouveautés de HydroBassin Pro 4.0
+
+Le **dimensionnement** et la **simulation** sont deux plaquettes séparées, chacune avec son
+propre réseau de bassins d'orage. Les **bassins versants** (surfaces, options des grands
+bassins versants) et les **données du projet** (commune, pluie, contraintes du GTI) leur
+sont communs et ne s'encodent qu'une fois ; le raccordement de chaque bassin versant se
+choisit pour chacun des deux réseaux.
+
+| Plaquette | Sous-plaquettes | Question |
+|---|---|---|
+| Accueil, Projet, Bassins versants | — | communes aux deux modules |
+| **Dimensionnement** | Réseau · Ouvrage · Ajutage · Table QDF | quelles caractéristiques minimales pour que le système fonctionne ? |
+| **Simulation** | Réseau · Ouvrage · Système · Table QDF | comment se comporte le système encodé ? |
+| Synthèse | — | les deux réseaux côte à côte, et leur rapprochement |
+| Pluies GTI, Rapport, Aide | — | dossier de dimensionnement **ou** de simulation |
+
+* **Réseau de dimensionnement** : chaque bassin d'orage est *à dimensionner* (il prend la
+  forme de son ouvrage minimal, selon son scénario, calculé de l'amont vers l'aval : un
+  ouvrage reçoit ce que restituent ses amonts minimaux) ou *existant figé* (ses
+  caractéristiques réelles sont prises telles quelles, débordement compris, et l'aval est
+  dimensionné avec lui). Il n'y a plus d'« ouvrage encodé » dans ce module.
+* **Réseau de simulation** : les ouvrages tels qu'ils sont (ou seront) construits ; rien n'y
+  est dimensionné.
+* **« Reprendre le réseau du dimensionnement »** (Simulation) crée un ouvrage encodé par
+  ouvrage minimal (volume minimal + 10 %, ou exact) ; **« Reprendre le réseau de la
+  simulation »** (Dimensionnement) fait l'inverse. Annulables (Ctrl+Z).
+* Fichier de projet version 4 : la clé `systeme` reste le réseau d'ouvrages encodés (lisible
+  par la version 3) ; `dimensionnement` s'y ajoute. Un projet de version 3 s'ouvre : il
+  devient le réseau de simulation tel quel et le point de départ du dimensionnement.
+* Exemple : le bassin de la voirie demande **118,2 m³** en dimensionnement (amont minimal,
+  ajutage au fond) contre 116,3 m³ lorsque l'amont était l'ouvrage encodé de 95 m³.
 
 ## Nouveautés de HydroBassin Pro 3.0
 
@@ -280,8 +312,8 @@ Les binaires sont produits par GitHub Actions (`Actions` → workflow → *Run w
 
 | Workflow | Livrable |
 |---|---|
-| `Build APK Android` | `HydroBassinPro3-3.0.0.apk` |
-| `Build Windows` | `HydroBassinPro3-Setup-3.0.0.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
+| `Build APK Android` | `HydroBassinPro4-4.0.0.apk` |
+| `Build Windows` | `HydroBassinPro4-Setup-4.0.0.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
 | `Captures d'interface` | copies d'écran de chaque onglet en formats téléphone, tablette et bureau (branche `ui-captures`) |
 
 ### Chaque version s'installe à côté des précédentes
@@ -289,16 +321,17 @@ Les binaires sont produits par GitHub Actions (`Actions` → workflow → *Run w
 Les versions sont des programmes distincts, pas des états du même : elles s'installent, se
 lancent et se désinstallent séparément, et chacune garde ses propres projets enregistrés.
 
-| | HydroBassin 2.0.0 | HydroBassin+ 3.0.0 | HydroBassin Pro 2.0 | HydroBassin Pro 3.0 |
-|---|---|---|---|---|
-| Nom affiché | HydroBassin | HydroBassin+ | HydroBassin Pro 2.0 | **HydroBassin Pro 3.0** |
-| Identifiant Android | `be.hydrobassin.hydrobassin` | `…hydrobassinplus` | `…hydrobassinpro` | `…hydrobassinpro3` |
-| `AppId` Inno Setup | `7B5C1E44-…` | `F6730013-…` | `3C9A41D7-…` | `0B6EDCD4-…` |
-| Dossier Windows | `…\HydroBassin` | `…\HydroBassinPlus` | `…\HydroBassinPro` | `…\HydroBassinPro3` |
-| Code source | branche `claude/storm-basin-sizing-app-4v53u1` | commit `2538ea1` | commit `14d051f` | branche `claude/hydrobassin-multi-basin-qt40v6` |
+| | HydroBassin 2.0.0 | HydroBassin+ 3.0.0 | HydroBassin Pro 2.0 | HydroBassin Pro 3.0 | HydroBassin Pro 4.0 |
+|---|---|---|---|---|---|
+| Nom affiché | HydroBassin | HydroBassin+ | HydroBassin Pro 2.0 | HydroBassin Pro 3.0 | **HydroBassin Pro 4.0** |
+| Identifiant Android | `be.hydrobassin.hydrobassin` | `…hydrobassinplus` | `…hydrobassinpro` | `…hydrobassinpro3` | `…hydrobassinpro4` |
+| `AppId` Inno Setup | `7B5C1E44-…` | `F6730013-…` | `3C9A41D7-…` | `0B6EDCD4-…` | `FC22B3D3-…` |
+| Dossier Windows | `…\HydroBassin` | `…\HydroBassinPlus` | `…\HydroBassinPro` | `…\HydroBassinPro3` | `…\HydroBassinPro4` |
+| Code source | branche `claude/storm-basin-sizing-app-4v53u1` | commit `2538ea1` | commit `14d051f` | commit `0fc6d04` | branche `claude/hydrobassin-multi-basin-qt40v6` |
 
-Pour repartir d'une version précédente : `git checkout 2538ea1` (HydroBassin+ 3.0.0) ou
-`git checkout 14d051f` (HydroBassin Pro 2.0) sur la branche
+Pour repartir d'une version précédente : `git checkout 2538ea1` (HydroBassin+ 3.0.0),
+`git checkout 14d051f` (HydroBassin Pro 2.0) ou `git checkout 0fc6d04` (HydroBassin Pro 3.0,
+contrôle complet compris) sur la branche
 `claude/hydrobassin-multi-basin-qt40v6` ; HydroBassin 2.0.0 reste intacte sur sa propre
 branche.
 
@@ -318,7 +351,7 @@ flet build apk        # Android
 flet build windows    # Windows (à lancer sur Windows, Visual Studio 2022 requis)
 
 # puis l'installeur (Inno Setup 6) :
-iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=3.0.0 \
+iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=4.0.0 \
      /DOutputDir=..\..\..\livrables packaging\windows\hydrobassin.iss
 ```
 

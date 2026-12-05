@@ -58,7 +58,7 @@ class TestVersion(unittest.TestCase):
         if android is None or windows is None:
             self.skipTest("workflows absents (dépôt partiel)")
         self.assertIn(f"--build-version {v}", android)
-        self.assertIn(f"HydroBassinPro3-{v}.apk", android)
+        self.assertIn(f"HydroBassinPro4-{v}.apk", android)
         self.assertIn(f'VERSION: "{v}"', windows)
 
     def test_aucun_numero_perime_ne_traine(self):
@@ -84,7 +84,7 @@ class TestVersion(unittest.TestCase):
 
 class TestIdentiteDistincteDeLaVersionPrecedente(unittest.TestCase):
 
-    """HydroBassin Pro 3.0 s'installe à côté de HydroBassin 2.0.0, HydroBassin+ et Pro 2.0.
+    """HydroBassin Pro 4.0 s'installe à côté de HydroBassin 2.0.0, HydroBassin+, Pro 2.0 et Pro 3.0.
 
     Sur Android, deux paquets ne cohabitent que si leur identifiant
     d'application diffère : à identifiant égal, le téléphone propose une mise à
@@ -100,11 +100,13 @@ class TestIdentiteDistincteDeLaVersionPrecedente(unittest.TestCase):
     ANCIEN_PAQUET = "be.hydrobassin.hydrobassin"
     ANCIENS_APPID = ("7B5C1E44-2E4B-4C1E-9F2E-2A1D6C3B8E10",
                      "F6730013-F45E-4180-AEFB-00F8DB4A0405",
-                     "3C9A41D7-5B82-4E6F-9D15-7A20C4E8B6F1")
+                     "3C9A41D7-5B82-4E6F-9D15-7A20C4E8B6F1",
+                     # HydroBassin Pro 3.0
+                     "0B6EDCD4-7818-49DA-B154-D0EEF90951F7")
 
-    #: Ceux de HydroBassin Pro 3.0.
-    PAQUET = "be.hydrobassin.hydrobassinpro3"
-    APPID = "0B6EDCD4-7818-49DA-B154-D0EEF90951F7"
+    #: Ceux de HydroBassin Pro 4.0.
+    PAQUET = "be.hydrobassin.hydrobassinpro4"
+    APPID = "FC22B3D3-99E4-47E7-A777-D78DE000557D"
 
     def test_android_porte_son_propre_identifiant(self):
         texte = _lire(RACINE, ".github", "workflows", "build-android.yml")
@@ -113,7 +115,7 @@ class TestIdentiteDistincteDeLaVersionPrecedente(unittest.TestCase):
         # L'identifiant se construit de deux façons — « org + project » et
         # « bundle-id » — qui doivent tomber sur la même valeur.
         self.assertIn(f"--bundle-id {self.PAQUET}", texte)
-        self.assertIn("--project HydroBassinPro3", texte)
+        self.assertIn("--project HydroBassinPro4", texte)
         self.assertIn("--org be.hydrobassin", texte)
 
     def test_le_manifeste_flet_porte_le_meme_identifiant(self):
@@ -121,7 +123,7 @@ class TestIdentiteDistincteDeLaVersionPrecedente(unittest.TestCase):
         self.assertIsNotNone(texte)
         self.assertIn(f'bundle_id = "{self.PAQUET}"', texte)
         # Sans drapeau explicite, l'identifiant vient du nom du paquet Python.
-        self.assertIn('name = "hydrobassinpro3"', texte)
+        self.assertIn('name = "hydrobassinpro4"', texte)
 
     def test_l_installateur_windows_porte_son_propre_appid(self):
         texte = _lire(RACINE_APP, "packaging", "windows", "hydrobassin.iss")
@@ -162,25 +164,25 @@ class TestIdentiteDistincteDeLaVersionPrecedente(unittest.TestCase):
             with self.subTest(fichier=os.path.basename(chemin)):
                 # « be.hydrobassin.hydrobassin » est un préfixe du nouveau comme
                 # des précédents : on cherche donc l'ancien suivi d'autre chose
-                # que « pro3 », ce qui débusque les trois précédents.
+                # que « pro4 », ce qui débusque les trois précédents.
                 self.assertIsNone(
-                    re.search(re.escape(self.ANCIEN_PAQUET) + r"(?!pro3)", reglages),
+                    re.search(re.escape(self.ANCIEN_PAQUET) + r"(?!pro4)", reglages),
                     f"un identifiant précédent subsiste dans {os.path.basename(chemin)}")
                 for ancien in self.ANCIENS_APPID:
                     self.assertNotIn(ancien, reglages)
 
     def test_le_nom_affiche_distingue_les_deux_applications(self):
         """Deux icônes identiques sur un téléphone ne servent à rien."""
-        self.assertEqual(bassin.__app_name__, "HydroBassin Pro 3.0")
+        self.assertEqual(bassin.__app_name__, "HydroBassin Pro 4.0")
         for fichier in ("build-android.yml", "build-windows.yml"):
             texte = _lire(RACINE, ".github", "workflows", fichier)
             if texte is None:
                 continue
             with self.subTest(fichier=fichier):
-                self.assertIn('--product "HydroBassin Pro 3.0"', texte)
+                self.assertIn('--product "HydroBassin Pro 4.0"', texte)
         iss = _lire(RACINE_APP, "packaging", "windows", "hydrobassin.iss")
         if iss is not None:
-            self.assertIn('#define MonApp "HydroBassin Pro 3.0"', iss)
+            self.assertIn('#define MonApp "HydroBassin Pro 4.0"', iss)
 
 
 if __name__ == "__main__":

@@ -143,6 +143,47 @@ Aux durées tabulées, Montana s'écarte des mesures QDF de −0,2 % en médiane
 comparaisons, communes wallonnes) : les deux sources sont cohérentes, mais un écart
 local de quelques pour cent suffit à décaler le volume retenu.
 
+## Version 4.0 : réseau de dimensionnement et réseau de simulation
+
+Le projet porte **deux réseaux** de bassins d'orage, qui partagent les bassins versants et
+les données communes (commune, pluie, contraintes du GTI) ; chaque réseau a ses ouvrages
+et ses raccordements.
+
+**Réseau de dimensionnement — ouvrages minimaux en cascade.** Les ouvrages sont parcourus de
+l'amont vers l'aval. Un ouvrage *à dimensionner* reçoit les exutoires de son scénario :
+
+| Scénario | Surface d'infiltration | Ajutage | Volume sous l'axe |
+|---|---|---|---|
+| Temporisation seule | 0 | débit de l'ouvrage | 0 |
+| Dispersion seule | surface de l'ouvrage | 0 | 0 |
+| Temporisation et dispersion | surface de l'ouvrage | débit de l'ouvrage | 0 |
+| Dispersion + temporisation au-delà d'un seuil | surface de l'ouvrage | débit de l'ouvrage | volume du seuil |
+
+puis le volume minimal du scénario (méthode des pluies, apport des amonts intégré pas à pas),
+porté au volume requis en simulation s'il est plus grand — la grille de durées par pas de
+5 min laisserait sinon une surverse de quelques litres et un trop-plein fictif vers l'aval.
+Son aval reçoit donc exactement ce que restitue un amont minimal : son ajutage, jamais de
+surverse. Un ouvrage *existant figé* garde ses caractéristiques réelles et peut déborder :
+l'aval est dimensionné avec ce débordement.
+
+Exemple (démonstration, T = 25 ans) : le bassin de la voirie reçoit 2690 m² actifs et l'ouvrage
+minimal du lotissement (ajutage au fond, 1,0 l/s dès l'arrivée de l'eau). Pluie critique
+4 h 30 (h = 58,4 mm) : 58,4 × 2690 / 1000 − 3,4 × 270 × 0,06 = 102,0 m³, plus
+1,0 × 270 × 0,06 = 16,2 m³ d'apport amont, soit **118,2 m³** — contre 116,3 m³ quand l'amont
+était l'ouvrage encodé de 95 m³, dont 10 m³ sous l'axe, qui ne restituait qu'au bout de 31 min.
+Vérification : un intégrateur indépendant (pas de 0,01 min) retrouve le volume minimal de
+chaque ouvrage du réseau de dimensionnement à 0,003 m³ près (`tests/test_v4_modules.py`).
+
+**Réseau de simulation.** Les ouvrages tels qu'ils sont encodés, simulés chacun sous sa propre
+averse critique et ensemble sous l'averse la plus défavorable du système. Rien n'y est
+dimensionné : c'est le réseau des versions 3, inchangé.
+
+**Passages d'un réseau à l'autre.** Du dimensionnement vers la simulation : un ouvrage encodé
+par ouvrage minimal, de volume minimal × 1,10 (ou × 1), arrondi au dixième de m³ supérieur ;
+un ouvrage figé est repris tel quel. De la simulation vers le dimensionnement : les
+exutoires encodés deviennent les données du dimensionnement ; le scénario et l'état « figé »
+d'un ouvrage déjà présent sont conservés, sinon le scénario est déduit des exutoires.
+
 ## Réseau de bassins d'orage
 
 Un projet décrit un **système** : plusieurs bassins versants nommés, plusieurs bassins
