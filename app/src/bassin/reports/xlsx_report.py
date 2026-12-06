@@ -574,7 +574,7 @@ def _projet_ouvrage(wb: Workbook, ws, dossier: Dossier) -> None:
         _label(ws, l, "Débit restitué vers l'ouvrage aval",
                f"={c_qajam.coordinate}", "l/s", "0.000", fond=VERT_PALE); l += 2
 
-    _titre(ws, f"A{l}", "3. Ouvrage encodé", 12)
+    _titre(ws, f"A{l}", "3. " + _titre_ouvrage(dossier), 12)
     l += 1
     c_vtot = _label(ws, l, "Volume total du bassin",
                     f"=Ouvrages!$I${renvoi}" if renvoi else projet.bassin.volume_total_m3,
@@ -629,6 +629,11 @@ def _liste(ws, plage: str, valeurs, titre: str, message: str) -> None:
     dv.errorTitle = titre
     dv.prompt = message
     dv.promptTitle = titre
+    # Sans ces deux drapeaux (faux par défaut dans openpyxl), Excel acceptait
+    # en silence une valeur hors liste : la validation ne refusait rien.
+    dv.showErrorMessage = True
+    dv.showInputMessage = True
+    dv.errorStyle = "stop"
     ws.add_data_validation(dv)
     dv.add(plage)
 
@@ -646,6 +651,8 @@ def _borne(ws, plage: str, titre: str, message: str, mini=None, maxi=None) -> No
                             formula1=str(maxi), allow_blank=True)
     dv.error = message
     dv.errorTitle = titre
+    dv.showErrorMessage = True
+    dv.errorStyle = "stop"
     ws.add_data_validation(dv)
     dv.add(plage)
 
@@ -740,7 +747,7 @@ def _projet_systeme(wb: Workbook, ws, dossier: Dossier) -> None:
     # 3. Les bassins d'orage, tous, avec leurs chiffres tirés d'« Ouvrages ».
     _titre(ws, f"A{l}", "3. Bassins d'orage du projet", 12); l += 1
     _entete(ws, l, ["Bassin d'orage", "Se déverse vers", _v_ouvrage(dossier),
-                    "V minimal [m³]", "Feuilles de calcul"])
+                    _v_minimal(dossier), "Feuilles de calcul"])
     premiere = l + 1
     for i, fiche in enumerate(dossier.fiches):
         r, source = premiere + i, 5 + i
@@ -1009,7 +1016,9 @@ def _feuille_ouvrages(wb: Workbook, dossier: Dossier,
         # démonstration. Seule l'intégration pas à pas donne la valeur juste ;
         # elle est reprise de l'application et signalée comme non recalculable.
         if fiche.apport_amont_m3 > 0 or o.etude.ruissellements_differes:
-            c_min = ws.cell(row=r, column=17, value=round(fiche.volume_minimal_m3, 1))
+            # Pleine précision : arrondie au dixième, la valeur rendait « NON »
+            # le verdict d'un ouvrage de 116,297 m³ face à « 116,3 ».
+            c_min = ws.cell(row=r, column=17, value=round(fiche.volume_minimal_m3, 4))
             c_min.fill = orange
         else:
             c_min = ws.cell(row=r, column=17, value=f"={_ref(feuille_scen)}!{col}5")
@@ -1318,10 +1327,10 @@ def _feuille_scenarios(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
             if fiche is not None:
                 # Pas une somme : l'apport amont s'intègre pas à pas (voir la
                 # note de la feuille « Ouvrages »). La valeur vient du moteur.
-                valeur = round(_resultats_de(dossier, ancrage, fiche)[s_scen].volume_m3, 1)
+                valeur = round(_resultats_de(dossier, ancrage, fiche)[s_scen].volume_m3, 4)
             else:
                 # Bassin isolé : la valeur qui fait foi vient de l'application.
-                valeur = round(dossier.resultats[s_scen].volume_m3, 1)
+                valeur = round(dossier.resultats[s_scen].volume_m3, 4)
             c = ws.cell(row=ligne, column=2 + j, value=valeur)
             c.number_format = "0.0"
             c.border = _BORDURE
@@ -1340,7 +1349,7 @@ def _feuille_scenarios(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
         for j, s_scen in enumerate(ORDRE_SCENARIOS):
             t_vid = valeurs[s_scen].temps_vidange_h
             c = ws.cell(row=ligne, column=2 + j,
-                        value=round(t_vid, 2) if t_vid != float("inf") else "infini")
+                        value=round(t_vid, 4) if t_vid != float("inf") else "infini")
             c.number_format = "0.0"
             c.border = _BORDURE
             c.fill = PatternFill("solid", fgColor=BLEU_PALE)
@@ -1405,6 +1414,11 @@ def _feuille_scenarios(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
     ligne += 2
     principal = resultats.get(scenario_retenu)
     alertes = (principal.alertes + principal.messages) if principal is not None else []
+    if dossier.module == "dimensionnement" and fiche is not None and fiche.ouvrage.existant:
+        # Un existant figé n'est pas dimensionné : la remarque « l'ouvrage projeté
+        # (encodé) n'est pas l'ouvrage minimal » n'a pas d'objet ici.
+        alertes = ["Ouvrage existant figé : pris tel qu'il existe, il n'est pas dimensionné ; "
+                   "les scénarios ci-dessus ne sont donnés qu'à titre de comparaison."]
     if alertes:
         ws.cell(row=ligne, column=1, value="Observations").font = Font(bold=True, color="B45309")
         ligne += 1
@@ -1414,6 +1428,148 @@ def _feuille_scenarios(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
             # PDF et le Word affichent une virgule.
             ws.cell(row=ligne, column=1, value=fr(a)).fill = PatternFill("solid", fgColor=ORANGE_PALE)
             ligne += 1
+
+
+def _titre_ouvrage(dossier: Dossier) -> str:
+    """Intitulé de l'ouvrage d'un classeur à un seul ouvrage, selon le module."""
+    if dossier.module == "dimensionnement":
+        return ("Ouvrage existant figé" if getattr(dossier.ouvrage_courant, "existant", False)
+                else "Ouvrage minimal")
+    return "Ouvrage encodé"
+
+
+def _v_minimal(dossier: Dossier) -> str:
+    """Intitulé du volume minimal : un simple rappel dans un classeur de simulation."""
+    if dossier.module == "simulation":
+        return "Rappel : V minimal du scénario [m³]"
+    if dossier.module == "dimensionnement":
+        return "V méthode des pluies [m³]"
+    return "V minimal [m³]"
+
+
+def _reseau_ouvrages(ws, ligne: int, dossier: Dossier, ancrages) -> int:
+    """Sections 3 et 4 de la feuille « Réseau », propres au module.
+
+    L'ancienne section 4 additionnait le volume propre de l'ouvrage et TOUT ce
+    que lui restitue l'amont : un majorant (la note de la feuille « Ouvrages »
+    le dit : +33 % sur l'exemple), dont elle tirait un verdict « Suffisant ? ».
+    L'ouvrage minimal de la voirie y était déclaré insuffisant (118,2 m³ contre
+    162,8 m³), et le classeur de simulation jugeait l'ouvrage encodé à l'aune du
+    volume minimal du Dimensionnement. Chaque module juge désormais avec son
+    propre critère, celui de l'application."""
+    fiches = {f.ouvrage.id: f for f in dossier.fiches}
+    orange = PatternFill("solid", fgColor=ORANGE_PALE)
+    if dossier.module == "simulation":
+        _titre(ws, f"A{ligne}", "3. Simulation de chaque bassin d'orage", 12)
+        ligne += 1
+        ws.cell(row=ligne, column=1, value=(
+            "V requis : volume que demande l'ouvrage encodé à sa propre averse critique, "
+            "apports amont compris (valeur de l'application, en orange). Suffisant si le "
+            "volume encodé l'atteint.")).font = Font(italic=True, size=9, color="475569")
+        ligne += 1
+        _entete(ws, ligne, ["Bassin d'orage", "Se déverse vers", "S active propre [m²]",
+                            "S active amont [m²]", "V encodé [m³]", "V requis [m³]",
+                            "Suffisant ?"])
+    else:
+        dim = dossier.module == "dimensionnement"
+        _titre(ws, f"A{ligne}", "3. Dimensionnement de chaque bassin d'orage", 12)
+        ligne += 1
+        _entete(ws, ligne, ["Bassin d'orage", "Se déverse vers", "S active propre [m²]",
+                            "S active amont [m²]", "Rôle" if dim else "V minimal [m³]",
+                            "V de l'ouvrage minimal [m³]" if dim else _v_ouvrage(dossier),
+                            "Vidange [h]" if dim else "Suffisant ?"])
+    systeme = dossier.systeme
+    for ancrage in ancrages:
+        fiche = fiches.get(ancrage.ouvrage_id)
+        if fiche is None:
+            continue
+        ligne += 1
+        aval = systeme.aval(fiche.ouvrage.id)
+        r = ancrage.ligne
+        ws.cell(row=ligne, column=1, value=ancrage.nom).font = Font(bold=True)
+        ws.cell(row=ligne, column=2, value=aval.nom if aval is not None else "exutoire")
+        ws.cell(row=ligne, column=3, value=f"=Ouvrages!$C${r}").number_format = "0.0"
+        ws.cell(row=ligne, column=4, value=f"=Ouvrages!$D${r}").number_format = "0.0"
+        if dossier.module == "simulation":
+            ws.cell(row=ligne, column=5, value=f"={ancrage.v_bassin}").number_format = "0.0"
+            if fiche.requis_connu:
+                c = ws.cell(row=ligne, column=6, value=round(fiche.volume_requis_ouvrage_m3, 4))
+                c.number_format = "0.0"
+                c.fill = orange
+                ws.cell(row=ligne, column=7, value=f'=IF(E{ligne}>=F{ligne},"OUI","NON")')
+            else:
+                ws.cell(row=ligne, column=6, value="aucune vidange").fill = orange
+                ws.cell(row=ligne, column=7, value="OUI" if fiche.suffisant else "NON")
+        elif dossier.module == "dimensionnement":
+            ws.cell(row=ligne, column=5, value="existant figé" if fiche.ouvrage.existant
+                    else "ouvrage minimal")
+            ws.cell(row=ligne, column=6, value=f"={ancrage.v_bassin}").number_format = "0.0"
+            sim = fiche.simulation
+            vid = sim.temps_vidange_h if sim is not None else fiche.resultat.temps_vidange_h
+            c = ws.cell(row=ligne, column=7,
+                        value=round(vid, 4) if vid != float("inf") else "jamais")
+            c.number_format = "0.0"
+            c.fill = orange
+        else:
+            ws.cell(row=ligne, column=5, value=f"={ancrage.volume_minimal}").number_format = "0.0"
+            ws.cell(row=ligne, column=6, value=f"={ancrage.v_bassin}").number_format = "0.0"
+            ws.cell(row=ligne, column=7, value=f'=IF(F{ligne}>=E{ligne},"OUI","NON")')
+        for col_i in range(1, 8):
+            ws.cell(row=ligne, column=col_i).border = _BORDURE
+    ligne += 2
+    if not ancrages or dossier.module == "simulation":
+        # Dans un classeur de simulation, le dimensionnement n'est qu'un rappel :
+        # il reste sur les feuilles « Scénarios », signalé comme tel.
+        return ligne
+    _titre(ws, f"A{ligne}", "4. Contrôle par formules (bassins versants propres)", 12)
+    ligne += 1
+    ws.cell(row=ligne, column=1, value=(
+        "V propre : méthode des pluies sur les seuls bassins versants de l'ouvrage, "
+        "recalculée par formule (feuille « Scénarios »). Ce qui la sépare du volume de "
+        "l'ouvrage vient des apports amont, intégrés pas à pas par l'application : les "
+        "additionner tels quels surestimerait le volume, car une partie s'évacue au fur "
+        "et à mesure.")).font = Font(italic=True, size=9, color="475569")
+    ligne += 1
+    _entete(ws, ligne, ["Bassin d'orage", "Scénario", "V propre (formule) [m³]",
+                        "Apport amont total [m³]", "V de l'ouvrage [m³]",
+                        "Part due à l'amont [m³]"])
+    colonne_scenario = {sc: get_column_letter(2 + j) for j, sc in enumerate(ORDRE_SCENARIOS)}
+    for ancrage in ancrages:
+        fiche = fiches.get(ancrage.ouvrage_id)
+        if fiche is None or (dossier.module == "dimensionnement" and fiche.ouvrage.existant):
+            continue
+        ligne += 1
+        col = colonne_scenario[fiche.ouvrage.scenario]
+        feuille = _ref(ancrage.feuille_scenarios)
+        ws.cell(row=ligne, column=1, value=ancrage.nom).font = Font(bold=True)
+        ws.cell(row=ligne, column=2, value=LIBELLES_SCENARIOS[fiche.ouvrage.scenario])
+        ws.cell(row=ligne, column=3, value=f"={feuille}!{col}5").number_format = "0.0"
+        ws.cell(row=ligne, column=4, value=f"={ancrage.apport_amont}").number_format = "0.00"
+        ws.cell(row=ligne, column=5, value=f"={ancrage.v_bassin}").number_format = "0.0"
+        ws.cell(row=ligne, column=6, value=f"=E{ligne}-C{ligne}").number_format = "0.0"
+        for col_i in range(1, 7):
+            ws.cell(row=ligne, column=col_i).border = _BORDURE
+    return ligne + 2
+
+
+def _qdf_formule_exacte(dossier: Dossier, table) -> bool:
+    """La méthode des pluies, écrite en formule, donne-t-elle les volumes
+    requis de l'application (à 0,05 m³ près) pour toute la table ?"""
+    if table is None:
+        return True
+    projet, bassin = dossier.projet, dossier.projet.bassin
+    from ..core import simulation as _sim
+
+    q_inf, q_aj = _sim._debits(projet, bassin)
+    surface = projet.aire_ponderee_m2
+    for ligne in table.cellules:
+        for c in ligne:
+            # Les hauteurs de « Pluies statistiques » sont arrondies au centième.
+            h = round(c.hauteur_mm, 2)
+            formule = max(h * surface / 1000 - (q_inf + q_aj) * c.duree_min * 0.06, 0.0)
+            if abs(formule - c.volume_requis_m3) > 0.05:
+                return False
+    return True
 
 
 def _feuille_bassin(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
@@ -1478,7 +1634,8 @@ def _feuille_bassin(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
         _label(ws, 17, "Temps de " + sim.libelle_vidange[0].lower() + sim.libelle_vidange[1:],
                sim.temps_vidange_h if sim.temps_vidange_h != float("inf") else "jamais",
                "h", "0.0")
-        _label(ws, 18, "Statut", sim.statut,
+        from .dossier import libelle_statut
+        _label(ws, 18, "Statut", libelle_statut(dossier, dossier.ouvrage_courant, sim),
                fond=VERT_PALE if not sim.debordement else ROUGE_PALE)
         ws.cell(row=19, column=1,
                 value="La simulation s'intègre pas à pas : la durée et la hauteur critiques, "
@@ -1499,17 +1656,36 @@ def _feuille_bassin(wb: Workbook, dossier: Dossier, ancrage: _Ancrage,
     col_h0 = int(stats["col_premiere"])
     feuille_stats = _ref("Pluies statistiques")
     capacite = f"$B$4"
+    # La formule de la méthode des pluies n'est exacte que pour un ouvrage sans
+    # apport amont, sans ruissellement différé et sans eau gardée sous l'axe de
+    # l'ajutage. Ailleurs, elle sous-estimait le volume requis (voirie de
+    # l'exemple, 6 h, T = 200 ans : 171,1 m³ contre 209,9 m³ dans l'application)
+    # et la table du classeur contredisait celle de l'écran : les volumes sont
+    # alors ceux de l'application, signalés comme tels.
+    table = dossier.table
+    exacte = _qdf_formule_exacte(dossier, table)
+    if not exacte:
+        ws.cell(row=l0 - 1, column=1,
+                value="Volume requis [m³] — lignes : durée de pluie, colonnes : période de "
+                      "retour. Valeurs de l'application (simulation : apport des ouvrages "
+                      "amont, ruissellement différé ou eau sous l'axe de l'ajutage), qui ne "
+                      "se recalculent pas ici.").font = Font(bold=True)
     for i, libelle in enumerate(rainfall.QDF_DURATION_LABELS):
         r = l0 + 1 + i
         ws.cell(row=r, column=1, value=libelle).font = Font(bold=True)
         ws.cell(row=r, column=2,
                 value=f"={feuille_stats}!$B${premiere + i}").number_format = "0"
         for j in range(len(rainfall.RETURN_PERIODS)):
-            hauteur = f"{feuille_stats}!{get_column_letter(col_h0 + j)}${premiere + i}"
-            c = ws.cell(row=r, column=3 + j,
-                        value=f"=MAX({hauteur}*{surface}/1000-{sortie}*$B{r}*60/1000,0)")
+            if exacte:
+                hauteur = f"{feuille_stats}!{get_column_letter(col_h0 + j)}${premiere + i}"
+                valeur = f"=MAX({hauteur}*{surface}/1000-{sortie}*$B{r}*60/1000,0)"
+            else:
+                valeur = round(table.cellules[i][j].volume_requis_m3, 4)
+            c = ws.cell(row=r, column=3 + j, value=valeur)
             c.number_format = "0.0"
             c.border = _BORDURE
+            if not exacte:
+                c.font = Font(color="9A3412")
 
     # La couleur suit le volume : c'est une mise en forme conditionnelle, pas
     # une valeur figée, sans quoi elle mentirait dès la première modification.
@@ -1724,7 +1900,7 @@ def _feuille_reseau(wb: Workbook, dossier: Dossier,
     ligne = 5
     _titre(ws, f"A{ligne}", "1. Raccordements", 12)
     ligne += 1
-    for texte in mod_schema.arbre_texte(systeme, dossier.fiches):
+    for texte in mod_schema.arbre_texte(systeme, dossier.fiches, dossier.module or None):
         ws.cell(row=ligne, column=1, value=texte)
         ligne += 1
     ligne += 1
@@ -1772,64 +1948,7 @@ def _feuille_reseau(wb: Workbook, dossier: Dossier,
     c.fill = PatternFill("solid", fgColor=BLEU_PALE)
     ligne += 2
 
-    _titre(ws, f"A{ligne}", "3. Dimensionnement de chaque bassin d'orage", 12)
-    ligne += 1
-    _entete(ws, ligne, ["Bassin d'orage", "Se déverse vers", "S active propre [m²]",
-                        "S active amont [m²]", "V minimal [m³]", _v_ouvrage(dossier),
-                        "Suffisant ?"])
-    for ancrage, fiche in zip(ancrages, dossier.fiches):
-        ligne += 1
-        aval = systeme.aval(fiche.ouvrage.id)
-        r = ancrage.ligne
-        ws.cell(row=ligne, column=1, value=ancrage.nom).font = Font(bold=True)
-        ws.cell(row=ligne, column=2, value=aval.nom if aval is not None else "exutoire")
-        ws.cell(row=ligne, column=3, value=f"=Ouvrages!$C${r}").number_format = "0.0"
-        ws.cell(row=ligne, column=4, value=f"=Ouvrages!$D${r}").number_format = "0.0"
-        ws.cell(row=ligne, column=5, value=f"={ancrage.volume_minimal}").number_format = "0.0"
-        ws.cell(row=ligne, column=6, value=f"={ancrage.v_bassin}").number_format = "0.0"
-        ws.cell(row=ligne, column=7,
-                value=f'=IF(F{ligne}>=E{ligne},"OUI","NON")')
-        for c in range(1, 8):
-            ws.cell(row=ligne, column=c).border = _BORDURE
-    ligne += 2
-
-    if ancrages:
-        _titre(ws, f"A{ligne}", "4. Récapitulatif recalculé par formules", 12)
-        ligne += 1
-        ws.cell(row=ligne, column=1,
-                value="Ces lignes se recalculent : elles tirent leurs volumes des feuilles de "
-                      "chaque ouvrage, qui tirent les leurs de « Bassins versants » et "
-                      "« Ouvrages ».").font = Font(italic=True, size=9, color="475569")
-        ligne += 1
-        _entete(ws, ligne, ["Bassin d'orage", "Scénario retenu", "V minimal [m³]",
-                            "Apport amont [m³]", "V à mettre en œuvre [m³]",
-                            _v_ouvrage(dossier), "Suffisant ?"])
-        ligne += 1
-        colonne_scenario = {s: get_column_letter(2 + j) for j, s in enumerate(ORDRE_SCENARIOS)}
-        for ancrage, fiche in zip(ancrages, dossier.fiches):
-            col = colonne_scenario[fiche.ouvrage.scenario]
-            feuille = _ref(ancrage.feuille_scenarios)
-            ws.cell(row=ligne, column=1, value=ancrage.nom).font = Font(bold=True)
-            ws.cell(row=ligne, column=2, value=LIBELLES_SCENARIOS[fiche.ouvrage.scenario])
-            ws.cell(row=ligne, column=3, value=f"={feuille}!{col}5").number_format = "0.0"
-            ws.cell(row=ligne, column=4, value=f"={ancrage.apport_amont}").number_format = "0.00"
-            ws.cell(row=ligne, column=5,
-                    value=f"=C{ligne}+D{ligne}").number_format = "0.0"
-            ws.cell(row=ligne, column=6, value=f"={ancrage.v_bassin}").number_format = "0.0"
-            ws.cell(row=ligne, column=7,
-                    value=f'=IF(F{ligne}>=E{ligne},"OUI","NON")')
-            for col_i in range(1, 8):
-                ws.cell(row=ligne, column=col_i).border = _BORDURE
-            ligne += 1
-        c = ws.cell(row=ligne, column=1, value="Total")
-        c.font = Font(bold=True)
-        for col_i, lettre in ((5, "E"), (6, "F")):
-            c = ws.cell(row=ligne, column=col_i,
-                        value=f"=SUM({lettre}{ligne - len(ancrages)}:{lettre}{ligne - 1})")
-            c.font = Font(bold=True)
-            c.number_format = "0.0"
-            c.fill = PatternFill("solid", fgColor=BLEU_PALE)
-        ligne += 2
+    ligne = _reseau_ouvrages(ws, ligne, dossier, ancrages)
 
     sim = dossier.simulation_systeme
     if sim is not None:

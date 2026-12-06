@@ -70,7 +70,9 @@ def ecrire(dossier: Dossier, chemin: str) -> str:
             rang["n"] += 1
             rang["sous"] = 0
             doc.titre1(f"{rang['n']}. {sous.ouvrage_courant.nom}")
-            for rubrique in plan.ouvrage_actives():
+            # Le plan du chapitre : un ouvrage existant figé du Dimensionnement
+            # n'a ni scénarios ni ajutage à calculer.
+            for rubrique in sous.plan.ouvrage_actives():
                 ECRIVAINS_OUVRAGE[rubrique.cle](doc, sous, sous_titre, sans_numero)
 
     index_chapitres = plan.index_des_chapitres()
@@ -207,7 +209,7 @@ def _section_reseau(doc, dossier, titre=None, sous_titre=None,
                    "l'exutoire ; un bassin d'orage se déverse dans un autre bassin ou à "
                    "l'exutoire. Les collecteurs sont supposés véhiculer tout le débit ; les "
                    "temps de parcours sont négligés, sauf décalage encodé par bassin versant.")
-    for ligne in mod_schema.arbre_texte(systeme, dossier.fiches):
+    for ligne in mod_schema.arbre_texte(systeme, dossier.fiches, dossier.module or None):
         doc.paragraphe(ligne, taille=17)
     for note in schema.notes:
         doc.paragraphe(note, puce=True)

@@ -55,7 +55,7 @@ jobs:
             --bundle-id be.hydrobassin.hydrobassinpro4 \
             --company HydroBassin \
             --copyright "HydroBassin" \
-            --build-version 4.0.1 \
+            --build-version 4.0.2 \
             --build-number ${{ github.run_number }} \
             --verbose
 
@@ -63,7 +63,7 @@ jobs:
         working-directory: app
         run: |
           mkdir -p ../livrables
-          find build -name "*.apk" -exec cp {} ../livrables/HydroBassinPro4-4.0.1.apk \;
+          find build -name "*.apk" -exec cp {} ../livrables/HydroBassinPro4-4.0.2.apk \;
           ls -la ../livrables
 
       # L'identifiant du paquet ne se relit nulle part ailleurs : ni le journal
@@ -79,7 +79,7 @@ jobs:
             echo "::error::aapt2 introuvable : l'identité du paquet n'a pas pu être vérifiée."
             exit 1
           fi
-          badging=$("$aapt" dump badging livrables/HydroBassinPro4-4.0.1.apk)
+          badging=$("$aapt" dump badging livrables/HydroBassinPro4-4.0.2.apk)
           echo "$badging" | head -3
           # Exiger l'identifiant attendu suffit : un paquet n'en a qu'un, donc
           # celui des versions précédentes est exclu du même coup. Le nommer ici n'ajouterait

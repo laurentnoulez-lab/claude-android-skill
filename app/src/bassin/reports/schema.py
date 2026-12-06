@@ -279,6 +279,10 @@ def _lignes_ouvrage(systeme, ouvrage, fiche, simulation_systeme, mode=None) -> L
         res = simulation_systeme.resultat(ouvrage.id)
         if res is not None and res.debordement:
             lignes.append(fr(f"déborde de {res.volume_debordement_m3:.1f} m³"))
+    # Une même ligne ne s'écrit qu'une fois : sous sa propre averse et sous celle
+    # du système, un ouvrage figé débordait deux fois du même volume.
+    vues: set = set()
+    lignes = [l for l in lignes if not (l in vues or vues.add(l))]
     return [_couper(ligne) for ligne in lignes]
 
 
@@ -494,8 +498,12 @@ def _notes(systeme, fiches, simulation_systeme, mode=None) -> List[str]:
     return notes
 
 
-def arbre_texte(systeme, fiches=None) -> List[str]:
-    """Le même réseau en arbre indenté — pour Word, Excel et le texte brut."""
+def arbre_texte(systeme, fiches=None, mode=None) -> List[str]:
+    """Le même réseau en arbre indenté — pour Word, Excel et le texte brut.
+
+    ``mode`` (version 4) : « dimensionnement » ne parle que d'ouvrages minimaux
+    (ou existants figés), « simulation » que d'ouvrages encodés et de leur
+    volume requis — jamais du minimum de l'autre module."""
     par_id = {f.ouvrage.id: f for f in (fiches or [])}
     lignes: List[str] = []
 
@@ -503,11 +511,27 @@ def arbre_texte(systeme, fiches=None) -> List[str]:
         marge = "    " * profondeur
         fiche = par_id.get(ouvrage.id)
         bassin = ouvrage.etude.bassin
-        detail = f"{bassin.volume_total_m3:.1f} m³"
-        if fiche is not None:
-            detail += (f" (minimum {fiche.volume_minimal_m3:.1f} m³)" if fiche.minimum_defini
-                       else " (minimum sans objet : aucune vidange)")
         existant = " (existant)" if ouvrage.existant else ""
+        if mode == "dimensionnement":
+            if ouvrage.existant:
+                existant = " (existant figé)"
+                detail = f"{bassin.volume_total_m3:.1f} m³ réels"
+            elif fiche is not None and not fiche.minimum_defini:
+                detail = "ouvrage minimal sans objet (ni infiltration ni ajutage)"
+            else:
+                detail = f"ouvrage minimal {bassin.volume_total_m3:.1f} m³"
+        elif mode == "simulation":
+            detail = f"{bassin.volume_total_m3:.1f} m³ encodés"
+            if fiche is not None and fiche.requis_connu:
+                detail += f" (requis {fiche.volume_requis_ouvrage_m3:.1f} m³)"
+            elif bassin.debit_ajutage_ls <= 0 and ouvrage.debit_infiltration_ls() <= 0:
+                detail += " (aucune vidange : ni infiltration ni ajutage)"
+        else:
+            detail = f"{bassin.volume_total_m3:.1f} m³"
+            if fiche is not None:
+                detail += (f" (minimum {fiche.volume_minimal_m3:.1f} m³)"
+                           if fiche.minimum_defini
+                           else " (minimum sans objet : aucune vidange)")
         lignes.append(fr(f"{marge}+-- {ouvrage.nom}{existant} : {detail}"))
         for bv in systeme.versants_de(ouvrage.id):
             lignes.append(fr(f"{marge}    |   bassin versant « {bv.nom} » : "

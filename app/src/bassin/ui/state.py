@@ -755,8 +755,21 @@ class EtatApplication:
         """Vrai dès que le projet décrit plus qu'un bassin versant et un bassin."""
         return len(self.systeme.ouvrages) > 1 or len(self.systeme.bassins_versants) > 1
 
+    def _identifiant_libre(self, ouvrage: Ouvrage) -> None:
+        """Un identifiant d'ouvrage unique sur les DEUX réseaux.
+
+        La Synthèse, l'Accueil et la reprise d'un réseau rapprochent les ouvrages
+        des deux modules par leur identifiant : deux bassins créés séparément,
+        l'un en Dimensionnement, l'autre en Simulation, recevaient tous deux
+        « bo2 » et passaient pour le même ouvrage."""
+        pris = {o.id for module in reseau.MODULES for o in self._reseaux[module].ouvrages
+                if o is not ouvrage}
+        if ouvrage.id in pris:
+            ouvrage.id = reseau._identifiant("bo", pris)
+
     def ajouter_ouvrage(self, nom: str = "") -> Ouvrage:
         ouvrage = reseau.ouvrage_neuf(self.systeme, nom)
+        self._identifiant_libre(ouvrage)
         # Un nouvel ouvrage hérite du sol et des contraintes de l'ouvrage courant :
         # dans un même projet, le sol change rarement d'un bassin à l'autre.
         modele = self.systeme.courant.etude
@@ -810,6 +823,7 @@ class EtatApplication:
         self.clore_le_geste()
         copie = reseau.dupliquer_ouvrage(self.systeme, identifiant)
         if copie is not None:
+            self._identifiant_libre(copie)
             self.systeme.ouvrage_courant = copie.id
             self.invalider()
         return copie

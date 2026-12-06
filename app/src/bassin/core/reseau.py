@@ -501,6 +501,16 @@ class Systeme:
             if (o.etude.bassin.volume_total_m3 > 0 or o in sans_versant
                     or len(self.ouvrages) == 1):
                 continue
+            if getattr(self, "ouvrages_minimaux", False) and not o.existant:
+                # Dimensionnement : l'ouvrage minimal est calculé, pas encodé. Un
+                # minimal nul est un résultat (ses sorties suffisent) ; sans
+                # aucune sortie, il n'y a pas de minimum à calculer.
+                if o.etude.bassin.debit_ajutage_ls <= 0 and o.debit_infiltration_ls() <= 0:
+                    messages.append(
+                        f"« {o.nom} » n'a pas d'ouvrage minimal : ni infiltration ni ajutage. "
+                        "Donnez-lui une sortie (sous-plaquette « Ouvrage ») ; d'ici là, "
+                        "tout ce qu'il reçoit repart vers l'aval sans laminage.")
+                continue
             messages.append(
                 f"« {o.nom} » n'a aucun volume de temporisation encodé : la simulation le "
                 "traite comme un ouvrage de transit, tout ce qu'il reçoit repart vers l'aval "
@@ -1630,6 +1640,9 @@ def appliquer_ouvrages_minimaux(systeme: Systeme) -> List[RetenuCascade]:
     critique : la grille de durées (pas de 5 min) laisserait sinon une
     surverse de quelques litres, et l'aval recevrait un trop-plein fictif.
     """
+    # Le réseau se sait désormais « de dimensionnement » : ses messages parlent
+    # d'ouvrages minimaux, jamais de volumes encodés (attribut hors fichier).
+    systeme.ouvrages_minimaux = True
     retenus: List[RetenuCascade] = []
     for o in systeme.ordre_amont_aval():
         if o.existant:

@@ -12,7 +12,7 @@
   #define NomFichier "HydroBassinPro4"
 #endif
 #ifndef MaVersion
-  #define MaVersion "4.0.1"
+  #define MaVersion "4.0.2"
 #endif
 #ifndef ExeName
   #define ExeName "HydroBassin.exe"

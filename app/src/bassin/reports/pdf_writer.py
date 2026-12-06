@@ -299,15 +299,23 @@ class Pdf:
     def tableau(self, lignes: Sequence[Sequence], largeurs: Sequence[float], entete: bool = True,
                 taille: float = 8.0, fonds: Optional[Dict[Tuple[int, int], Couleur]] = None,
                 alignements: Optional[Sequence[str]] = None) -> None:
-        """Tableau simple. `largeurs` en points, `fonds` par (ligne, colonne)."""
+        """Tableau simple. `largeurs` en points, `fonds` par (ligne, colonne).
+
+        L'en-tête ne reste jamais seul en bas de page : il part avec la première
+        ligne ; et après un saut de page, il est répété avant la ligne suivante
+        (une colonne de chiffres sans en-tête ne se lit pas)."""
         fonds = fonds or {}
         alignements = alignements or ["left"] * len(largeurs)
         hauteur_ligne = taille * 1.9
+        rangees = []
         for i, ligne in enumerate(lignes):
             cellules = [self._decouper(str(v), largeurs[j] - 8, taille, entete and i == 0)
                         for j, v in enumerate(ligne[:len(largeurs)])]
             h = max(hauteur_ligne, max(len(c) for c in cellules) * taille * 1.3 + 6)
-            self.besoin(h + 2)
+            rangees.append((cellules, h))
+
+        def dessiner(i: int) -> None:
+            cellules, h = rangees[i]
             x = self.marge
             for j, contenu in enumerate(cellules):
                 fond = fonds.get((i, j))
@@ -330,6 +338,16 @@ class Pdf:
                     yy += taille * 1.2
                 x += largeurs[j]
             self.y += h
+
+        for i, (_cellules, h) in enumerate(rangees):
+            if entete and i == 0 and len(rangees) > 1:
+                self.besoin(h + rangees[1][1] + 4)
+            else:
+                page = len(self.pages)
+                self.besoin(h + 2)
+                if entete and i > 0 and len(self.pages) != page:
+                    dessiner(0)
+            dessiner(i)
         self.y += 6
 
     def _decouper(self, texte: str, largeur: float, taille: float, gras: bool) -> List[str]:

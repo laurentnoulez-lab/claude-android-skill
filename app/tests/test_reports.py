@@ -559,8 +559,11 @@ class TestRapportAvecAmont(unittest.TestCase):
                      if isinstance(l[0].value, str)
                      and l[0].value.startswith("Volume à maîtriser, apport du bassin amont"))
         valeurs = [c.value for c in ligne[1:5]]
-        attendus = [round(self.dossier.resultats[s].volume_m3, 1) for s in mod_dossier.ORDRE_SCENARIOS]
-        self.assertEqual(valeurs, attendus)
+        # Pleine précision (4.0.2) : arrondie au dixième, la valeur du moteur
+        # faisait déclarer « NON » un ouvrage de 116,297 m³ face à « 116,3 ».
+        attendus = [self.dossier.resultats[s].volume_m3 for s in mod_dossier.ORDRE_SCENARIOS]
+        for valeur, attendu in zip(valeurs, attendus):
+            self.assertAlmostEqual(valeur, attendu, places=3)
 
 
 class TestVirguleDecimale(BaseRapport):
@@ -826,7 +829,7 @@ class TestClasseurDeReseau(unittest.TestCase):
                     self.assertNotIsInstance(
                         cellule, str,
                         "le volume d'un ouvrage à apport amont ne peut pas être une formule")
-                    self.assertAlmostEqual(cellule, round(fiche.volume_minimal_m3, 1), places=6)
+                    self.assertAlmostEqual(cellule, fiche.volume_minimal_m3, places=3)
                 else:
                     self.assertIsInstance(cellule, str)
                     self.assertTrue(cellule.startswith("="))

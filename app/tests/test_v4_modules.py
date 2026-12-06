@@ -347,6 +347,16 @@ class TestPlaquettes(unittest.TestCase):
                          ["Ouvrir le dimensionnement", "Ouvrir la simulation"])
         self.assertEqual(allees, ["Dimensionnement:Réseau", "Simulation:Réseau"])
 
+    def test_composition_du_dossier_de_simulation(self):
+        """Les rubriques propres au dimensionnement sont signalées comme telles
+        dans la composition d'un dossier de simulation, jamais ailleurs."""
+        from bassin.ui.vues.rapport import VueRapport
+        for module, attendu in ((reseau.SIMULATION, True), (reseau.DIMENSIONNEMENT, False)):
+            self.etat.choisir_module(module)
+            texte = _textes_de([VueRapport(self.page, self.etat).afficher()])
+            with self.subTest(module=module):
+                self.assertEqual("(dossier de dimensionnement seulement)" in texte, attendu)
+
     def test_synthese_des_deux_modules(self):
         from bassin.ui.vues.synthese_projet import VueSyntheseProjet
         texte = _textes_de(VueSyntheseProjet(self.page, self.etat).construire())
@@ -471,6 +481,91 @@ class TestDossiersParModule(unittest.TestCase):
         sous = next(d for d in dos.par_ouvrage() if d.ouvrage_courant.id == amont.id)
         self.assertTrue(mod.bandeau_ouvrage(sous)[0].startswith("Ouvrage existant figé"))
 
+    def test_arbre_du_reseau_par_module(self):
+        """L'arbre en texte (Word, Excel) donnait « 210,0 m³ (minimum 116,3 m³) »
+        dans un dossier de simulation."""
+        from bassin.reports import schema
+        e = _etat()
+        e.choisir_module(reseau.SIMULATION)
+        sim = schema.arbre_texte(e.systeme, e.fiches, "simulation")
+        self.assertTrue(any("210,0 m³ encodés (requis 120,6 m³)" in l for l in sim), sim)
+        self.assertFalse(any("minimum" in l for l in sim))
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        dim = schema.arbre_texte(e.systeme, e.fiches, "dimensionnement")
+        self.assertTrue(any("ouvrage minimal 118,2 m³" in l for l in dim), dim)
+        self.assertFalse(any("encod" in l or "minimum" in l for l in dim))
+
+    def test_chapitre_d_un_existant_fige(self):
+        """Un existant figé du Dimensionnement n'a ni comparaison de scénarios ni
+        ajutage à dimensionner dans son chapitre."""
+        e = _etat()
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        lot = _o(e.systeme, "lotissement")
+        lot.existant = True
+        e.invalider()
+        dos = e.dossier()
+        chapitres = {d.ouvrage_courant.id: d for d in dos.par_ouvrage()}
+        cles = [r.cle for r in chapitres[lot.id].plan.ouvrage_actives()]
+        self.assertNotIn("scenarios", cles)
+        self.assertNotIn("ajutage", cles)
+        voirie = _o(e.systeme, "voirie")
+        self.assertIn("scenarios", [r.cle for r in chapitres[voirie.id].plan.ouvrage_actives()])
+        xml = self._texte_word(dos)
+        self.assertNotIn("n'est pas l'ouvrage minimal de ce scénario", xml)
+
+    def test_ouvrage_minimal_nul(self):
+        """Un ouvrage minimal nul (ses sorties suffisent) n'est ni « non encodé »
+        ni un « ouvrage de transit » à encoder."""
+        from bassin.reports import dossier as mod
+        e = _etat()
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        voirie = _o(e.systeme, "voirie")
+        for bv in e.systeme.bassins_versants:
+            if bv.bassin_id == voirie.id:
+                e.raccorder(bv.id, reseau.DIMENSIONNEMENT, reseau.VERS_EXUTOIRE)
+        e.invalider()
+        e.fiches                        # prépare les ouvrages minimaux
+        self.assertEqual(e.systeme.ouvrage(voirie.id).etude.bassin.volume_total_m3, 0.0)
+        self.assertEqual(e.systeme.anomalies(), [])
+        dos = e.dossier()
+        statuts = {l[0]: l[-1] for l in mod.synthese_simulation_systeme(dos)[1:]}
+        self.assertEqual(statuts[voirie.nom], "Aucun volume nécessaire")
+        xml = self._texte_word(dos)
+        self.assertNotIn("NON ENCODE", xml)
+        self.assertNotIn("Encodez son volume", xml)
+
+    def test_schema_sans_ligne_en_double(self):
+        """La boîte d'un existant figé qui déborde disait deux fois « déborde de
+        38,1 m³ » (sa propre averse, puis celle du système)."""
+        from bassin.reports import schema
+        e = _etat()
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        lot = _o(e.systeme, "lotissement")
+        lot.existant = True
+        lot.etude.bassin.volume_total_m3 = 30.0
+        e.invalider()
+        sc = schema.construire(e.systeme, e.fiches, e.simulation_systeme, mode="dimensionnement")
+        for boite in sc.boites:
+            lignes = list(getattr(boite, "lignes", []))
+            self.assertEqual(len(lignes), len(set(lignes)), lignes)
+        boite = next(b for b in sc.boites if getattr(b, "titre", "") == lot.nom)
+        self.assertEqual(sum("déborde" in l for l in boite.lignes), 1)
+
+    def test_tableau_pdf_sans_en_tete_orphelin(self):
+        """L'en-tête d'un tableau restait seul en bas de page et ses lignes
+        passaient à la page suivante sans en-tête."""
+        from bassin.reports.pdf_writer import Pdf
+        pdf = Pdf()
+        pdf.nouvelle_page()
+        pdf.y = pdf.hauteur - pdf.marge - 40         # presque en bas de page
+        pdf.tableau([["ENTETE_T", "B"]] + [[f"L{i}", "v"] for i in range(90)], [200, 100])
+        pages = [[x for x in page if "ENTETE_T" in str(x)] for page in pdf.pages if page]
+        lignes = [[x for x in page if "(L" in str(x)] for page in pdf.pages if page]
+        for entetes, corps in zip(pages, lignes):
+            if corps:
+                self.assertEqual(len(entetes), 1, "chaque page du tableau a son en-tête")
+        self.assertGreaterEqual(sum(1 for c in lignes if c), 2)
+
     def test_classeur_excel_annonce_son_module(self):
         import openpyxl
         from bassin.reports import xlsx_report
@@ -587,6 +682,94 @@ class TestAccueilV4(unittest.TestCase):
         self.assertIn("DIMENSIONNEMENT · VOLUME MINIMAL CUMULÉ", texte)
         self.assertIn("SIMULATION · VOLUME ENCODÉ", texte)
         self.assertIn("2 ouvrage(s) encodé(s), tous suffisants", texte)
+
+
+class TestClasseurV4(unittest.TestCase):
+    """Classeurs Excel des deux modules : table QDF fidèle à l'application,
+    verdicts du critère de chaque module, validations qui refusent vraiment."""
+
+    @staticmethod
+    def _classeur(etat, module):
+        import openpyxl
+        from bassin.reports import xlsx_report
+        etat.choisir_module(module)
+        chemin = xlsx_report.ecrire(etat.dossier(), os.path.join(tempfile.mkdtemp(), "c.xlsx"))
+        return openpyxl.load_workbook(chemin)
+
+    def _feuille_de(self, wb, nom_ouvrage, prefixe):
+        k = next(i for i in range(1, 10) if wb["Ouvrages"].cell(row=4 + i, column=1).value
+                 == nom_ouvrage)
+        return wb[f"{prefixe} {k}"]
+
+    def test_table_qdf_de_l_aval_reprend_l_application(self):
+        """Avec un apport amont, la formule de la méthode des pluies sous-estimait le
+        volume requis (171,1 m³ au lieu de 209,9 m³ à 6 h, T = 200 ans)."""
+        from bassin.core import simulation
+        e = _etat()
+        wb = self._classeur(e, reseau.SIMULATION)
+        voirie = _o(e.systeme, "voirie")
+        ws = self._feuille_de(wb, voirie.nom, "Table QDF")
+        t = simulation.table_acceptation(voirie.etude, voirie.etude.bassin)
+        for i, ligne in enumerate(t.cellules):
+            for j, c in enumerate(ligne):
+                v = ws.cell(row=22 + i, column=3 + j).value
+                self.assertIsInstance(v, (int, float), "valeur de l'application, pas une formule")
+                self.assertAlmostEqual(v, c.volume_requis_m3, places=3)
+
+    def test_table_qdf_exacte_reste_en_formules(self):
+        """Sans apport amont ni eau sous l'axe, la formule est exacte : elle reste."""
+        e = _etat()
+        wb = self._classeur(e, reseau.DIMENSIONNEMENT)
+        lot = _o(e.systeme, "lotissement")
+        ws = self._feuille_de(wb, lot.nom, "Table QDF")
+        self.assertTrue(str(ws["C22"].value).startswith("=MAX("))
+
+    def test_verdicts_du_reseau_par_module(self):
+        e = _etat()
+        dim = self._classeur(e, reseau.DIMENSIONNEMENT)["Réseau"]
+        textes = [str(c.value) for row in dim.iter_rows() for c in row if c.value is not None]
+        self.assertNotIn("V à mettre en œuvre [m³]", textes)
+        self.assertNotIn("Suffisant ?", textes)
+        self.assertIn("Part due à l'amont [m³]", textes)
+        self.assertIn("ouvrage minimal", textes)
+        sim = self._classeur(e, reseau.SIMULATION)["Réseau"]
+        textes = [str(c.value) for row in sim.iter_rows() for c in row if c.value is not None]
+        self.assertIn("V requis [m³]", textes)
+        self.assertNotIn("V minimal [m³]", textes)
+        self.assertNotIn("4. Contrôle par formules (bassins versants propres)", textes)
+        requis = [c.value for row in sim.iter_rows() for c in row
+                  if isinstance(c.value, float) and abs(c.value - 120.6) < 0.1]
+        self.assertTrue(requis, "V requis de la voirie (120,6 m³) repris de l'application")
+
+    def test_valeurs_du_moteur_en_pleine_precision(self):
+        e = _etat()
+        wb = self._classeur(e, reseau.DIMENSIONNEMENT)
+        voirie = _o(e.systeme, "voirie")
+        ligne = next(r for r in range(5, 10)
+                     if wb["Ouvrages"].cell(row=r, column=1).value == voirie.nom)
+        v = wb["Ouvrages"].cell(row=ligne, column=17).value
+        self.assertIsInstance(v, float)
+        self.assertNotEqual(v, round(v, 1), "valeur arrondie au dixième")
+
+    def test_les_validations_refusent(self):
+        e = _etat()
+        wb = self._classeur(e, reseau.SIMULATION)
+        validations = [dv for ws in wb for dv in ws.data_validations.dataValidation]
+        self.assertGreater(len(validations), 10)
+        for dv in validations:
+            self.assertTrue(dv.showErrorMessage, dv.sqref)
+            self.assertEqual(dv.errorStyle, "stop")
+
+    def test_classeur_de_dimensionnement_sans_volume_encode(self):
+        e = _etat()
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        _o(e.systeme, "lotissement").existant = True
+        e.invalider()
+        wb = self._classeur(e, reseau.DIMENSIONNEMENT)
+        textes = " ".join(str(c.value) for ws in wb for row in ws.iter_rows() for c in row
+                          if isinstance(c.value, str))
+        self.assertNotIn("(encodé) n'est pas l'ouvrage minimal", textes)
+        self.assertIn("Ouvrage existant figé : pris tel qu'il existe", textes)
 
 
 class TestNavigationV4(unittest.TestCase):

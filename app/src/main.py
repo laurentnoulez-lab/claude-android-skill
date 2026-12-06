@@ -728,6 +728,29 @@ def main(page: ft.Page) -> None:
         afficher(rang)
 
     vues[ACCUEIL].naviguer = naviguer
+
+    def evenement_fenetre(e) -> None:
+        """Premier plan d'une fenêtre (bureau) : son module redevient le module
+        actif, et ce qui a changé pendant qu'une autre fenêtre avait la main se
+        redessine (voir ``Vue._fenetre_au_premier_plan``)."""
+        genre = getattr(e, "type", None) or getattr(e, "data", None)
+        genre = getattr(genre, "value", genre)
+        if genre == "blur":
+            page.hb_fenetre_active = False
+        elif genre == "focus":
+            page.hb_fenetre_active = True
+            vue = vues[index["courant"]]
+            if getattr(vue, "module", ""):
+                etat.choisir_module(vue.module)
+            if any(getattr(v, "perimee", False) for v in vues):
+                for v in vues:
+                    v.perimee = False
+                afficher(index["courant"])
+
+    try:
+        page.window.on_event = evenement_fenetre
+    except Exception:
+        trace("événements de fenêtre indisponibles")
     # Pour les essais : les vues de la dernière fenêtre ouverte.
     _PARTAGE["vues"] = vues
     vues[ACCUEIL].actions = {"exemple": charger_exemple, "nouveau": reinitialiser}

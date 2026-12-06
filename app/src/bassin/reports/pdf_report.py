@@ -220,7 +220,7 @@ def section_reseau(pdf, dossier, L=None, titre=None, sous_titre=None,
         pdf.texte("Le réseau est trop étendu pour être représenté lisiblement sur une page : "
                   "il est décrit ci-dessous sous forme d'arbre.", 8.5, italique=True,
                   couleur=GRIS)
-        for ligne in mod_schema.arbre_texte(systeme, dossier.fiches):
+        for ligne in mod_schema.arbre_texte(systeme, dossier.fiches, dossier.module or None):
             pdf.texte(ligne, 8.0, couleur=NOIR, interligne=1.25, apres=0)
         pdf.espace(8)
     for note in schema.notes:
@@ -421,7 +421,9 @@ def _composer(dossier: Dossier, sommaire) -> Pdf:
             rang["n"] += 1
             rang["sous"] = 0
             pdf.titre1(f"{rang['n']}. {sous.ouvrage_courant.nom}")
-            for rubrique in plan.ouvrage_actives():
+            # Le plan du chapitre : un ouvrage existant figé du Dimensionnement
+            # n'a ni scénarios ni ajutage à calculer.
+            for rubrique in sous.plan.ouvrage_actives():
                 ECRIVAINS_OUVRAGE[rubrique.cle](pdf, sous, L, sous_titre, sans_numero)
 
     index_chapitres = plan.index_des_chapitres()

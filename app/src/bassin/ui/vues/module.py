@@ -95,8 +95,13 @@ class VueModule(Vue):
     def _sur_modification(self) -> None:
         # La sous-plaquette se recalcule elle-même ; le module ne se reconstruit
         # que si elle doit changer (autre ouvrage, ouvrage figé ou non).
-        if self.affichee and self._signature is not None \
-                and self._signature != self.signature():
+        if not self.affichee:
+            return
+        if not self._fenetre_au_premier_plan():
+            # Une autre fenêtre a la main : ne pas basculer le module commun.
+            self.perimee = True
+            return
+        if self._signature is not None and self._signature != self.signature():
             self.rafraichir()
 
     def _sur_calcul(self) -> None:

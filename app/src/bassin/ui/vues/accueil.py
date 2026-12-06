@@ -67,7 +67,7 @@ class VueAccueil(Vue):
 
     def avancement(self) -> List[Tuple[str, str, bool, str]]:
         """(étape, section, faite ?, précision) — l'état d'avancement du projet."""
-        systeme = self.etat.systeme
+        systeme = self.etat.reseau_simulation
         fiches = self._fiches()
         ouvrages = systeme.ouvrages
         identifie = bool((systeme.nom_projet or "").strip())
@@ -82,8 +82,10 @@ class VueAccueil(Vue):
                 sans_exutoire.append(ouvrage.nom)
         encodes = [f for f in fiches if f.volume_encode_m3 > 0]
         tous_encodes = bool(fiches) and len(encodes) == len(fiches)
-        conformes = tous_encodes and all(
-            f.statut in ("OK", "LIMITE") and f.resultat.conforme for f in fiches)
+        # Le statut de la simulation suffit (débordement et vidange compris) :
+        # la conformité du scénario de dimensionnement, caché dans ce module,
+        # n'a pas à s'en mêler.
+        conformes = tous_encodes and all(f.statut in ("OK", "LIMITE") for f in fiches)
         if not ouvrages:
             # Projet sans bassin d'orage : sol, ouvrages et vérification n'ont
             # pas d'objet — les débits se lisent à la Synthèse.
@@ -124,7 +126,7 @@ class VueAccueil(Vue):
 
     # ------------------------------------------------------------------ blocs
     def _bandeau(self) -> ft.Control:
-        systeme = self.etat.systeme
+        systeme = self.etat.reseau_simulation
         nom = (systeme.nom_projet or "").strip() or "Projet sans nom"
         return ft.Container(
             content=ft.Row(
@@ -159,7 +161,7 @@ class VueAccueil(Vue):
         """Projet sans bassin d'orage : surface, pointe à l'exutoire et sa pluie."""
         from ...core import hydrogrammes as hg
 
-        systeme = self.etat.systeme
+        systeme = self.etat.reseau_simulation
         try:
             pointe, duree = hg.pointe_exutoire(systeme)
             src = rainfall.SourcePluie(systeme.commune_ins, systeme.periode_retour,
@@ -186,14 +188,14 @@ class VueAccueil(Vue):
 
     def _projet_vierge(self) -> bool:
         """Projet neuf : aucune surface, aucun ouvrage encodé — rien à résumer."""
-        return (self.etat.systeme.aire_ponderee_m2 <= 0
+        return (self.etat.reseau_simulation.aire_ponderee_m2 <= 0
                 and self.etat.reseau_simulation.volume_total_m3 <= 0)
 
     def _tuiles(self) -> ft.Control:
         """Une tuile commune, puis une par module — jamais un chiffre d'un module
         jugé à l'aune de l'autre (la tuile « volume encodé » virait à l'orange
         quand il était inférieur au volume minimal du Dimensionnement)."""
-        systeme = self.etat.systeme
+        systeme = self.etat.reseau_simulation
         dim_reseau = self.etat.reseau_de(reseau.DIMENSIONNEMENT)
         sim_reseau = self.etat.reseau_simulation
         if not (dim_reseau.ouvrages or sim_reseau.ouvrages):
@@ -514,8 +516,9 @@ class VueAccueil(Vue):
         return blocs
 
     def construire(self) -> List[ft.Control]:
-        # L'accueil décrit le système encodé ; le dimensionnement s'y lit par
-        # ses fiches (volume minimal), jamais en mélangeant les deux réseaux.
-        self.etat.choisir_module(reseau.SIMULATION)
+        # L'accueil lit chaque réseau explicitement (fiches_de, reseau_de) : il ne
+        # change plus le module actif. Il le basculait en Simulation, et une
+        # seconde fenêtre ouverte sur l'accueil renvoyait dans ce réseau ce
+        # qu'on ajoutait depuis la plaquette Dimensionnement.
         self.zone.controls = self.resultats()
         return [self.zone]

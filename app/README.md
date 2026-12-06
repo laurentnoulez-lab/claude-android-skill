@@ -14,6 +14,34 @@ Livrables : **APK Android** et **installateur Windows**, à partir d'un code uni
 
 ![Icône](src/assets/icon.png)
 
+## Corrections de HydroBassin Pro 4.0.2 (test complet)
+
+Test complet de l'application (prompt `prompts/test_complet_hydrobassin_v4.md`) : 35
+configurations × 2 modules, intégrateur de référence indépendant, bilan de masse,
+propriétés aléatoires, calculs à la main, 70 dossiers PDF/Word et 70 classeurs Excel
+recalculés par LibreOffice.
+
+* **Excel — table QDF** : pour un ouvrage alimenté par un amont (ou gardant de l'eau sous
+  l'axe de l'ajutage), la formule de la méthode des pluies sous-estimait le volume requis
+  (voirie de l'exemple, 6 h, T = 200 ans : 171,1 m³ au lieu de 209,9 m³). Le classeur reprend
+  alors les volumes de l'application (signalés) ; la formule reste là où elle est exacte.
+* **Excel — feuille Réseau** : le « récapitulatif recalculé » additionnait volume propre et
+  apport amont (un majorant) et en tirait un verdict faux (« NON » pour l'ouvrage minimal de
+  la voirie). Chaque module juge désormais avec son propre critère (volume requis simulé en
+  Simulation) ; le Dimensionnement montre la part due à l'amont, sans verdict.
+* **Excel — précision** : les valeurs reprises de l'application ne sont plus arrondies au
+  dixième (un ouvrage de 116,297 m³ était déclaré insuffisant face à « 116,3 »).
+* **Excel — validations** : elles refusent désormais réellement une valeur interdite (le
+  message d'erreur était désactivé).
+* **Dossiers** : arbre du réseau propre au module (plus de « minimum » en Simulation), pas de
+  comparaison de scénarios pour un ouvrage existant figé, « Aucun volume nécessaire » au lieu de
+  « NON ENCODE » pour un ouvrage minimal nul, ligne « déborde » non répétée, en-tête de
+  tableau PDF jamais orphelin et répété après un saut de page.
+* **Deux fenêtres** (bureau) : une fenêtre d'arrière-plan ne fait plus basculer le module
+  actif de l'autre ; un ouvrage créé dans un module reçoit un identifiant unique sur les deux
+  réseaux ; l'Accueil ne change plus le module actif.
+* **Accueil** : l'étape « Vérifier le système simulé » ne dépend plus du scénario caché.
+
 ## Corrections de HydroBassin Pro 4.0.1
 
 * **Simulation — volume requis** : un ouvrage ajouté en Simulation (ajutage seul, par
@@ -345,8 +373,8 @@ Les binaires sont produits par GitHub Actions (`Actions` → workflow → *Run w
 
 | Workflow | Livrable |
 |---|---|
-| `Build APK Android` | `HydroBassinPro4-4.0.1.apk` |
-| `Build Windows` | `HydroBassinPro4-Setup-4.0.1.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
+| `Build APK Android` | `HydroBassinPro4-4.0.2.apk` |
+| `Build Windows` | `HydroBassinPro4-Setup-4.0.2.exe` — installeur Windows (raccourcis menu Démarrer et bureau, désinstallation, installation possible sans droits administrateur) |
 | `Captures d'interface` | copies d'écran de chaque onglet en formats téléphone, tablette et bureau (branche `ui-captures`) |
 
 ### Chaque version s'installe à côté des précédentes
@@ -384,7 +412,7 @@ flet build apk        # Android
 flet build windows    # Windows (à lancer sur Windows, Visual Studio 2022 requis)
 
 # puis l'installeur (Inno Setup 6) :
-iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=4.0.1 \
+iscc /DSourceDir=..\..\build\windows /DExeName=HydroBassin.exe /DMaVersion=4.0.2 \
      /DOutputDir=..\..\..\livrables packaging\windows\hydrobassin.iss
 ```
 

@@ -119,6 +119,13 @@ class Dossier:
                 # dimensionne pas d'ajutage : ces rubriques n'y ont pas d'objet.
                 if self.module == "simulation" and rubrique.cle in self.RUBRIQUES_DIMENSIONNEMENT:
                     rubrique.active = False
+                # Un ouvrage existant figé n'est pas dimensionné : ni scénarios ni
+                # ajutage à calculer pour lui (le chapitre disait « l'ouvrage
+                # projeté (encodé) n'est pas l'ouvrage minimal de ce scénario »).
+                if (self.module == "dimensionnement"
+                        and getattr(self.ouvrage_courant, "existant", False)
+                        and rubrique.cle in self.RUBRIQUES_DIMENSIONNEMENT):
+                    rubrique.active = False
                 # « Ouvrage encodé » n'a de sens qu'en simulation ; dans un
                 # dossier de dimensionnement, c'est l'ouvrage minimal (ou
                 # l'existant figé) que la simulation vérifie.
@@ -1195,9 +1202,20 @@ def minimal_plein(dossier: Dossier, ouvrage, res) -> bool:
 
 def libelle_statut(dossier: Dossier, ouvrage, res) -> str:
     """Statut écrit dans les tableaux de simulation."""
-    return "Plein (minimal)" if minimal_plein(dossier, ouvrage, res) else res.statut
+    if minimal_plein(dossier, ouvrage, res):
+        return "Plein (minimal)"
+    if (dossier.module == "dimensionnement" and ouvrage is not None and not ouvrage.existant
+            and res.statut == "NON ENCODE"):
+        # Ouvrage minimal nul : ses sorties suffisent, aucun volume n'est
+        # nécessaire — rien n'est « non encodé » dans ce module.
+        return "Aucun volume nécessaire"
+    return res.statut
 
 
 def statut_affiche(dossier: Dossier, ouvrage, res) -> str:
     """Statut qui commande la couleur de la ligne de la simulation d'ensemble."""
-    return "OK" if minimal_plein(dossier, ouvrage, res) else res.statut
+    if minimal_plein(dossier, ouvrage, res) or (
+            dossier.module == "dimensionnement" and ouvrage is not None
+            and not ouvrage.existant and res.statut == "NON ENCODE"):
+        return "OK"
+    return res.statut

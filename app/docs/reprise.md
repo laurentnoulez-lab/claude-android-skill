@@ -9,13 +9,13 @@ de zéro ni défaire ce qui a été vérifié.
 |---|---|
 | dépôt | `laurentnoulez-lab/claude-android-skill` |
 | branche de travail | `claude/hydrobassin-multi-basin-qt40v6` |
-| version | HydroBassin Pro **4.0.1** (dimensionnement et simulation séparés) |
-| points de retour | Pro 3.0 contrôlée : commit `0fc6d04` · Pro 3.0 d'origine : `f3db4f2` · 2.0.0 : `289a3cf` (branche `claude/storm-basin-sizing-app-4v53u1`) |
+| version | HydroBassin Pro **4.0.2** (dimensionnement et simulation séparés) |
+| points de retour | Pro 4.0.1 (avant le test complet) : commit `968aa4b` · Pro 3.0 contrôlée : commit `0fc6d04` · Pro 3.0 d'origine : `f3db4f2` · 2.0.0 : `289a3cf` (branche `claude/storm-basin-sizing-app-4v53u1`) |
 
 ```bash
 git fetch origin
 
-# a) Reprendre le développement — code 4.0.1
+# a) Reprendre le développement — code 4.0.2
 git checkout -b <ma-branche> origin/claude/hydrobassin-multi-basin-qt40v6
 
 # b) Revenir à HydroBassin Pro 3.0 (contrôle complet compris)
@@ -36,6 +36,10 @@ git checkout 289a3cf
   vues Réseau, Dimensionnement, Bassin réel, Table QDF, Ajutage, Synthèse y servent dans le
   mode du module (`mode`).
 * `ui/vues/synthese_projet.py` : la plaquette Synthèse des deux réseaux.
+* Test complet 4.0.2 (`prompts/test_complet_hydrobassin_v4.md`) : classes
+  `TestClasseurV4`, `TestDossiersParModule`, `TestSimulationSansScenario`, `TestAccueilV4`
+  de `tests/test_v4_modules.py`, `TestDeuxFenetres.test_deux_fenetres_deux_modules` de
+  `tests/test_ui.py`.
 * Tests : `tests/test_v4_modules.py` (moteur, intégrateur indépendant, interface),
   `tests/test_controle_complet.py` (défauts du contrôle de la version 3).
 

@@ -97,7 +97,15 @@ class EditeurPlan:
                                  text_size=12.5, on_change=renommer,
                                  on_blur=lambda _e: self._applique(), expand=True)
         else:
-            titre = ft.Text(rubrique.libelle, size=12.5,
+            libelle = rubrique.libelle
+            # Dossier de simulation : la comparaison des scénarios et l'ajutage
+            # n'y figurent jamais, même cochés — le dire plutôt que de laisser
+            # croire qu'ils seront imprimés.
+            from ...reports.dossier import Dossier
+            if (getattr(self.vue, "mode", "") == "simulation"
+                    and rubrique.cle in Dossier.RUBRIQUES_DIMENSIONNEMENT):
+                libelle += " (dossier de dimensionnement seulement)"
+            titre = ft.Text(libelle, size=12.5,
                             weight=ft.FontWeight.W_600 if rubrique.active else None,
                             color=None if rubrique.active else theme.GRIS, expand=True)
 

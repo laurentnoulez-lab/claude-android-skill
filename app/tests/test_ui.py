@@ -2007,6 +2007,45 @@ class TestDeuxFenetres(unittest.TestCase):
         self.assertIn(theme.nombre(etat.resultat.volume_m3, 1),
                       " ".join(_textes(vue.corps)))
 
+    def test_deux_fenetres_deux_modules(self):
+        """Fenêtre 1 sur Dimensionnement, fenêtre 2 sur Simulation : une saisie dans
+        l'une ne fait pas basculer le module de l'autre (4.0.1). La fenêtre
+        d'arrière-plan se redessinait et le module actif — commun — changeait :
+        « Ajouter un bassin d'orage » partait dans le mauvais réseau."""
+        import types
+        import main as application
+        from bassin.core import reseau as mod_reseau
+
+        une = PageFactice()
+        une.route = "/vue/2"            # Dimensionnement
+        application.main(une)
+        deux = PageFactice()
+        deux.route = "/vue/3"           # Simulation
+        application.main(deux)
+        etat = application.etat_partage()
+        evenement = lambda genre: types.SimpleNamespace(type=genre, data=genre)  # noqa: E731
+        une.window.on_event(evenement("blur"))
+        deux.window.on_event(evenement("focus"))
+        self.assertEqual(etat.module, mod_reseau.SIMULATION)
+        avant_dim = len(etat.reseau_de(mod_reseau.DIMENSIONNEMENT).ouvrages)
+        etat.clore_le_geste()
+        etat.ajouter_ouvrage("Ajouté en simulation")
+        self.assertEqual(etat.module, mod_reseau.SIMULATION,
+                         "la fenêtre d'arrière-plan a basculé le module")
+        self.assertEqual(len(etat.reseau_de(mod_reseau.DIMENSIONNEMENT).ouvrages), avant_dim)
+        # Retour sur la fenêtre 1 : son module redevient actif.
+        deux.window.on_event(evenement("blur"))
+        une.window.on_event(evenement("focus"))
+        self.assertEqual(etat.module, mod_reseau.DIMENSIONNEMENT)
+        etat.ajouter_ouvrage("Ajouté en dimensionnement")
+        noms_sim = [o.nom for o in etat.reseau_simulation.ouvrages]
+        self.assertIn("Ajouté en simulation", noms_sim)
+        self.assertNotIn("Ajouté en dimensionnement", noms_sim)
+        # Deux ouvrages distincts : deux identifiants distincts.
+        ids = [o.id for m in mod_reseau.MODULES for o in etat.reseau_de(m).ouvrages
+               if o.nom.startswith("Ajouté")]
+        self.assertEqual(len(set(ids)), 2)
+
     def test_fermer_la_seconde_fenetre_n_arrete_pas_l_application(self):
         import main as application
 

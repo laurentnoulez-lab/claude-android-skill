@@ -30,6 +30,8 @@ class Vue:
         self.zone = ft.Column(spacing=16)
         #: Vrai quand cette vue est celle affichée : les autres ne recalculent pas.
         self.affichee = False
+        #: Modifiée pendant qu'une autre fenêtre avait le focus : à redessiner.
+        self.perimee = False
         #: Ce que décrivaient les champs de saisie lors du dernier tracé.
         self._signature = None
         #: Textes dérivés posés à côté des champs : ils se recalculent avec les
@@ -44,9 +46,23 @@ class Vue:
         # Les minima, calculés en arrière-plan, arrivent après coup.
         etat.abonner_calculs(self._sur_calcul)
 
+    def _fenetre_au_premier_plan(self) -> bool:
+        """Faux quand une autre fenêtre de l'application a le focus (bureau).
+
+        Le module actif (Dimensionnement ou Simulation) est commun aux fenêtres
+        ouvertes sur le même projet : une fenêtre d'arrière-plan qui se
+        reconstruisait sur une modification faite dans l'autre basculait ce
+        module, et l'action suivante partait dans le mauvais réseau. Elle note
+        désormais qu'elle est périmée et se redessine en reprenant le focus."""
+        return getattr(self.page, "hb_fenetre_active", True)
+
     def _sur_calcul(self) -> None:
-        if self.affichee:
-            self.maj_resultats()
+        if not self.affichee:
+            return
+        if not self._fenetre_au_premier_plan():
+            self.perimee = True
+            return
+        self.maj_resultats()
 
     def signature(self) -> tuple:
         """Ce qui, en changeant, rend les champs de saisie eux-mêmes caducs.
@@ -61,6 +77,9 @@ class Vue:
 
     def _sur_modification(self) -> None:
         if not self.affichee:
+            return
+        if not self._fenetre_au_premier_plan():
+            self.perimee = True
             return
         if self._signature is not None and self._signature != self.signature():
             # Les champs décrivent autre chose qu'avant : les recalculer ne
