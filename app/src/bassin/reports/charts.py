@@ -11,7 +11,7 @@ import math
 import struct
 import zlib
 from dataclasses import dataclass, field
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Sequence, Tuple
 
 from ..formats import fr
 
@@ -98,17 +98,23 @@ class Canevas:
         self.px = bytearray(bytes(fond) * (largeur * hauteur))
 
     def point(self, x: int, y: int, c: Couleur) -> None:
+        if not _dessinable(x, y):
+            return
         if 0 <= x < self.w and 0 <= y < self.h:
             i = (y * self.w + x) * 3
             self.px[i:i + 3] = bytes(c)
 
     def disque(self, x: int, y: int, r: int, c: Couleur) -> None:
+        if not _dessinable(x, y):
+            return
         for dy in range(-r, r + 1):
             for dx in range(-r, r + 1):
                 if dx * dx + dy * dy <= r * r:
                     self.point(x + dx, y + dy, c)
 
     def rectangle(self, x0: int, y0: int, x1: int, y1: int, c: Couleur, plein: bool = True) -> None:
+        if not _dessinable(x0, y0, x1, y1):
+            return
         x0, x1 = sorted((x0, x1))
         y0, y1 = sorted((y0, y1))
         for y in range(y0, y1 + 1):
@@ -118,6 +124,8 @@ class Canevas:
 
     def ligne(self, x0: float, y0: float, x1: float, y1: float, c: Couleur,
               epaisseur: int = 1, pointilles: bool = False) -> None:
+        if not _dessinable(x0, y0, x1, y1):
+            return
         x0, y0, x1, y1 = int(round(x0)), int(round(y0)), int(round(x1)), int(round(y1))
         dx, dy = abs(x1 - x0), -abs(y1 - y0)
         sx = 1 if x0 < x1 else -1
@@ -143,6 +151,8 @@ class Canevas:
             n += 1
 
     def texte(self, x: int, y: int, texte: str, c: Couleur = NOIR, echelle: int = 1) -> None:
+        if not _dessinable(x, y):
+            return
         cx = x
         for ch in texte:
             glyphe = _FONT.get(ch)
@@ -175,11 +185,30 @@ class Canevas:
                 + bloc(b"IDAT", zlib.compress(bytes(brut), 9)) + bloc(b"IEND", b""))
 
 
+def _dessinable(*coordonnees: float) -> bool:
+    """Ces coordonnées désignent-elles un endroit du dessin ?
+
+    Une grandeur infinie ou indéterminée n'a pas de place sur une image : la
+    convertir en pixel lève ``ValueError``, et tout le dossier tombait avec elle.
+    Ce qui n'a pas de position ne se dessine pas ; le reste de la figure, ses
+    axes et sa légende, restent lisibles, et c'est l'alerte du moteur qui dit à
+    l'utilisateur ce qui cloche dans sa saisie.
+    """
+    return all(isinstance(v, (int, float)) and math.isfinite(v) for v in coordonnees)
+
+
 # ---------------------------------------------------------------------------
 # Echelles et graduations
 # ---------------------------------------------------------------------------
 def graduations(vmin: float, vmax: float, n: int = 5) -> List[float]:
-    """Graduations "rondes" couvrant l'intervalle."""
+    """Graduations "rondes" couvrant l'intervalle.
+
+    Un projet relu d'un fichier peut porter une grandeur infinie ou
+    indéterminée : l'axe n'a alors pas de graduation, mais le tracé ne doit pas
+    faire tomber l'application — le reste de la page, lui, reste lisible.
+    """
+    if not (math.isfinite(vmin) and math.isfinite(vmax)):
+        return [vmin] if math.isfinite(vmin) else []
     if vmax <= vmin:
         return [vmin]
     brut = (vmax - vmin) / max(n, 1)
@@ -207,7 +236,77 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
     éventuelle fait bondir le débit entrant.
     """
     suffixe = " [l/s]" if unites else ""
-    if sim.avec_amont:
+    exactes = list(getattr(sim, "courbes_exactes", None) or [])
+    if getattr(sim, "avec_grands_bassins", False) and len(exactes) == len(sim.composantes):
+        # Bassins versants étendus : chaque hydrogramme est tracé exactement,
+        # sans les paliers du calcul (même pointe, mêmes volumes) ; le total
+        # entrant en est la somme exacte, apport amont compris.
+        from ..core.hydrogrammes import _somme_exacte
+
+        palette = [ORANGE, (14, 116, 144), (190, 24, 93), (77, 124, 15), (161, 98, 7),
+                   (71, 85, 105)]
+        fin = sim.pas[-1].t_min if sim.pas else 0.0
+        series = []
+        lisses, marches = [], []
+        n_bv = 0
+        for i, (nom, apport) in enumerate(sim.composantes):
+            if nom.startswith("Ruissellement ") and i == 0:
+                couleur = BLEU
+            elif nom == "Ouvrages amont" and i == len(sim.composantes) - 1 and sim.avec_amont:
+                couleur, nom = VIOLET, "Apport du bassin amont"
+            else:
+                couleur = palette[n_bv % len(palette)]
+                n_bv += 1
+            courbe = exactes[i]
+            if courbe is None:
+                marches.append(apport)
+                points = [(p.t_min, p.q_composantes[i]) for p in sim.pas]
+            else:
+                lisses.append(courbe)
+                points = _jusqu_a(courbe, fin)
+            series.append(Serie(f"{nom}{suffixe}", points, couleur))
+        series.append(Serie(f"Total entrant{suffixe}",
+                            _jusqu_a(_somme_exacte(lisses, marches), fin), BLEU_CLAIR,
+                            pointilles=True))
+    elif getattr(sim, "avec_grands_bassins", False):
+        # Bassins versants étendus : chaque hydrogramme est tracé pour lui-même,
+        # le total entrant en pointillés.
+        palette = [ORANGE, (14, 116, 144), (190, 24, 93), (77, 124, 15), (161, 98, 7),
+                   (71, 85, 105)]
+        series = []
+        n_bv = 0
+        for i, (nom, _) in enumerate(sim.composantes):
+            if nom.startswith("Ruissellement ") and i == 0:
+                couleur = BLEU
+            elif nom == "Ouvrages amont" and i == len(sim.composantes) - 1 and sim.avec_amont:
+                couleur, nom = VIOLET, "Apport du bassin amont"
+            else:
+                couleur = palette[n_bv % len(palette)]
+                n_bv += 1
+            series.append(Serie(f"{nom}{suffixe}", [(p.t_min, p.q_composantes[i])
+                                                     for p in sim.pas], couleur))
+        series.append(Serie(f"Total entrant{suffixe}", [(p.t_min, p.q_entrant_ls)
+                                                         for p in sim.pas], BLEU_CLAIR,
+                            pointilles=True))
+    elif sim.avec_amont and sim.composantes and sim.composantes[-1][0] == "Ouvrages amont":
+        # Tracés exacts : le ruissellement direct est un créneau, l'apport amont
+        # un escalier dont les marches tombent aux instants où l'ouvrage amont
+        # change de régime. Reliés de nœud en nœud, ils devenaient des pentes
+        # (6,9 l/s d'écart à la fin de la pluie sur l'exemple).
+        from ..core.hydrogrammes import _somme_exacte
+
+        fin = sim.pas[-1].t_min if sim.pas else 0.0
+        amont = sim.composantes[-1][1]
+        directs = [c for c in exactes[:-1] if c]
+        series = [
+            Serie(f"Ruissellement direct{suffixe}", _jusqu_a(_somme_exacte(directs, []), fin)
+                  if directs else [(0.0, 0.0), (fin, 0.0)], BLEU),
+            Serie(f"Apport du bassin amont{suffixe}",
+                  _jusqu_a(_somme_exacte([], [amont]), fin), VIOLET),
+            Serie(f"Total entrant{suffixe}", _jusqu_a(_somme_exacte(directs, [amont]), fin),
+                  BLEU_CLAIR, pointilles=True),
+        ]
+    elif sim.avec_amont:
         series = [
             Serie(f"Ruissellement direct{suffixe}",
                          [(p.t_min, p.q_direct_ls) for p in sim.pas], BLEU),
@@ -217,14 +316,109 @@ def series_debits(sim, unites: bool = False) -> List[Serie]:
                          [(p.t_min, p.q_entrant_ls) for p in sim.pas], BLEU_CLAIR,
                          pointilles=True),
         ]
+    elif len(exactes) == 1 and exactes[0] is not None and sim.pas:
+        # Une pluie en bloc : un créneau, fronts verticaux compris.
+        series = [Serie(f"Débit entrant{suffixe}", _jusqu_a(exactes[0], sim.pas[-1].t_min),
+                        BLEU)]
+    elif sim.pas and len(exactes) == len(sim.composantes) and sim.composantes:
+        # Entrée exacte dans tous les autres cas (un apport amont nul, par
+        # exemple) : reliée de nœud en nœud, la fin de la pluie devenait une
+        # pente de plusieurs minutes.
+        from ..core.hydrogrammes import _somme_exacte
+
+        lisses = [c for c in exactes if c]
+        marches = [a for (_n, a), c in zip(sim.composantes, exactes) if c is None]
+        series = [Serie(f"Débit entrant{suffixe}",
+                        _jusqu_a(_somme_exacte(lisses, marches), sim.pas[-1].t_min), BLEU)]
     else:
         series = [Serie(f"Débit entrant{suffixe}",
                                [(p.t_min, p.q_entrant_ls) for p in sim.pas], BLEU)]
+    if getattr(sim, "regimes", None):
+        # Débits sortants régime par régime : la mise en service de l'ajutage,
+        # le débordement et le retour à vide tombent à leur instant exact ; un
+        # niveau calé sur un seuil suit l'entrée exacte.
+        from ..core import hydrogrammes as hg
+
+        fin = sim.pas[-1].t_min if sim.pas else 0.0
+        entree = next((x.points for x in series
+                       if x.nom in (f"Total entrant{suffixe}", f"Débit entrant{suffixe}")), None)
+        exacte = entree is not None and not (len(entree) == len(sim.pas) and all(
+            abs(t - p.t_min) <= 1e-12 for (t, _), p in zip(entree, sim.pas)))
+        if exacte:
+            sortie = hg.courbe_exacte(sim.regimes, entree, (hg.INFILTRATION, hg.AJUTAGE))
+            debord = hg.courbe_exacte(sim.regimes, entree, (hg.TROP_PLEIN,))
+        else:
+            fronts = {0.0, sim.duree_pluie_min}
+            for _nom, apport in sim.composantes:
+                fronts.update(apport.bornes())
+            sortie = hg.courbe_par_regimes(sim.regimes, lambda r: r[3] + r[4], fronts)
+            debord = hg.courbe_par_regimes(sim.regimes, lambda r: r[5], fronts)
+        series.append(Serie(f"Débit sortant{suffixe}", _jusqu_a(sortie, fin), VERT))
+        series.append(Serie(f"Débordement{suffixe}", _jusqu_a(debord, fin), ROUGE))
+        return series
     series.append(Serie(f"Débit sortant{suffixe}",
                                [(p.t_min, p.q_sortant_ls) for p in sim.pas], VERT))
     series.append(Serie(f"Débordement{suffixe}",
                                [(p.t_min, p.q_debordement_ls) for p in sim.pas], ROUGE))
     return series
+
+
+def fin_d_activite(series: List[Serie], marge: float = 1.10) -> float:
+    """Instant de coupure d'un graphique : 110 % du dernier instant où une
+    série vaut encore quelque chose (0,5 % de son maximum, en valeur absolue,
+    groupe par groupe). 0 si rien ne s'arrête — un plan d'eau permanent."""
+    fin = 0.0
+    for x in series:
+        sommet = max((abs(y) for _, y in x.points), default=0.0)
+        if sommet <= 0:
+            continue
+        seuil = 0.005 * sommet
+        for (t0, y0), (t1, y1) in zip(x.points, x.points[1:]):
+            if abs(y1) > seuil:
+                fin = max(fin, t1)
+            elif abs(y0) > seuil and t1 > t0:
+                fin = max(fin, t0 + (abs(y0) - seuil) / (abs(y0) - abs(y1)) * (t1 - t0))
+    return fin * marge
+
+
+def couper(series: List[Serie], fin: float) -> List[Serie]:
+    """Coupe les séries à l'instant ``fin`` (valeur interpolée à la coupure)."""
+    if fin <= 0:
+        return series
+    for x in series:
+        if not x.points or x.points[-1][0] <= fin:
+            continue
+        garde = [pt for pt in x.points if pt[0] <= fin]
+        suite = next(pt for pt in x.points if pt[0] > fin)
+        if garde:
+            (t0, y0), (t1, y1) = garde[-1], suite
+            garde.append((fin, y0 + (y1 - y0) * (fin - t0) / (t1 - t0) if t1 > t0 else y1))
+        x.points = garde
+    return series
+
+
+def recadrer(series: List[Serie], marge: float = 1.10) -> List[Serie]:
+    """Coupe les séries peu après la fin de toute activité.
+
+    Une simulation court bien au-delà du retour à vide : le graphique d'un
+    bassin vide après 20 h s'étendait sur 40 h. Un plan d'eau permanent, qui
+    ne revient jamais à zéro, garde toute sa simulation."""
+    return couper(series, fin_d_activite(series, marge))
+
+
+def fenetre_simulation(sim) -> float:
+    """Fenêtre commune aux graphiques d'une simulation (volume et débits)."""
+    from ..core import hydrogrammes as hg
+
+    return fin_d_activite([Serie("v", hg.courbe_volume(sim), BLEU)] + series_debits(sim))
+
+
+def _jusqu_a(points, fin: float):
+    """Une courbe prolongée à zéro jusqu'à la fin de la simulation."""
+    points = list(points)
+    if points and points[-1][0] < fin:
+        points.append((fin, points[-1][1] if points[-1][1] == 0 else 0.0))
+    return points
 
 
 def format_nombre(v: float) -> str:
@@ -245,12 +439,114 @@ def _format_nombre(v: float) -> str:
     return f"{v:.2f}"
 
 
-def format_duree_courte(minutes: float) -> str:
+def format_duree_courte(minutes: float, decimale: bool = False) -> str:
     if minutes < 60:
         return f"{minutes:.0f}min"
+    chiffres = 1 if decimale else 0
     if minutes < 1440:
-        return f"{minutes / 60:.0f}h"
-    return f"{minutes / 1440:.0f}j"
+        return fr(f"{minutes / 60:.{chiffres}f}") + "h"
+    return fr(f"{minutes / 1440:.{chiffres}f}") + "j"
+
+
+def axe_est_temporel(axe_x: str) -> bool:
+    """Dit si l'abscisse porte un temps, et s'étiquette donc en min, h ou j.
+
+    L'accent compte. Faute de le prévoir, le rendu PNG — celui qu'emporte le
+    rapport Word — graduait « Durée de pluie » en minutes brutes et superposait
+    « 10000 » et « 20000 », là où le PDF écrivait « 17h » et « 1j » sur le même
+    graphique. Les trois traceurs posent désormais la question ici.
+    """
+    return axe_x.lower().startswith(("duree", "durée", "temps"))
+
+
+#: Pas « ronds » d'un axe de temps linéaire [min] : une graduation tous les
+#: 200 min s'affichait « 3h », « 7h », « 10h » — trois heures vingt lue trois
+#: heures. Ces pas tombent sur des durées qu'on lit sans calcul.
+PAS_TEMPS_MIN = (1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720, 1440, 2880,
+                 4320, 7200, 10080, 14400, 20160, 43200, 86400)
+#: Graduations d'un axe de temps logarithmique [min], de la minute aux 60 jours.
+REPERES_TEMPS_LOG = (1, 5, 10, 30, 60, 180, 360, 720, 1440, 4320, 10080, 43200, 86400)
+#: Les mêmes, allégés quand l'axe en porterait trop pour rester lisible.
+REPERES_TEMPS_LOG_ALLEGES = (1, 10, 60, 360, 1440, 10080, 43200)
+
+
+def intitule_axe_x(axe_x: str) -> str:
+    """Titre affiché de l'abscisse. Un axe de temps est gradué en min, h ou j,
+    chaque graduation portant son unité : « Temps [min] » sous des graduations
+    « 2h », « 4h » se contredisait. L'unité entre crochets tombe donc."""
+    if axe_est_temporel(axe_x):
+        return axe_x.partition("[")[0].strip()
+    return axe_x
+
+
+def graduations_x(graphique: "Graphique", xmin: float, xmax: float,
+                  n: int = 6) -> Tuple[List[float], List[str]]:
+    """Graduations et libellés de l'axe des abscisses, pour l'écran comme les rapports.
+
+    Un axe de durée se gradue en durées rondes (30 min, 1 h, 3 h, 1 j…) ;
+    les autres en nombres ronds, décades 1-2-5 en échelle logarithmique.
+    """
+    temps = axe_est_temporel(graphique.axe_x)
+    if not (math.isfinite(xmin) and math.isfinite(xmax)):
+        return [], []
+    if graphique.x_log:
+        if temps:
+            ticks = [v for v in REPERES_TEMPS_LOG if xmin <= v <= xmax]
+            if len(ticks) > 8:
+                ticks = [v for v in REPERES_TEMPS_LOG_ALLEGES if xmin <= v <= xmax]
+        else:
+            ticks = []
+            d = 10 ** math.floor(math.log10(max(xmin, 1e-9)))
+            while d <= xmax * 10:
+                for m in (1, 2, 5):
+                    if xmin <= d * m <= xmax:
+                        ticks.append(d * m)
+                d *= 10
+    elif temps and xmax > xmin:
+        etendue = xmax - xmin
+        pas = next((p for p in PAS_TEMPS_MIN if etendue / p <= n), None)
+        if pas is None:
+            pas = PAS_TEMPS_MIN[-1] * math.ceil(etendue / n / PAS_TEMPS_MIN[-1])
+        v = math.ceil(xmin / pas - 1e-9) * pas
+        ticks = []
+        while v <= xmax + 1e-9:
+            ticks.append(float(v))
+            v += pas
+    else:
+        ticks = graduations(xmin, xmax, n)
+    libelles = ([format_duree_exacte(v) for v in ticks] if temps
+                else [format_nombre(v) for v in ticks])
+    return ticks, libelles
+
+
+def format_duree_exacte(minutes: float) -> str:
+    """Durée d'une graduation, sans arrondi : « 3h », « 1j12h », « 1h30 »."""
+    m = int(round(minutes))
+    if m < 60:
+        return f"{m}min"
+    if m < 1440:
+        h, reste = divmod(m, 60)
+        return f"{h}h" if reste == 0 else f"{h}h{reste:02d}"
+    j, reste = divmod(m, 1440)
+    if reste == 0:
+        return f"{j}j"
+    h, mm = divmod(reste, 60)
+    return f"{j}j{h}h" if mm == 0 else f"{j}j{h}h{mm:02d}"
+
+
+def etiquettes_de_temps(valeurs: Sequence[float]) -> List[str]:
+    """Étiquette les graduations d'un axe de temps, sans jamais deux fois la même.
+
+    Les graduations d'un axe linéaire tombent rarement sur l'heure ou le jour
+    juste. Arrondies à l'entier, deux graduations voisines de la simulation d'un
+    réseau — dont l'horizon se compte en jours — portaient toutes deux « 1j ».
+    La décimale ne s'ajoute donc qu'en cas de confusion, pour ne pas alourdir
+    les axes qui s'en passent.
+    """
+    courtes = [format_duree_courte(v) for v in valeurs]
+    if len(set(courtes)) == len(courtes):
+        return courtes
+    return [format_duree_courte(v, decimale=True) for v in valeurs]
 
 
 @dataclass
@@ -308,22 +604,10 @@ def rendre_png(graphique: Graphique, largeur: int = 900, hauteur: int = 460, ech
     xmin, xmax, ymin, ymax = bornes(graphique)
     cadre = Cadre(marge_g, marge_h, largeur - marge_d, hauteur - marge_b, xmin, xmax, ymin, ymax, graphique.x_log)
 
-    if graphique.x_log:
-        ticks_x: List[float] = []
-        d = 10 ** math.floor(math.log10(max(xmin, 1e-9)))
-        while d <= xmax * 10:
-            for m in (1, 2, 5):
-                v = d * m
-                if xmin <= v <= xmax:
-                    ticks_x.append(v)
-            d *= 10
-    else:
-        ticks_x = graduations(xmin, xmax, 6)
-    duree_en_x = graphique.axe_x.lower().startswith("duree") or graphique.axe_x.lower().startswith("temps")
-    for v in ticks_x:
+    ticks_x, libelles_x = graduations_x(graphique, xmin, xmax, 6)
+    for v, etiquette in zip(ticks_x, libelles_x):
         x = cadre.px(v)
         c.ligne(x, cadre.y0, x, cadre.y1, GRIS_CLAIR, 1)
-        etiquette = format_duree_courte(v) if duree_en_x else format_nombre(v)
         c.texte(int(x) - c.largeur_texte(etiquette, echelle_texte) // 2, cadre.y1 + 8, etiquette, GRIS, echelle_texte)
     for v in graduations(ymin, ymax, 5):
         y = cadre.py(v)

@@ -143,7 +143,127 @@ Aux durées tabulées, Montana s'écarte des mesures QDF de −0,2 % en médiane
 comparaisons, communes wallonnes) : les deux sources sont cohérentes, mais un écart
 local de quelques pour cent suffit à décaler le volume retenu.
 
-## Bassin d'orage amont
+## Version 4.0 : réseau de dimensionnement et réseau de simulation
+
+Le projet porte **deux réseaux** de bassins d'orage, qui partagent les bassins versants et
+les données communes (commune, pluie, contraintes du GTI) ; chaque réseau a ses ouvrages
+et ses raccordements.
+
+**Réseau de dimensionnement — ouvrages minimaux en cascade.** Les ouvrages sont parcourus de
+l'amont vers l'aval. Un ouvrage *à dimensionner* reçoit les exutoires de son scénario :
+
+| Scénario | Surface d'infiltration | Ajutage | Volume sous l'axe |
+|---|---|---|---|
+| Temporisation seule | 0 | débit de l'ouvrage | 0 |
+| Dispersion seule | surface de l'ouvrage | 0 | 0 |
+| Temporisation et dispersion | surface de l'ouvrage | débit de l'ouvrage | 0 |
+| Dispersion + temporisation au-delà d'un seuil | surface de l'ouvrage | débit de l'ouvrage | volume du seuil |
+
+puis le volume minimal du scénario (méthode des pluies, apport des amonts intégré pas à pas),
+porté au volume requis en simulation s'il est plus grand — la grille de durées par pas de
+5 min laisserait sinon une surverse de quelques litres et un trop-plein fictif vers l'aval.
+Son aval reçoit donc exactement ce que restitue un amont minimal : son ajutage, jamais de
+surverse. Un ouvrage *existant figé* garde ses caractéristiques réelles et peut déborder :
+l'aval est dimensionné avec ce débordement.
+
+Exemple (démonstration, T = 25 ans) : le bassin de la voirie reçoit 2690 m² actifs et l'ouvrage
+minimal du lotissement (ajutage au fond, 1,0 l/s dès l'arrivée de l'eau). Pluie critique
+4 h 30 (h = 58,4 mm) : 58,4 × 2690 / 1000 − 3,4 × 270 × 0,06 = 102,0 m³, plus
+1,0 × 270 × 0,06 = 16,2 m³ d'apport amont, soit **118,2 m³** — contre 116,3 m³ quand l'amont
+était l'ouvrage encodé de 95 m³, dont 10 m³ sous l'axe, qui ne restituait qu'au bout de 31 min.
+Vérification : un intégrateur indépendant (pas de 0,01 min) retrouve le volume minimal de
+chaque ouvrage du réseau de dimensionnement à 0,003 m³ près (`tests/test_v4_modules.py`).
+
+**Réseau de simulation.** Les ouvrages tels qu'ils sont encodés, simulés chacun sous sa propre
+averse critique et ensemble sous l'averse la plus défavorable du système. Rien n'y est
+dimensionné : c'est le réseau des versions 3, inchangé.
+
+**Passages d'un réseau à l'autre.** Du dimensionnement vers la simulation : un ouvrage encodé
+par ouvrage minimal, de volume minimal × 1,10 (ou × 1), arrondi au dixième de m³ supérieur ;
+un ouvrage figé est repris tel quel. De la simulation vers le dimensionnement : les
+exutoires encodés deviennent les données du dimensionnement ; le scénario et l'état « figé »
+d'un ouvrage déjà présent sont conservés, sinon le scénario est déduit des exutoires.
+
+## Réseau de bassins d'orage
+
+Un projet décrit un **système** : plusieurs bassins versants nommés, plusieurs bassins
+d'orage nommés, et leurs raccordements.
+
+```
+bassin versant ──┐
+bassin versant ──┴─► bassin d'orage A ─► bassin d'orage B ─► exutoire
+                                │
+                                └─ surverse : vers l'aval, ou vers le milieu naturel
+```
+
+### Règles de raccordement
+
+* Un **bassin versant** se raccorde à **un seul** bassin d'orage ; un bassin d'orage en
+  reçoit autant qu'on veut, et sa surface active est la somme des leurs.
+* Un **bassin d'orage** se déverse dans un autre bassin d'orage, ou à l'**exutoire**.
+* Sa **surverse** part vers le bassin aval quand il y en a un, sauf si l'utilisateur a
+  déclaré qu'elle rejoint le **milieu naturel** : elle quitte alors le réseau, et le bassin
+  aval ne reçoit plus que l'ajutage.
+* Les collecteurs sont supposés véhiculer tout le débit et les **temps de parcours sont
+  négligés** — l'hypothèse déjà retenue pour le bassin amont unique des versions
+  précédentes.
+* Ce qu'un ouvrage **infiltre** est perdu pour l'aval.
+* Un raccordement circulaire est **coupé** et signalé : l'application reste calculable
+  plutôt que de tourner en rond.
+
+### Une seule règle de dimensionnement, pour tous les ouvrages
+
+Chaque ouvrage est décrit par un projet complet, dont l'**apport amont** est branché sur
+l'hydrogramme que lui restituent les ouvrages situés au-dessus. Tout le reste —
+`hydro.volume_de_dimensionnement`, le tableau des scénarios, la courbe volume = f(durée), le
+temps de vidange, les minima, la table QDF, la simulation — est exactement le code du bassin
+isolé. Un réseau réduit à un ouvrage rend donc, **au dernier bit**, ce que rendait la version
+précédente ; un réseau à deux ouvrages, ce que rendait le panneau « bassin d'orage amont ».
+
+L'hydrogramme restitué par un ouvrage se calcule par la même intégration exacte que le reste :
+entre deux seuils les débits sont constants, l'intervalle est découpé aux instants où
+l'ajutage démarre ou s'arrête, où l'ouvrage se remplit ou se vide. Deux apports simultanés
+s'additionnent palier par palier.
+
+Chaque description d'ouvrage — surface active, débits, volumes, amonts — forme une clé
+immuable : deux ouvrages décrits par les mêmes nombres ont le même hydrogramme de sortie,
+qui n'est donc calculé qu'une fois. C'est ce qui rend le balayage des durées abordable sur
+un réseau de plusieurs bassins.
+
+### Dimensionner en cascade
+
+L'ordre compte. Tant qu'un ouvrage amont surverse, l'ouvrage aval doit encaisser un
+trop-plein **non laminé** : le volume à prévoir en aval s'en trouve nettement gonflé. Le
+dimensionnement en cascade calcule donc de l'amont vers l'aval, chaque ouvrage étant fixé
+avant qu'on ne s'occupe du suivant.
+
+Les volumes proposés valent pour les capacités **encodées** des ouvrages amont, pas pour des
+ouvrages supposés parfaits : c'est ce qui permet de voir, et de chiffrer, le coût d'un amont
+sous-dimensionné.
+
+La cascade fixe les **ouvrages projetés** à partir de leur dimensionnement. Chaque volume
+proposé vaut 1,10 fois le **volume minimal** (ouvrage minimal du scénario), ou 1,10 fois le
+volume que requiert l'ouvrage projeté s'il en demande davantage. Un scénario
+« temporisation et dispersion » suppose l'ajutage au fond ; l'eau gardée sous l'axe d'un
+ajutage surélevé ne s'évacue que par infiltration et l'ouvrage projeté en demande plus
+(68,1 m³ au lieu de 66,3 m³ pour le bassin du lotissement de l'exemple, 10 m³ sous l'axe).
+Appliquer la marge au seul volume minimal ne laissait que 7 % de réserve réelle. Les
+ouvrages **existants** ne sont pas modifiés : l'aval est dimensionné avec eux tels quels.
+
+### Durée critique du système
+
+Chaque ouvrage a la sienne : un petit bassin versant imperméable culmine en quelques
+minutes, un grand ensemble tamponné en plusieurs heures. Pour juger du système dans son
+ensemble, la simulation retient la durée qui met le plus de volume en jeu — le débordement
+départageant d'abord, le volume stocké ensuite. Le tableau du réseau, lui, donne à chaque
+ouvrage sa propre durée critique.
+
+## Bassin d'orage amont (versions antérieures)
+
+Le panneau « bassin d'orage amont » des versions 2.x reste opérant pour un ouvrage qui n'a
+pas d'amont dans le réseau, et les projets enregistrés à l'époque se rechargent — leur
+bassin amont devient un ouvrage du réseau. Le reste de cette section décrit ce mécanisme,
+dont le routage du réseau est la généralisation directe.
 
 Un bassin d'orage situé en amont peut se déverser dans l'ouvrage étudié. Il reçoit la
 même pluie de projet sur son propre bassin versant (`S_amont × C_amont`), la tamponne
@@ -184,12 +304,13 @@ rationnelle sur son bassin versant.
 
 ### Le bassin amont se déclare depuis le dimensionnement
 
-Depuis la version 2.0, le panneau du bassin d'orage amont est présent dans l'onglet
+Depuis la version 2.0, le panneau du bassin d'orage amont était présent dans l'onglet
 **Dimensionnement** comme dans l'onglet **Bassin** — c'est le même ouvrage des deux côtés, si
-bien que l'encoder d'un onglet le montre aussitôt dans l'autre. Le tableau des scénarios
-annonce explicitement que ses volumes comprennent cet apport, et rappelle le débit restitué :
-auparavant le calcul en tenait compte, mais rien à l'écran ne le disait et l'ouvrage ne se
-déclarait que dans l'onglet de simulation.
+bien que l'encoder d'un onglet le montrait aussitôt dans l'autre. Le tableau des scénarios
+annonce explicitement que ses volumes comprennent cet apport, et rappelle le débit restitué.
+
+Depuis la version 3.0, cet ouvrage se déclare dans l'onglet **Réseau**, comme n'importe quel
+autre bassin d'orage : un amont n'est plus un cas particulier.
 
 ### Un bassin amont sans volume de temporisation ne lamine rien
 
@@ -281,6 +402,28 @@ t_vidange = V_pointe / Q_sortie   (volume au-dessus de l'ajutage : Q_inf + Q_aj)
 Ce calcul est vérifié par des tests qui comparent la valeur annoncée au temps
 réellement mesuré en simulation, entre la fin de la pluie et le bassin vide,
 pour les quatre scénarios (écart inférieur à 0,1 %).
+
+### Une minute d'écart avec la fiche GTI, et pourquoi
+
+Confrontée à la fiche GTI recalculée, l'application annonce régulièrement une
+minute de plus ou de moins : 44 h 26 contre 44 h 27, 10 h 40 contre 10 h 39. Ce
+n'est pas une divergence de méthode mais d'arrondi. La fiche arrondit le volume
+au dixième de mètre cube **avant** de diviser :
+
+```
+Calcul!B40 = ROUND(B33 ; 1) / B25 * 1000 / 3600
+```
+
+L'application divise le volume non arrondi. Sur la simulation de contrôle
+(Liège, T = 25 ans, 6 000 m², infiltration seule), le volume vaut 159,9717 m³ et
+le débit 1 l/s : l'arrondi à 160,0 m³ ajoute 28 secondes, assez pour faire
+basculer la minute affichée — 44 h 26 pour l'application, 44 h 27 pour la fiche.
+
+Les deux résultats sont justes ; celui de l'application l'est un peu plus,
+puisqu'il ne perd pas la précision du volume en route. La différence est sans
+portée pratique — le temps de vidange se compare à un maximum de 48 h — mais
+elle est notée ici pour qu'un vérificateur qui refait le calcul sur la fiche
+sache d'où vient l'écart au lieu de le prendre pour une erreur.
 
 ### Avec un bassin d'orage amont, la formule fermée ne suffit plus
 
