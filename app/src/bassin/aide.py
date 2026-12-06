@@ -270,10 +270,11 @@ AIDE: List[Chapitre] = [
                    "rejette au ruisseau de la Warche. Période de retour : 25 ans."),
                 _t("Les chiffres de ce chapitre sont ceux que l'application affiche ; les "
                    "formules permettent de les refaire à la calculatrice."),
-                _i("accueil", "Accueil de l'exemple : 4265 m² actifs, 2 bassins d'orage, 182,6 m³ "
-                              "de volume minimal cumulé pour 305,0 m³ encodés ; le tableau "
-                              "donne, pour chaque ouvrage, l'état de l'ouvrage projeté, son "
-                              "volume minimal, puis le volume encodé et le volume requis."),
+                _i("accueil", "Accueil de l'exemple : 4265 m² actifs ; Dimensionnement : 184,5 m³ "
+                              "de volume minimal cumulé ; Simulation : 305,0 m³ encodés, les deux "
+                              "ouvrages suffisants. Chaque module a son tableau : ouvrages "
+                              "minimaux d'un côté, ouvrages encodés (état, volume encodé, volume "
+                              "requis) de l'autre."),
             ], onglet="Accueil"),
             Rubrique("Étape 1 — La pluie de projet", [
                 _t("Onglet Projet : commune de Bütgenbach, période de retour 25 ans, formule de "
@@ -395,12 +396,17 @@ AIDE: List[Chapitre] = [
         "Ce que contient chaque plaquette et ce qu'on y fait.",
         [
             Rubrique("Accueil", [
-                _l("Tuiles : surface active, nombre de bassins d'orage, volume minimal cumulé, "
-                   "volume encodé (sans bassin d'orage : pointe maximale à l'exutoire et pluie "
-                   "la plus défavorable).",
+                _l("Tuiles : surface active (commune aux deux modules), volume minimal cumulé "
+                   "(Dimensionnement), volume encodé et nombre d'ouvrages suffisants "
+                   "(Simulation) ; sans bassin d'orage : pointe maximale à l'exutoire et pluie "
+                   "la plus défavorable.",
                    "Avancement de l'étude : chaque ligne ouvre la plaquette qui la traite.",
-                   "Bassins d'orage : état de chacun (OK, limite, surverse…), volume requis "
-                   "et encodé.",
+                   "Dimensionnement : un tableau des ouvrages minimaux (volume minimal, vidange, "
+                   "scénario) ou existants figés.",
+                   "Simulation : un tableau des ouvrages encodés — état (OK, limite, "
+                   "surverse…), volume encodé, volume requis. Un clic sur une ligne ouvre "
+                   "l'ouvrage dans son module.",
+                   "Projet neuf : l'accueil dit par où commencer (les surfaces).",
                    "Points d'attention : toutes les incohérences et réserves relevées par le "
                    "contrôle du projet."),
                 _i("accueil", "Accueil du projet d'exemple : surface active, bassins d'orage, "

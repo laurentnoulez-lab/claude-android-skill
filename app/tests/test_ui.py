@@ -1419,6 +1419,8 @@ class TestMiseEnPage(unittest.TestCase):
             etat.projet.surfaces[7].aire_m2 = 12000.0
             etat.projet.surface_infiltration_m2 = 200.0
             etat.projet.fixer_ajutage_absolu(5.0)
+            # Un volume encodé : sans lui, l'entête dit « non encodé » (4.0.1).
+            etat.bassin.volume_total_m3 = 123.4
             etat.invalider()
             page = PageFactice()
             application.main(page)

@@ -531,6 +531,64 @@ class TestSimulationSansScenario(unittest.TestCase):
         self.assertNotIn("aucune vidange", texte)
 
 
+class TestAccueilV4(unittest.TestCase):
+    """L'accueil d'un projet neuf s'explique ; les deux modules y sont comptés."""
+
+    def _texte(self, etat):
+        from test_ui import PageFactice
+        from bassin.ui.vues.accueil import VueAccueil
+        v = VueAccueil(PageFactice(), etat)
+        return _textes_de([v.afficher()])
+
+    def test_projet_neuf(self):
+        e = EtatApplication()
+        texte = self._texte(e)
+        self.assertIn("Projet neuf : « Bassin d'orage 1 » est créé d'office", texte)
+        self.assertIn("aucune surface encodée", texte)
+        self.assertIn("1 ouvrage(s), aucun encodé", texte)
+        self.assertIn("Encoder les surfaces", texte)
+        self.assertNotIn("Non encodé", texte)
+
+    def test_ouvrage_propre_au_dimensionnement(self):
+        e = _etat()
+        e.choisir_module(reseau.DIMENSIONNEMENT)
+        o = e.ajouter_ouvrage("Bassin du parking")
+        e.choisir_module(reseau.SIMULATION)
+        texte = self._texte(e)
+        self.assertIn("à définir : « Bassin du parking »", texte)
+        from test_ui import PageFactice
+        from bassin.ui.vues.accueil import VueAccueil
+        v = VueAccueil(PageFactice(), e)
+        v.afficher()
+        self.assertIn("Bassin du parking", _textes_de([v._ouvrages_dimensionnement()]))
+        self.assertNotIn("Bassin du parking", _textes_de([v._ouvrages_simulation()]))
+        self.assertIsNone(e.reseau_simulation.ouvrage(o.id))
+
+    def test_aucun_melange_des_modules(self):
+        """Chaque module a sa tuile et son tableau : le volume minimal n'est plus
+        rangé à côté du volume encodé, ni l'un jugé à l'aune de l'autre."""
+        from test_ui import PageFactice
+        from bassin.ui.vues.accueil import VueAccueil
+        e = _etat()
+        v = VueAccueil(PageFactice(), e)
+        v.afficher()
+        dim = _textes_de([v._ouvrages_dimensionnement()])
+        sim = _textes_de([v._ouvrages_simulation()])
+        self.assertIn("V minimal [m³]", dim)
+        self.assertIn("118,2", dim)
+        for mot in ("V encodé", "V requis", "210,0", "120,6", "OK"):
+            self.assertNotIn(mot, dim)
+        self.assertIn("V encodé [m³]", sim)
+        self.assertIn("120,6", sim)
+        for mot in ("V minimal", "118,2", "66,3", "Minimal"):
+            self.assertNotIn(mot, sim)
+        texte = self._texte(e)
+        self.assertNotIn("Encodé / requis", texte)
+        self.assertIn("DIMENSIONNEMENT · VOLUME MINIMAL CUMULÉ", texte)
+        self.assertIn("SIMULATION · VOLUME ENCODÉ", texte)
+        self.assertIn("2 ouvrage(s) encodé(s), tous suffisants", texte)
+
+
 class TestNavigationV4(unittest.TestCase):
 
     def test_l_aide_ouvre_les_sous_plaquettes(self):

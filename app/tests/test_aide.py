@@ -308,11 +308,15 @@ class TestExemplePasAPas(unittest.TestCase):
                 f"{nombre(s.resultat(_voirie(self.systeme).id).volume_max_m3, 1)} m³.")
 
     def test_accueil(self):
-        fiches = list(self.fiches.values())
-        self.assertTrue(all(f.minimum_defini for f in fiches))
-        cumul = sum(f.volume_minimal_m3 for f in fiches)
-        self.assertDit(f"{nombre(cumul, 1)} m³ de volume minimal "
-                       f"cumulé pour {nombre(sum(f.volume_encode_m3 for f in fiches), 1)} m³")
+        # Version 4 : le volume minimal cumulé est celui du Dimensionnement
+        # (ouvrages minimaux en cascade), le volume encodé celui de la Simulation.
+        minimaux = list(self.fiches_dim.values())
+        self.assertTrue(all(f.minimum_defini for f in minimaux))
+        cumul = sum(f.volume_minimal_m3 for f in minimaux)
+        encode = sum(f.volume_encode_m3 for f in self.fiches.values())
+        self.assertDit(f"Dimensionnement : {nombre(cumul, 1)} m³ de volume minimal cumulé ; "
+                       f"Simulation : {nombre(encode, 1)} m³ encodés")
+        self.assertTrue(all(f.suffisant for f in self.fiches.values()))
 
 
 class TestExemplesAvances(unittest.TestCase):

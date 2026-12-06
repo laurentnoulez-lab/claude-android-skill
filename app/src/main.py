@@ -204,7 +204,8 @@ def main(page: ft.Page) -> None:
         elif systeme.ouvrages:
             # Ailleurs : l'ouvrage encodé du réseau de simulation. Jamais le
             # minimal d'un réseau à côté du volume encodé de l'autre.
-            volume = f"{etat.bassin.volume_total_m3:.1f} m³ encodés"
+            volume = (f"{etat.bassin.volume_total_m3:.1f} m³ encodés"
+                      if etat.bassin.volume_total_m3 > 0 else "non encodé")
         ouvrages = len(systeme.ouvrages)
         detail = (f"{ouvrages} bassins · " if ouvrages > 1 else "")
         # Virgule décimale, ici comme partout ailleurs : le volume s'y affichait

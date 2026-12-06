@@ -246,7 +246,10 @@ class TestProjetNeuf(unittest.TestCase):
         from bassin.ui.vues.accueil import VueAccueil
         contenu = self._contenu(VueAccueil)
         self.assertNotIn("ne se vide pas", contenu)
-        self.assertIn("à définir : « Bassin d'orage 1 » n'a ni infiltration ni ajutage", contenu)
+        # 4.0.1 : un projet neuf dit quoi faire d'abord (les surfaces) plutôt
+        # que de signaler l'absence d'exutoire d'un ouvrage encore vide.
+        self.assertIn("encodez d'abord les surfaces", contenu)
+        self.assertIn("Projet neuf", contenu)
 
     def test_reseau(self):
         from bassin.ui.vues.reseau import VueReseau

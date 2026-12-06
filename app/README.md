@@ -28,6 +28,11 @@ Livrables : **APK Android** et **installateur Windows**, à partir d'un code uni
 * **Bassin versant ajouté dans un module** : dans l'autre réseau, il se rejette à l'exutoire au
   lieu de n'être raccordé « nulle part » (alerte injustifiée).
 * **Logo** : la pastille porte le chiffre 4.
+* **Accueil sans mélange des modules** : une tuile commune (surface active), une tuile
+  Dimensionnement (volume minimal cumulé) et une tuile Simulation (volume encodé, ouvrages
+  suffisants, colorée par la seule simulation) ; deux tableaux distincts, ouvrages minimaux et
+  ouvrages encodés, au lieu d'un tableau « Minimal | Encodé / requis ». Les alertes disent de
+  quel module elles viennent. Un projet neuf dit par où commencer.
 * **Plaquette Projet** : elle dit ce qui est commun aux deux modules, puis montre côte à côte
   ce que font le Dimensionnement et la Simulation (ouvrages, raccordements, alertes), avec un
   bouton pour ouvrir chacun.
