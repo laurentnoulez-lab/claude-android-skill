@@ -66,7 +66,7 @@ class VueProjet(Vue):
                             color=theme.GRIS,
                         ),
                         leading=ft.Icon(ft.Icons.LOCATION_CITY,
-                                        color=theme.BLEU if commune.wallonne else theme.GRIS),
+                                        color=ft.Colors.PRIMARY if commune.wallonne else theme.GRIS),
                         selected=commune.ins == self.etat.projet.commune_ins,
                         on_click=lambda _, c=commune: choisir(c),
                         dense=True,
@@ -292,7 +292,7 @@ class VueProjet(Vue):
                             ft.Container(
                                 content=ft.Row(
                                     [
-                                        ft.Icon(ft.Icons.LOCATION_CITY, color=theme.BLEU),
+                                        ft.Icon(ft.Icons.LOCATION_CITY, color=ft.Colors.PRIMARY),
                                         ft.Column(
                                             [
                                                 ft.Text(systeme.commune_nom, size=16,
@@ -428,9 +428,12 @@ class VueProjet(Vue):
                         if bv.bassin_id and bv.bassin_id != reseau.VERS_EXUTOIRE)
         directs = sum(1 for bv in systeme.bassins_versants
                       if bv.bassin_id == reseau.VERS_EXUTOIRE)
+        # Couleurs du thème actif : un fond clair fixe rendait le texte illisible
+        # en thème sombre (texte clair sur fond clair).
         if module == reseau.DIMENSIONNEMENT:
             titre, icone, couleur, fond = ("Dimensionnement", ft.Icons.CALCULATE,
-                                           theme.BLEU, theme.BLEU_CLAIR)
+                                           ft.Colors.PRIMARY,
+                                           ft.Colors.with_opacity(0.10, ft.Colors.PRIMARY))
             figes = sum(1 for o in ouvrages if o.existant)
             lignes = [f"{len(ouvrages) - figes} bassin(s) d'orage à dimensionner"
                       + (f", {figes} existant(s) figé(s)" if figes else "")]
@@ -438,7 +441,8 @@ class VueProjet(Vue):
             bouton = "Ouvrir le dimensionnement"
         else:
             titre, icone, couleur, fond = ("Simulation", ft.Icons.SCIENCE,
-                                           theme.ARDOISE, theme.GRIS_CLAIR)
+                                           ft.Colors.ON_SURFACE,
+                                           ft.Colors.with_opacity(0.06, ft.Colors.ON_SURFACE))
             lignes = [f"{len(ouvrages)} bassin(s) d'orage encodé(s), "
                       f"{theme.nombre(systeme.volume_total_m3, 1)} m³ au total"]
             cible = "Simulation:Réseau"

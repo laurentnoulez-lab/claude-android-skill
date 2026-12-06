@@ -65,7 +65,7 @@ class VueModule(Vue):
         for rang, (libelle, icone, _) in enumerate(self.sous_plaquettes):
             actif = rang == self.courante
             boutons.append(ft.Container(
-                ft.Row([ft.Icon(icone, size=17, color=ft.Colors.WHITE if actif else theme.BLEU),
+                ft.Row([ft.Icon(icone, size=17, color=ft.Colors.WHITE if actif else ft.Colors.PRIMARY),
                         ft.Text(libelle, size=13, weight=ft.FontWeight.W_600,
                                 color=ft.Colors.WHITE if actif else None)],
                        spacing=6, tight=True),

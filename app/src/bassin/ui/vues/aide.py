@@ -51,7 +51,7 @@ class VueAide(Vue):
                 repere = f"{i}." if bloc.genre == "etapes" else "•"
                 lignes.append(ft.Row(
                     [ft.Container(ft.Text(repere, size=13, weight=ft.FontWeight.W_700,
-                                          color=theme.BLEU), width=22),
+                                          color=ft.Colors.PRIMARY), width=22),
                      ft.Text(element, size=13, selectable=True, no_wrap=False, expand=True)],
                     spacing=4, vertical_alignment=ft.CrossAxisAlignment.START))
             return ft.Column(lignes, spacing=5)

@@ -172,10 +172,10 @@ class FenetreHydrogrammes:
                 ft.TextSpan("Débit de pointe maximal : ",
                             ft.TextStyle(weight=ft.FontWeight.W_600)),
                 ft.TextSpan(f"{theme.nombre(p.debit_ls, 1)} l/s",
-                            ft.TextStyle(weight=ft.FontWeight.W_700, color=theme.BLEU)),
+                            ft.TextStyle(weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY)),
                 ft.TextSpan(" pour une pluie de ", ft.TextStyle(weight=ft.FontWeight.W_600)),
                 ft.TextSpan(hg.libelle_duree_precise(p.duree_min),
-                            ft.TextStyle(weight=ft.FontWeight.W_700, color=theme.BLEU)),
+                            ft.TextStyle(weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY)),
                 ft.TextSpan(f"  ({', '.join(details)})"),
             ], size=13.5, no_wrap=False),
             ft.Text(theme.fr(
@@ -371,7 +371,7 @@ class FenetreHydrogrammes:
         nom = hg.nom_de(systeme, self.cle)
         largeur = (getattr(self.page, "width", None) or 1000) - 40
         entete = ft.Row(
-            [ft.Icon(ICONES[self.genre], color=theme.BLEU),
+            [ft.Icon(ICONES[self.genre], color=ft.Colors.PRIMARY),
              ft.Column([ft.Text(f"{GENRES[self.genre]} « {nom} »" if self.genre != hg.EXUTOIRE
                                 else "Exutoire du réseau", size=17, weight=ft.FontWeight.W_700),
                         ft.Text(theme.fr(f"Débits en fonction du temps · pluies du GTI, "

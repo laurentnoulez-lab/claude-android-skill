@@ -45,7 +45,7 @@ class VuePluies(Vue):
             ft.DataColumn(
                 ft.Text(f"{rp} ans", size=12,
                         weight=ft.FontWeight.W_700 if rp == p.periode_retour else ft.FontWeight.W_500,
-                        color=theme.BLEU if rp == p.periode_retour else None),
+                        color=ft.Colors.PRIMARY if rp == p.periode_retour else None),
                 numeric=True,
             )
             for rp in rainfall.RETURN_PERIODS
@@ -59,7 +59,7 @@ class VuePluies(Vue):
                 cellules.append(ft.DataCell(ft.Container(
                     ft.Text("—" if v is None else theme.fr(f"{v:.1f}" if unite == "mm" else f"{v:.0f}"),
                             size=12, weight=ft.FontWeight.W_700 if selection else None,
-                            color=theme.BLEU if selection else None),
+                            color=ft.Colors.PRIMARY if selection else None),
                     bgcolor=theme.BLEU_CLAIR if selection else None,
                     padding=ft.padding.symmetric(4, 8),
                     border_radius=6,

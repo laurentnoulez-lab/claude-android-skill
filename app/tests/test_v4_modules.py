@@ -347,6 +347,15 @@ class TestPlaquettes(unittest.TestCase):
                          ["Ouvrir le dimensionnement", "Ouvrir la simulation"])
         self.assertEqual(allees, ["Dimensionnement:Réseau", "Simulation:Réseau"])
 
+    def test_cartes_du_projet_suivent_le_theme(self):
+        """Un fond clair figé rendait les cartes illisibles en thème sombre."""
+        from bassin.ui import theme
+        from bassin.ui.vues.projet import VueProjet
+        v = VueProjet(self.page, self.etat)
+        for module in reseau.MODULES:
+            carte = v._carte_module(module)
+            self.assertNotIn(carte.bgcolor, (theme.BLEU_CLAIR, theme.GRIS_CLAIR, theme.VERT_CLAIR))
+
     def test_composition_du_dossier_de_simulation(self):
         """Les rubriques propres au dimensionnement sont signalées comme telles
         dans la composition d'un dossier de simulation, jamais ailleurs."""

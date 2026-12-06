@@ -47,10 +47,27 @@ class TestModeSombre(unittest.TestCase):
         valeurs = [c for c in _tous(tuile) if isinstance(c, ft.Text) and c.value == "16,2"]
         self.assertEqual(valeurs[0].color, ft.Colors.ON_SURFACE)
 
-    def test_les_autres_couleurs_restent(self):
+    def test_le_bleu_d_une_tuile_suit_le_theme(self):
+        # Bleu foncé fixe sur fond sombre : contraste d'environ 2,4:1.
         tuile = theme.tuile("4265", "Surface", "m²", theme.BLEU)
         valeurs = [c for c in _tous(tuile) if isinstance(c, ft.Text) and c.value == "4265"]
-        self.assertEqual(valeurs[0].color, theme.BLEU)
+        self.assertEqual(valeurs[0].color, ft.Colors.PRIMARY)
+
+    def test_les_autres_couleurs_restent(self):
+        tuile = theme.tuile("12", "Débordement", "m³", theme.ROUGE)
+        valeurs = [c for c in _tous(tuile) if isinstance(c, ft.Text) and c.value == "12"]
+        self.assertEqual(valeurs[0].color, theme.ROUGE)
+
+    def test_aucun_texte_en_bleu_fixe_dans_les_vues(self):
+        # Textes et icônes posés sur les surfaces du thème : couleur primaire,
+        # lisible en clair comme en sombre.
+        import pathlib
+        import re
+        racine = pathlib.Path(__file__).resolve().parents[1] / "src" / "bassin" / "ui"
+        fautifs = [f"{f.name}:{n}" for f in racine.rglob("*.py")
+                   for n, ligne in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+                   if re.search(r"(?<![a-z_])color=theme\.BLEU\b(?!_)", ligne)]
+        self.assertEqual(fautifs, [])
 
     def test_le_croquis_du_bassin_versant_a_un_fond_clair_fixe(self):
         from bassin.ui.composants import schema_versant

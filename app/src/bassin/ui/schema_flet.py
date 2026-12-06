@@ -150,8 +150,8 @@ def legende() -> ft.Control:
 def indication_clic() -> ft.Control:
     """La consigne, posée au-dessus du schéma : sans elle, rien ne dit qu'il se clique."""
     return ft.Row(
-        [ft.Icon(ft.Icons.TOUCH_APP, size=16, color=theme.BLEU),
+        [ft.Icon(ft.Icons.TOUCH_APP, size=16, color=ft.Colors.PRIMARY),
          ft.Text("Cliquez sur un bassin versant, un bassin d'orage, l'exutoire ou la pointe "
                  "d'une branche pour voir ses débits en fonction du temps.",
-                 size=12, color=theme.BLEU, expand=True)],
+                 size=12, color=ft.Colors.PRIMARY, expand=True)],
         spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER)

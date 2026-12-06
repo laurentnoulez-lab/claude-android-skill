@@ -63,7 +63,7 @@ def appliquer_theme(page: ft.Page, sombre: bool = False) -> None:
 def titre_section(texte: str, icone: Optional[str] = None, sous_titre: str = "") -> ft.Control:
     ligne: List[ft.Control] = []
     if icone:
-        ligne.append(ft.Icon(icone, color=BLEU, size=22))
+        ligne.append(ft.Icon(icone, color=ft.Colors.PRIMARY, size=22))
     colonne = [ft.Text(texte, size=17, weight=ft.FontWeight.W_700, no_wrap=False)]
     if sous_titre:
         colonne.append(ft.Text(sous_titre, size=12, color=GRIS, no_wrap=False))
@@ -134,8 +134,15 @@ def encre(couleur: str) -> str:
     """Couleur d'un texte posé sur une surface du thème (clair ou sombre).
 
     L'ardoise est faite pour les fonds clairs ; sur une surface qui suit le
-    thème, elle devient la couleur de texte du thème."""
-    return ft.Colors.ON_SURFACE if couleur == ARDOISE else couleur
+    thème, elle devient la couleur de texte du thème. Le bleu foncé de la
+    charte tombait à un contraste d'environ 2,4:1 sur le fond sombre : il
+    devient la couleur primaire du thème (bleu foncé en clair, bleu clair en
+    sombre)."""
+    if couleur == ARDOISE:
+        return ft.Colors.ON_SURFACE
+    if couleur == BLEU:
+        return ft.Colors.PRIMARY
+    return couleur
 
 
 def etiquette(texte: str, couleur: str, fond: str, icone: Optional[str] = None,

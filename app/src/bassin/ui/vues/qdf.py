@@ -69,7 +69,7 @@ class VueTableQDF(Vue):
             ft.DataColumn(
                 ft.Text(f"{rp} ans", size=12,
                         weight=ft.FontWeight.W_700 if rp == p.periode_retour else ft.FontWeight.W_500,
-                        color=theme.BLEU if rp == p.periode_retour else None),
+                        color=ft.Colors.PRIMARY if rp == p.periode_retour else None),
                 numeric=True,
             )
             for rp in table.periodes_retour

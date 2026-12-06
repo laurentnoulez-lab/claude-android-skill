@@ -452,7 +452,7 @@ class VueRapport(Vue):
                 ft.Container(
                     ft.Column(
                         [
-                            ft.Row([ft.Icon(icone, color=theme.BLEU, size=22),
+                            ft.Row([ft.Icon(icone, color=ft.Colors.PRIMARY, size=22),
                                     ft.Text(titre, size=14, weight=ft.FontWeight.W_700, expand=True)],
                                    spacing=8),
                             ft.Text(description, size=12, color=theme.GRIS),

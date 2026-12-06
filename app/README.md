@@ -41,6 +41,10 @@ recalculés par LibreOffice.
   actif de l'autre ; un ouvrage créé dans un module reçoit un identifiant unique sur les deux
   réseaux ; l'Accueil ne change plus le module actif.
 * **Accueil** : l'étape « Vérifier le système simulé » ne dépend plus du scénario caché.
+* **Thème sombre** : les cartes Dimensionnement / Simulation de la plaquette Projet, les
+  tuiles et les textes bleus (contraste d'environ 2,4:1 sur fond sombre) suivent désormais
+  la couleur primaire du thème. En Simulation, la composition du dossier signale les
+  rubriques propres au dimensionnement.
 
 ## Corrections de HydroBassin Pro 4.0.1
 

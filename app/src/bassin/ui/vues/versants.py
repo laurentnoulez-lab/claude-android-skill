@@ -44,7 +44,7 @@ class VueVersants(Vue):
     def _ligne_surface(self, versant: BassinVersant, index: int,
                        surface: SurfaceIncidente) -> ft.Control:
         actifs = ft.Text(theme.nombre(surface.aire_ponderee_m2, 1, "m² actifs"), size=12,
-                         color=theme.BLEU, weight=ft.FontWeight.W_600, no_wrap=True)
+                         color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600, no_wrap=True)
 
         def rafraichir_ligne() -> None:
             actifs.value = theme.nombre(surface.aire_ponderee_m2, 1, "m² actifs")
@@ -245,7 +245,7 @@ class VueVersants(Vue):
         )
 
         total = ft.Text(self._texte_totaux(versant), size=13, weight=ft.FontWeight.W_700,
-                        color=theme.BLEU, no_wrap=False)
+                        color=ft.Colors.PRIMARY, no_wrap=False)
         self._totaux[versant.id] = total
 
         # Sur téléphone, les commandes passent sous le titre plutôt que de le
@@ -256,7 +256,7 @@ class VueVersants(Vue):
                     ft.Container(
                         ft.Row(
                             [
-                                ft.Icon(ft.Icons.LANDSCAPE, color=theme.BLEU, size=20),
+                                ft.Icon(ft.Icons.LANDSCAPE, color=ft.Colors.PRIMARY, size=20),
                                 ft.Column(
                                     [
                                         # Le titre suit aussi le nom tapé.
@@ -428,7 +428,7 @@ class VueVersants(Vue):
                         domaine="longueur_bv_m"))
                 ligne.append(ft.Container(self.texte_derive(
                     lambda: self._texte_k(versant),
-                    size=13, weight=ft.FontWeight.W_600, color=theme.BLEU, no_wrap=False),
+                    size=13, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY, no_wrap=False),
                     col=colonne, padding=ft.padding.only(top=10)))
             ligne.append(theme.champ_nombre(
                 "Appliqué jusqu'à une pluie de", versant.k_duree_max_min,
@@ -473,7 +473,7 @@ class VueVersants(Vue):
                                    domaine="longueur_bv_m"),
             ], spacing=12, run_spacing=12))
             bloc_tc.append(self.texte_derive(lambda: self._texte_trapeze(versant), size=12.5,
-                                             weight=ft.FontWeight.W_600, color=theme.BLEU,
+                                             weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY,
                                              no_wrap=False))
             bloc_tc.append(self.bloc_derive(lambda: ft.Column(
                 [theme.message(m, "alerte") for m in concentration.avertissements_forme(versant)],
@@ -518,7 +518,7 @@ class VueVersants(Vue):
                 lambda: (theme.fr(f"t_c retenu : {versant.tc_effectif_min:.1f} min")
                          if versant.tc_effectif_min > 0 else
                          "t_c nul : la loi est sans effet tant qu'il n'est pas encodé."),
-                size=12.5, weight=ft.FontWeight.W_600, color=theme.BLEU))
+                size=12.5, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY))
 
         # ---- 3. Décalage dans le temps
         bloc_r: List[ft.Control] = [
@@ -552,7 +552,7 @@ class VueVersants(Vue):
                 lambda: (theme.fr(f"Décalage retenu : {versant.retard_effectif_min:.1f} min")
                          if versant.retard_effectif_min > 0 else
                          "Décalage nul : l'option est sans effet tant qu'il n'est pas encodé."),
-                size=12.5, weight=ft.FontWeight.W_600, color=theme.BLEU))
+                size=12.5, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY))
 
         conseils = self.bloc_derive(lambda: ft.Column(
             [theme.message(m, "alerte") for m in concentration.avertissements_k(versant)]
@@ -652,7 +652,7 @@ class VueVersants(Vue):
             return ft.Text(spans=spans, size=12.5, selectable=True, no_wrap=False)
 
         def intertitre(texte: str) -> ft.Control:
-            return ft.Text(texte, size=13, weight=ft.FontWeight.W_700, color=theme.BLEU)
+            return ft.Text(texte, size=13, weight=ft.FontWeight.W_700, color=ft.Colors.PRIMARY)
 
         def terme(symbole: str, sens: str) -> ft.Control:
             # En une phrase qui se replie : sur téléphone, une colonne réservée au
@@ -676,7 +676,7 @@ class VueVersants(Vue):
         ]
         for titre, phases, notes in eq.cas:
             lignes.append(ft.Text(titre, size=13, weight=ft.FontWeight.W_700,
-                                  color=theme.BLEU))
+                                  color=ft.Colors.PRIMARY))
             lignes += [phase(*p) for p in phases]
             lignes += [ft.Text(n, size=12, italic=True, no_wrap=False) for n in notes]
         lignes += [ft.Text(n, size=11.5, color=theme.GRIS, no_wrap=False) for n in eq.notes]

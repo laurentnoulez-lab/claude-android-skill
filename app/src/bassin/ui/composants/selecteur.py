@@ -144,7 +144,7 @@ def barre_ouvrage(vue) -> ft.Control:
             [
                 ft.Row(
                     [
-                        ft.Icon(ft.Icons.WATER_DAMAGE, color=theme.BLEU, size=20,
+                        ft.Icon(ft.Icons.WATER_DAMAGE, color=ft.Colors.PRIMARY, size=20,
                                 visible=not etroit),
                         ft.Container(
                             ft.Dropdown(

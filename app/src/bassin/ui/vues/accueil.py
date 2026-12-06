@@ -173,7 +173,7 @@ class VueAccueil(Vue):
             theme.tuile(f"{systeme.aire_ponderee_m2:.0f}", "Surface active", "m²",
                         theme.BLEU, ft.Icons.LANDSCAPE,
                         f"{len(systeme.bassins_versants)} bassin(s) versant(s)"),
-            theme.tuile("0", "Bassins d'orage", "", theme.BLEU_FONCE, ft.Icons.WATER,
+            theme.tuile("0", "Bassins d'orage", "", ft.Colors.PRIMARY, ft.Icons.WATER,
                         "rejet direct à l'exutoire"),
             theme.tuile(theme.fr(f"{pointe:.1f}") if pointe > 0 else "—",
                         "Pointe maximale à l'exutoire", "l/s", theme.VERT, ft.Icons.FOREST,
@@ -239,7 +239,8 @@ class VueAccueil(Vue):
                         f"{len(systeme.bassins_versants)} bassin(s) versant(s) · commune "
                         "aux deux modules"),
             theme.tuile(theme.fr(f"{cumul:.1f}") if defini and not vierge else "—",
-                        "Dimensionnement · volume minimal cumulé", "m³", theme.BLEU_FONCE,
+                        # Couleur du thème : le bleu foncé disparaissait en thème sombre.
+                        "Dimensionnement · volume minimal cumulé", "m³", ft.Colors.PRIMARY,
                         ft.Icons.CALCULATE, detail_dim),
             theme.tuile(theme.fr(f"{encode:.1f}") if encode > 0 else "—",
                         "Simulation · volume encodé", "m³", couleur_sim, ft.Icons.SCIENCE,
@@ -258,7 +259,7 @@ class VueAccueil(Vue):
             if faite:
                 icone, couleur = ft.Icons.CHECK_CIRCLE, theme.VERT
             elif en_cours:
-                icone, couleur = ft.Icons.RADIO_BUTTON_CHECKED, theme.BLEU
+                icone, couleur = ft.Icons.RADIO_BUTTON_CHECKED, ft.Colors.PRIMARY
             else:
                 icone, couleur = ft.Icons.RADIO_BUTTON_UNCHECKED, theme.GRIS
             lignes.append(ft.Container(
@@ -456,7 +457,7 @@ class VueAccueil(Vue):
             lignes.append(ft.Container(
                 content=ft.Row(
                     [
-                        ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, color=theme.BLEU, size=20),
+                        ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, color=ft.Colors.PRIMARY, size=20),
                         ft.Column(
                             [
                                 ft.Text(recent.get("nom") or os.path.basename(chemin), size=13,

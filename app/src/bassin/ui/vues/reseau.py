@@ -57,7 +57,7 @@ def _tuile_minimum(valeur, decimales, libelle, unite, couleur, icone, autre_orga
 def _intertitre(texte: str, icone: str, detail: str) -> ft.Control:
     """Titre d'un des deux blocs d'une carte : dimensionnement, ouvrage projeté."""
     return ft.Row(
-        [ft.Icon(icone, size=18, color=theme.BLEU),
+        [ft.Icon(icone, size=18, color=ft.Colors.PRIMARY),
          ft.Column([ft.Text(texte, size=13.5, weight=ft.FontWeight.W_700),
                     ft.Text(detail, size=11.5, color=theme.GRIS, no_wrap=False)],
                    spacing=0, expand=True, tight=True)],
@@ -415,7 +415,7 @@ class VueReseau(Vue):
         if self.dim and not ouvrage.existant:
             # L'ouvrage minimal est plein par définition : la couleur « limite »
             # serait un faux signal.
-            couleur = theme.BLEU
+            couleur = ft.Colors.PRIMARY
         courant = ouvrage.id == etat.systeme.ouvrage_courant
         # Sur téléphone, quatre commandes à droite du titre ne laissaient au nom
         # qu'une colonne de quelques caractères : ils passent sous le titre.

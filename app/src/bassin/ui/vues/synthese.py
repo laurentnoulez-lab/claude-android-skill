@@ -63,7 +63,7 @@ class VueSynthese(Vue):
         return ft.Column(
             [
                 ft.Text(schema.sous_titre, size=12.5, weight=ft.FontWeight.W_600,
-                        color=theme.BLEU, no_wrap=False),
+                        color=ft.Colors.PRIMARY, no_wrap=False),
                 indication_clic(),
                 schema_flet.construire(schema, self._echelle, self._ouvrir_debits),
                 schema_flet.legende(),

@@ -245,7 +245,7 @@ class VueDimensionnement(Vue):
     def _carte_scenario(self, cle: str) -> ft.Control:
         res = self.etat.resultats[cle]
         actif = cle == self.etat.scenario_principal
-        couleur = theme.BLEU if res.conforme else theme.ROUGE
+        couleur = ft.Colors.PRIMARY if res.conforme else theme.ROUGE
 
         def choisir(_=None) -> None:
             self.etat.scenario_principal = cle
@@ -276,7 +276,7 @@ class VueDimensionnement(Vue):
                             ft.Text(LIBELLES_SCENARIOS[cle], size=13, weight=ft.FontWeight.W_700,
                                     expand=True, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
                             ft.Icon(ft.Icons.CHECK_CIRCLE if actif else ft.Icons.RADIO_BUTTON_UNCHECKED,
-                                    color=theme.BLEU if actif else theme.GRIS, size=18),
+                                    color=ft.Colors.PRIMARY if actif else theme.GRIS, size=18),
                         ],
                         spacing=8,
                     ),
@@ -356,7 +356,7 @@ class VueDimensionnement(Vue):
                              col={"xs": 12, "sm": 6, "md": 3}),
                 ft.Container(theme.tuile(
                     theme.nombre(res.volume_au_dessus_ajutage_m3, 1),
-                    "Volume au-dessus de l'ajutage", "m³", theme.BLEU_FONCE, ft.Icons.STAIRS,
+                    "Volume au-dessus de l'ajutage", "m³", ft.Colors.PRIMARY, ft.Icons.STAIRS,
                     f"volume mort sous l'axe : {theme.nombre(res.volume_sous_ajutage_m3, 1)} m³"),
                     col={"xs": 12, "sm": 6, "md": 3})
                 if self.etat.scenario_principal == SCENARIO_SEUIL else
