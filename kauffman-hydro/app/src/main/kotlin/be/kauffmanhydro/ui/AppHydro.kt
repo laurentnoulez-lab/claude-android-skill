@@ -57,6 +57,8 @@ object Routes {
     const val NOUVELLE = "saisie"
     const val DETAIL = "mesure/{id}"
     const val ZEROS = "zeros"
+    /** Motif de la route Zéros : `nouveau=REGLE` ouvre directement la création, `depuis` pré-remplit la date de validité. */
+    const val ZEROS_ARGS = "zeros?nouveau={nouveau}&depuis={depuis}"
     const val STATIONS = "stations"
     const val EXPORT = "export"
     const val JOURNAL = "journal"
@@ -65,6 +67,7 @@ object Routes {
 
     fun detail(id: String) = "mesure/$id"
     fun modifier(id: String) = "saisie?id=$id"
+    fun nouveauZeroRegle(depuis: Long) = "zeros?nouveau=REGLE&depuis=$depuis"
 }
 
 private data class Onglet(val route: String, val libelle: String, val icone: ImageVector)
@@ -92,6 +95,7 @@ private fun titre(route: String?): String = when (route) {
     Routes.COUVERTURE -> "Couverture des niveaux"
     Routes.SAISIE -> "Mesure"
     Routes.DETAIL -> "Détail de la mesure"
+    Routes.ZEROS_ARGS -> "Zéros (règle et stations)"
     else -> MENU.firstOrNull { it.first == route }?.second ?: "Hydro Kauffman"
 }
 
@@ -170,14 +174,27 @@ fun AppHydro(destinationDemandee: String?, onDestinationTraitee: () -> Unit, nav
                 RouteSaisie(
                     idMesure = e.arguments?.getString("id"),
                     onTermine = { id -> nav.navigate(Routes.detail(id)) { popUpTo(Routes.SAISIE) { inclusive = true } } },
-                    onZeros = { nav.navigate(Routes.ZEROS) },
+                    onZeros = { instant -> nav.navigate(Routes.nouveauZeroRegle(instant)) },
                 )
             }
             composable(Routes.DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 val id = e.arguments?.getString("id") ?: return@composable
                 RouteDetailMesure(id, onModifier = { nav.navigate(Routes.modifier(id)) }, onSupprimee = { nav.popBackStack() })
             }
-            composable(Routes.ZEROS) { RouteZeros() }
+            composable(
+                Routes.ZEROS_ARGS,
+                arguments = listOf(
+                    navArgument("nouveau") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("depuis") { type = NavType.LongType; defaultValue = -1L },
+                ),
+            ) { e ->
+                val depuis = e.arguments?.getLong("depuis")?.takeIf { it >= 0 }
+                RouteZeros(
+                    nouveauRegle = e.arguments?.getString("nouveau") == "REGLE",
+                    depuis = depuis,
+                    onCreeDepuisMesure = { nav.popBackStack() },
+                )
+            }
             composable(Routes.STATIONS) { RouteStations() }
             composable(Routes.EXPORT) { RouteExport() }
             composable(Routes.JOURNAL) { RouteJournal() }

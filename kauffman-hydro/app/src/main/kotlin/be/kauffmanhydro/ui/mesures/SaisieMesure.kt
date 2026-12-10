@@ -161,6 +161,8 @@ class SaisieVM(private val c: Conteneur, private val idMesure: String?) : ViewMo
                 )
             }
             _etat.update { it.copy(chargee = true, form = form, versions = versions, reglages = r) }
+            // Zéros de la règle observés : une version créée pendant la saisie (bouton « Créer le zéro de la règle ») est prise en compte au retour.
+            c.mesures.zerosRegle.collect { l -> _etat.update { it.copy(versions = l) } }
         }
     }
 
@@ -185,7 +187,8 @@ class SaisieVM(private val c: Conteneur, private val idMesure: String?) : ViewMo
         val erreurs = mutableMapOf<String, String>()
         val altitude = if (f.mode == ModeMesure.ABSOLU) lireChamp(f.altitude, 2, true).also { (_, err) -> err?.let { erreurs["altitude"] = it } }.first else null
         val lecture = if (f.mode == ModeMesure.RELATIF) lireChamp(f.lecture, 2, true).also { (_, err) -> err?.let { erreurs["lecture"] = it } }.first?.let { if (f.negative) -kotlin.math.abs(it) else it } else null
-        if (f.mode == ModeMesure.RELATIF && e.versionUtilisee == null) erreurs["zero"] = "Aucun zéro de règle valable à cette date : créez-en un (menu Zéros) ou passez en mode absolu."
+        if (f.mode == ModeMesure.RELATIF && e.versionUtilisee == null) erreurs["zero"] = if (e.versions.isEmpty()) "Aucun zéro de règle : créez-le (bouton ci-dessus) ou passez en mode absolu."
+            else "Aucun zéro de règle valable le ${Temps.dateHeure(f.instant)} : la première version ne s'applique qu'à partir du ${Temps.dateHeure(e.versions.minOf { it.valideDepuis })}. Choisissez la version avec « Changer », ou supprimez-la et recréez-la avec la bonne date (menu Zéros) si aucune mesure n'y est liée."
         val precision = lireChamp(f.precision, 3, false).also { (_, err) -> err?.let { erreurs["precision"] = it } }.first
         if (f.instant > c.horloge() + 5 * Temps.MINUTE) erreurs["date"] = "La date de mesure est dans le futur."
         if (erreurs.isNotEmpty()) { _etat.update { it.copy(erreurs = erreurs) }; return }
@@ -222,7 +225,7 @@ class SaisieVM(private val c: Conteneur, private val idMesure: String?) : ViewMo
 }
 
 @Composable
-fun RouteSaisie(idMesure: String?, onTermine: (String) -> Unit, onZeros: () -> Unit) {
+fun RouteSaisie(idMesure: String?, onTermine: (String) -> Unit, onZeros: (instantMesure: Long) -> Unit) {
     val vm = vueModele(cle = "saisie-$idMesure") { SaisieVM(it, idMesure) }
     val etat by vm.etat.collectAsStateWithLifecycle()
     LaunchedEffect(etat.enregistreeId) { etat.enregistreeId?.let(onTermine) }
@@ -256,7 +259,7 @@ fun RouteSaisie(idMesure: String?, onTermine: (String) -> Unit, onZeros: () -> U
             else permissionsPosition.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         },
         dossierPhotos = vm.dossierPhotos,
-        onZeros = onZeros,
+        onZeros = { onZeros(etat.form.instant) },
     )
 }
 

@@ -124,10 +124,15 @@ class ZerosVM(private val c: Conteneur) : ViewModel() {
     suspend fun prevoir(cible: CibleZero, instant: Long): PrevisionNouveauZero = c.zeros.preparerNouveau(cible, instant)
     suspend fun plan(cible: CibleZero, versionId: Long, mm: Int): Result<Zeros.PlanCorrection> = runCatching { c.zeros.planCorrection(cible, versionId, mm) }
 
-    fun creer(cible: CibleZero, mm: Int, instant: Long, motif: String, remarque: String, rattacher: Boolean, confirme: Boolean, ok: () -> Unit) = viewModelScope.launch {
+    fun maintenant(): Long = c.horloge()
+
+    fun creer(
+        cible: CibleZero, mm: Int, instant: Long, motif: String, remarque: String, rattacher: Boolean, confirme: Boolean,
+        ok: () -> Unit, erreur: (String) -> Unit,
+    ) = viewModelScope.launch {
         runCatching { c.zeros.creer(cible, mm, instant, motif, remarque, rattacher, confirme) }
             .onSuccess { message.value = "Nouvelle version enregistrée."; ok() }
-            .onFailure { message.value = it.message }
+            .onFailure { erreur(it.message ?: "Erreur") }
     }
 
     fun corriger(cible: CibleZero, plan: Zeros.PlanCorrection, motif: String, ok: () -> Unit) = viewModelScope.launch {
@@ -142,12 +147,13 @@ class ZerosVM(private val c: Conteneur) : ViewModel() {
 }
 
 private sealed interface Dialogue {
-    data class Nouveau(val cible: CibleZero) : Dialogue
+    /** [depuis] : date de validité proposée (heure de la mesure en cours) ; [depuisMesure] : ouvert depuis le formulaire de mesure. */
+    data class Nouveau(val cible: CibleZero, val depuis: Long? = null, val depuisMesure: Boolean = false) : Dialogue
     data class Corriger(val cible: CibleZero, val version: VersionAffichee) : Dialogue
 }
 
 @Composable
-fun RouteZeros() {
+fun RouteZeros(nouveauRegle: Boolean = false, depuis: Long? = null, onCreeDepuisMesure: () -> Unit = {}) {
     val vm = vueModele { ZerosVM(it) }
     val etat by vm.etat.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -157,6 +163,13 @@ fun RouteZeros() {
         return
     }
     var dialogue by remember { mutableStateOf<Dialogue?>(null) }
+    var ouvertureFaite by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(nouveauRegle) {
+        if (nouveauRegle && !ouvertureFaite) {
+            ouvertureFaite = true
+            dialogue = Dialogue.Nouveau(CibleZero.Regle, depuis, depuisMesure = true)
+        }
+    }
     val codes = listOf(e.reglages.stationPrincipale, e.reglages.stationAval)
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = onglet) {
@@ -173,7 +186,9 @@ fun RouteZeros() {
                 else "Zéro d'échelle de la station : cote = zéro + hauteur publiée par le SPW.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Button(onClick = { dialogue = Dialogue.Nouveau(cible) }) { Text("Nouveau zéro (nouvelle version)") }
+            Button(onClick = { dialogue = Dialogue.Nouveau(cible) }) {
+                Text(if (onglet == 0 && versions.isEmpty()) "Créer le zéro de la règle" else "Nouveau zéro (nouvelle version)")
+            }
             if (versions.isEmpty()) Text("Aucune version.")
             versions.forEachIndexed { i, v ->
                 CarteVersion(
@@ -210,7 +225,11 @@ fun RouteZeros() {
         }
     }
     when (val d = dialogue) {
-        is Dialogue.Nouveau -> DialogueNouveau(d.cible, vm, onFermer = { dialogue = null })
+        is Dialogue.Nouveau -> DialogueNouveau(
+            d.cible, vm, d.depuis, d.depuisMesure, premiere = (if (d.cible == CibleZero.Regle) e.regle else e.parStation[d.cible.code].orEmpty()).isEmpty(),
+            onFermer = { dialogue = null },
+            onCree = { dialogue = null; if (d.depuisMesure) onCreeDepuisMesure() },
+        )
         is Dialogue.Corriger -> DialogueCorrection(d.cible, d.version, vm, onFermer = { dialogue = null })
         null -> {}
     }
@@ -240,11 +259,17 @@ private fun CarteVersion(v: VersionAffichee, actuelle: Boolean, station: Boolean
 }
 
 @Composable
-private fun DialogueNouveau(cible: CibleZero, vm: ZerosVM, onFermer: () -> Unit) {
+private fun DialogueNouveau(
+    cible: CibleZero, vm: ZerosVM, depuis: Long?, depuisMesure: Boolean, premiere: Boolean,
+    onFermer: () -> Unit, onCree: () -> Unit,
+) {
+    val initial = remember { Temps.local(depuis ?: vm.maintenant()) }
     var valeur by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now(Temps.ZONE)) }
-    var heure by remember { mutableStateOf(LocalTime.now(Temps.ZONE).withSecond(0).withNano(0)) }
+    var date by remember { mutableStateOf(initial.toLocalDate()) }
+    var heure by remember { mutableStateOf(initial.toLocalTime().withSecond(0).withNano(0)) }
     var motif by remember { mutableStateOf("") }
+    var erreurMotif by remember { mutableStateOf<String?>(null) }
+    var erreurCreation by remember { mutableStateOf<String?>(null) }
     var remarque by remember { mutableStateOf("") }
     var rattacher by remember { mutableStateOf(false) }
     var confirme by remember { mutableStateOf(false) }
@@ -257,13 +282,25 @@ private fun DialogueNouveau(cible: CibleZero, vm: ZerosVM, onFermer: () -> Unit)
         title = { Text(if (cible == CibleZero.Regle) "Nouveau zéro de la règle" else "Nouveau zéro de la station ${cible.code}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Les mesures antérieures conservent leur version.", style = MaterialTheme.typography.bodySmall)
-                ChampMetres(valeur, { valeur = it }, "Altitude du zéro (DNG)", aide = "au mm près, ex. 126,268", erreur = erreur)
+                Text(
+                    if (premiere) "Première version : indiquez la date de pose ou de nivellement. Une mesure antérieure à cette date ne pourra pas utiliser ce zéro."
+                    else "Les mesures antérieures conservent leur version.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                ChampMetres(valeur, { valeur = it; erreur = null }, "Altitude du zéro (DNG)", aide = "au mm près, ex. 126,268", erreur = erreur)
                 Text("Valable à partir du", style = MaterialTheme.typography.labelMedium)
                 ChoixDateHeure(date, heure, { d, h -> date = d; heure = h })
-                OutlinedTextField(motif, { motif = it }, label = { Text(if (cible == CibleZero.Regle) "Motif (ex. règle replacée)" else "Source (ex. fiche SPW)") }, modifier = Modifier.fillMaxWidth())
+                if (depuisMesure && depuis != null) Text("Pré-rempli avec l'heure de la mesure en cours.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    motif, { motif = it; erreurMotif = null },
+                    label = { Text(if (cible == CibleZero.Regle) "Motif (obligatoire), ex. nivellement de la règle" else "Source (obligatoire), ex. fiche SPW") },
+                    isError = erreurMotif != null,
+                    supportingText = erreurMotif?.let { m -> { Text(m) } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(remarque, { remarque = it }, label = { Text("Remarque") }, modifier = Modifier.fillMaxWidth())
                 prevision?.erreur?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                erreurCreation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 val n = prevision?.conflits?.size ?: 0
                 if (n > 0) {
                     Text("$n mesure(s) déjà encodée(s) après cette date sont liées à une version antérieure.", color = CouleursHydro.alerte)
@@ -282,7 +319,11 @@ private fun DialogueNouveau(cible: CibleZero, vm: ZerosVM, onFermer: () -> Unit)
             TextButton(onClick = {
                 val (mm, err) = lireChamp(valeur, 3, true)
                 erreur = err
-                if (mm != null) vm.creer(cible, mm, instant, motif, remarque, rattacher, confirme, onFermer)
+                erreurMotif = if (motif.isBlank()) "Obligatoire : indiquez le motif ou la source de cette version." else null
+                erreurCreation = null
+                if (mm != null && erreurMotif == null) {
+                    vm.creer(cible, mm, instant, motif, remarque, rattacher, confirme, ok = onCree, erreur = { erreurCreation = it })
+                }
             }) { Text("Créer") }
         },
         dismissButton = { TextButton(onClick = onFermer) { Text("Annuler") } },

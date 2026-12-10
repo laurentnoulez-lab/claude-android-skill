@@ -128,7 +128,11 @@ La photo passe par l'application Appareil photo du téléphone : aucune permissi
 
 1. **Première collecte** : elle télécharge les 7 derniers jours des deux stations, en quelques secondes. Le rattrapage de l'historique se poursuit ensuite en arrière-plan, par blocs. L'historique de 6651 remonte à 1974 : il faut donc plusieurs passages. L'avancement est visible dans *Stations, collectes, anomalies*.
 2. **Zéro de la station 6651** : initialisé avec le zéro publié par le SPW (126,268 m au moment du développement), avec le statut « à confirmer ». Une fois le rattachement au DNG confirmé (auprès du gestionnaire), marquez-le comme confirmé dans *Zéros*. S'il change, créez une nouvelle version.
-3. **Zéro de la règle** : créez-le dans *Zéros* avant la première mesure en mode relatif (altitude DNG du zéro de la règle, date de validité, motif ou source).
+3. **Zéro de la règle** : nécessaire pour toute mesure en mode relatif. Deux façons de le créer :
+   - depuis le formulaire de mesure : mode « Relatif (règle) » › **Créer le zéro de la règle**. La date de validité est pré-remplie avec l'heure de la mesure en cours ; après création, vous revenez au formulaire, la version v1 déjà sélectionnée ;
+   - depuis menu ⋮ › *Zéros* › onglet *Règle* › **Créer le zéro de la règle**.
+
+   Champs : altitude DNG du zéro (au mm), date et heure de validité, **motif obligatoire** (ex. « nivellement de la règle »), remarque facultative. Une mesure antérieure à la date de validité ne peut pas utiliser ce zéro : choisissez la date de pose ou de nivellement.
 4. **Réglages** (menu ⋮ › Réglages) :
 
 | Réglage | Valeur par défaut |
@@ -295,6 +299,7 @@ Pour aller plus loin, consultez dontkillmyapp.com, un site communautaire non off
   - `MesuresZerosTest` : modes absolu et relatif, nouveau zéro sans effet rétroactif, correction limitée aux mesures liées, zéro de station, interpolation, mesure en attente complétée plus tard, exclusion des exemples.
   - `SauvegardeTest` : aller-retour complet, archive altérée refusée, export Excel.
   - `EcransTest` : parcours des 12 écrans, ouverture depuis le raccourci du widget.
+  - `ZeroRegleParcoursTest` : première mesure relative sans zéro de règle (création depuis le formulaire, retour, enregistrement) ; motif obligatoire signalé dans la fenêtre de création.
 
 ### Options
 
