@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hydro Kauffman</string>
+    <string name="widget_description">Cotes des stations, courbe 48 h et indicateur « à mesurer ».</string>
+</resources>

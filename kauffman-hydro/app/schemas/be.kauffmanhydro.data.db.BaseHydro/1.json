@@ -1,0 +1,744 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "eeacef38cad608fb912cc64aa5c03d72",
+    "entities": [
+      {
+        "tableName": "station",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`code` TEXT NOT NULL, `nom` TEXT NOT NULL, `riviere` TEXT NOT NULL, `role` TEXT NOT NULL, `tsHauteur` TEXT, `tsDebit` TEXT, `zeroPublieMm` INTEGER, `zeroPublieDepuis` INTEGER, `debutHauteur` INTEGER, `majLe` INTEGER NOT NULL, PRIMARY KEY(`code`))",
+        "fields": [
+          {
+            "fieldPath": "code",
+            "columnName": "code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nom",
+            "columnName": "nom",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "riviere",
+            "columnName": "riviere",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tsHauteur",
+            "columnName": "tsHauteur",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tsDebit",
+            "columnName": "tsDebit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "zeroPublieMm",
+            "columnName": "zeroPublieMm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "zeroPublieDepuis",
+            "columnName": "zeroPublieDepuis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "debutHauteur",
+            "columnName": "debutHauteur",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "majLe",
+            "columnName": "majLe",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "code"
+          ]
+        }
+      },
+      {
+        "tableName": "station_zero",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `station` TEXT NOT NULL, `valeurMm` INTEGER NOT NULL, `valeurOrigineMm` INTEGER NOT NULL, `valideDepuis` INTEGER NOT NULL, `source` TEXT NOT NULL, `statut` TEXT NOT NULL, `remarque` TEXT NOT NULL, `creeLe` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "station",
+            "columnName": "station",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valeurMm",
+            "columnName": "valeurMm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valeurOrigineMm",
+            "columnName": "valeurOrigineMm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valideDepuis",
+            "columnName": "valideDepuis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "statut",
+            "columnName": "statut",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remarque",
+            "columnName": "remarque",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "creeLe",
+            "columnName": "creeLe",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_station_zero_station",
+            "unique": false,
+            "columnNames": [
+              "station"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_station_zero_station` ON `${TABLE_NAME}` (`station`)"
+          }
+        ]
+      },
+      {
+        "tableName": "station_valeur",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`serie` TEXT NOT NULL, `t` INTEGER NOT NULL, `valeur` REAL, `qualite` INTEGER, `pasS` INTEGER NOT NULL, PRIMARY KEY(`serie`, `t`))",
+        "fields": [
+          {
+            "fieldPath": "serie",
+            "columnName": "serie",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "t",
+            "columnName": "t",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valeur",
+            "columnName": "valeur",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "qualite",
+            "columnName": "qualite",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pasS",
+            "columnName": "pasS",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "serie",
+            "t"
+          ]
+        }
+      },
+      {
+        "tableName": "anomalie",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serie` TEXT, `type` TEXT NOT NULL, `debut` INTEGER NOT NULL, `fin` INTEGER NOT NULL, `detail` TEXT NOT NULL, `detecteeLe` INTEGER NOT NULL, `statut` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "serie",
+            "columnName": "serie",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "debut",
+            "columnName": "debut",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fin",
+            "columnName": "fin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detail",
+            "columnName": "detail",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detecteeLe",
+            "columnName": "detecteeLe",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "statut",
+            "columnName": "statut",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_anomalie_statut",
+            "unique": false,
+            "columnNames": [
+              "statut"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_anomalie_statut` ON `${TABLE_NAME}` (`statut`)"
+          },
+          {
+            "name": "index_anomalie_serie",
+            "unique": false,
+            "columnNames": [
+              "serie"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_anomalie_serie` ON `${TABLE_NAME}` (`serie`)"
+          }
+        ]
+      },
+      {
+        "tableName": "collecte",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `debut` INTEGER NOT NULL, `fin` INTEGER NOT NULL, `type` TEXT NOT NULL, `succes` INTEGER NOT NULL, `nbValeurs` INTEGER NOT NULL, `message` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "debut",
+            "columnName": "debut",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fin",
+            "columnName": "fin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "succes",
+            "columnName": "succes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nbValeurs",
+            "columnName": "nbValeurs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "message",
+            "columnName": "message",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_collecte_debut",
+            "unique": false,
+            "columnNames": [
+              "debut"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_collecte_debut` ON `${TABLE_NAME}` (`debut`)"
+          }
+        ]
+      },
+      {
+        "tableName": "regle_zero",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `valeurMm` INTEGER NOT NULL, `valeurOrigineMm` INTEGER NOT NULL, `valideDepuis` INTEGER NOT NULL, `motif` TEXT NOT NULL, `remarque` TEXT NOT NULL, `creeLe` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valeurMm",
+            "columnName": "valeurMm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valeurOrigineMm",
+            "columnName": "valeurOrigineMm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valideDepuis",
+            "columnName": "valideDepuis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "motif",
+            "columnName": "motif",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remarque",
+            "columnName": "remarque",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "creeLe",
+            "columnName": "creeLe",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "zero_correction",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cible` TEXT NOT NULL, `versionId` INTEGER NOT NULL, `ancienneMm` INTEGER NOT NULL, `nouvelleMm` INTEGER NOT NULL, `motif` TEXT NOT NULL, `corrigeeLe` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cible",
+            "columnName": "cible",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "versionId",
+            "columnName": "versionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ancienneMm",
+            "columnName": "ancienneMm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nouvelleMm",
+            "columnName": "nouvelleMm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "motif",
+            "columnName": "motif",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "corrigeeLe",
+            "columnName": "corrigeeLe",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "correction_impact",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`correctionId` INTEGER NOT NULL, `mesureId` TEXT NOT NULL, `avantMm` INTEGER NOT NULL, `apresMm` INTEGER NOT NULL, PRIMARY KEY(`correctionId`, `mesureId`))",
+        "fields": [
+          {
+            "fieldPath": "correctionId",
+            "columnName": "correctionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mesureId",
+            "columnName": "mesureId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "avantMm",
+            "columnName": "avantMm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "apresMm",
+            "columnName": "apresMm",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "correctionId",
+            "mesureId"
+          ]
+        }
+      },
+      {
+        "tableName": "mesure",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `instant` INTEGER NOT NULL, `encodeeLe` INTEGER NOT NULL, `modifieeLe` INTEGER NOT NULL, `mode` TEXT NOT NULL, `altitudeSaisieMm` INTEGER, `lectureMm` INTEGER, `zeroVersionId` INTEGER, `precisionMm` INTEGER, `operateur` TEXT NOT NULL, `remarque` TEXT NOT NULL, `photo` TEXT, `latitude` REAL, `longitude` REAL, `precisionPositionM` REAL, `exemple` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "instant",
+            "columnName": "instant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "encodeeLe",
+            "columnName": "encodeeLe",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modifieeLe",
+            "columnName": "modifieeLe",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mode",
+            "columnName": "mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "altitudeSaisieMm",
+            "columnName": "altitudeSaisieMm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lectureMm",
+            "columnName": "lectureMm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "zeroVersionId",
+            "columnName": "zeroVersionId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "precisionMm",
+            "columnName": "precisionMm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "operateur",
+            "columnName": "operateur",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remarque",
+            "columnName": "remarque",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photo",
+            "columnName": "photo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "precisionPositionM",
+            "columnName": "precisionPositionM",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "exemple",
+            "columnName": "exemple",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_mesure_instant",
+            "unique": false,
+            "columnNames": [
+              "instant"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_mesure_instant` ON `${TABLE_NAME}` (`instant`)"
+          }
+        ]
+      },
+      {
+        "tableName": "mesure_station",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mesureId` TEXT NOT NULL, `statut` TEXT NOT NULL, `hauteurMm` INTEGER, `zeroStationId` INTEGER, `tAvant` INTEGER, `tApres` INTEGER, `ecartMs` INTEGER, `avertissementEcart` INTEGER NOT NULL, `tendance` TEXT NOT NULL, `variationMmH` REAL, `hauteurAvalMm` INTEGER, `zeroAvalId` INTEGER, `debitAval` REAL, `valide` INTEGER NOT NULL, `calculeeLe` INTEGER NOT NULL, PRIMARY KEY(`mesureId`))",
+        "fields": [
+          {
+            "fieldPath": "mesureId",
+            "columnName": "mesureId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "statut",
+            "columnName": "statut",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hauteurMm",
+            "columnName": "hauteurMm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "zeroStationId",
+            "columnName": "zeroStationId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tAvant",
+            "columnName": "tAvant",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tApres",
+            "columnName": "tApres",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ecartMs",
+            "columnName": "ecartMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "avertissementEcart",
+            "columnName": "avertissementEcart",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tendance",
+            "columnName": "tendance",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "variationMmH",
+            "columnName": "variationMmH",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "hauteurAvalMm",
+            "columnName": "hauteurAvalMm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "zeroAvalId",
+            "columnName": "zeroAvalId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "debitAval",
+            "columnName": "debitAval",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "valide",
+            "columnName": "valide",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calculeeLe",
+            "columnName": "calculeeLe",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "mesureId"
+          ]
+        }
+      },
+      {
+        "tableName": "journal",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `instant` INTEGER NOT NULL, `type` TEXT NOT NULL, `objet` TEXT NOT NULL, `detail` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "instant",
+            "columnName": "instant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "objet",
+            "columnName": "objet",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detail",
+            "columnName": "detail",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_journal_instant",
+            "unique": false,
+            "columnNames": [
+              "instant"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_journal_instant` ON `${TABLE_NAME}` (`instant`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'eeacef38cad608fb912cc64aa5c03d72')"
+    ]
+  }
+}
