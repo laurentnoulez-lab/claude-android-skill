@@ -155,6 +155,7 @@
         <item quantity="other">%d exercices</item>
     </plurals>
     <string name="workout_already_running">Une séance est déjà en cours : reprise.</string>
+    <string name="session_empty">Cette séance ne contient aucun exercice.</string>
     <string name="session_not_found">Séance introuvable.</string>
 
     <!-- Éditeur de séance -->
@@ -388,6 +389,8 @@
     <string name="stats_kpi_records">Records (période)</string>
     <string name="stats_weight">Poids corporel</string>
     <string name="stats_moving_average">Moyenne mobile (7 mesures)</string>
+    <string name="stats_moving_average_legend">Trait pointillé : moyenne mobile (7 mesures)</string>
+    <string name="stats_open_exercise">Ouvrir la fiche de l\'exercice</string>
     <string name="stats_bmi">IMC</string>
     <string name="stats_workouts">Entraînements</string>
     <string name="stats_per_month">Par mois</string>

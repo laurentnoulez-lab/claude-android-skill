@@ -24,6 +24,8 @@ import javax.inject.Inject
 sealed interface StartWorkoutResult {
     data class Started(val workoutId: Long) : StartWorkoutResult
     data class AlreadyInProgress(val workoutId: Long) : StartWorkoutResult
+    /** La séance ne contient aucun exercice : rien à démarrer. */
+    data object SessionEmpty : StartWorkoutResult
     data object SessionNotFound : StartWorkoutResult
 }
 
@@ -54,7 +56,9 @@ class StartWorkoutUseCase @Inject constructor(
         val settings = settingsRepository.current()
         val engine = ProgressionEngine(settings.toProgressionConfig())
 
-        val plans = programDao.getSessionExercises(sessionId).map { se ->
+        val sessionExercises = programDao.getSessionExercises(sessionId)
+        if (sessionExercises.isEmpty()) return StartWorkoutResult.SessionEmpty
+        val plans = sessionExercises.map { se ->
             val performances = workoutDao.getPerformances(se.exercise.id)
             val sameSession = performances.filter { it.workoutSessionId == sessionId }
             val history = sameSession.ifEmpty { performances }

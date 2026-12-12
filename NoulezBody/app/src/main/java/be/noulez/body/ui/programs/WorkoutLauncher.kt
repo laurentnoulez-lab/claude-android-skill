@@ -23,6 +23,7 @@ class WorkoutLauncher(private val startWorkout: StartWorkoutUseCase, private val
                 channel.send(r.workoutId)
             }
             StartWorkoutResult.SessionNotFound -> onMessage(R.string.session_not_found)
+            StartWorkoutResult.SessionEmpty -> onMessage(R.string.session_empty)
         }
     }
 }

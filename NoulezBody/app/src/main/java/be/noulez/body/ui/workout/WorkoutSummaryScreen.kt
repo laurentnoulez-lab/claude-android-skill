@@ -1,5 +1,6 @@
 package be.noulez.body.ui.workout
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -90,7 +91,7 @@ fun WorkoutSummaryScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_logo), stringResource(R.string.cd_logo), Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                Image(painterResource(R.drawable.ic_logo), stringResource(R.string.cd_logo), Modifier.size(48.dp))
                 Spacer(Modifier.size(12.dp))
                 Column {
                     Text(stringResource(R.string.summary_well_done), style = MaterialTheme.typography.headlineSmall)
