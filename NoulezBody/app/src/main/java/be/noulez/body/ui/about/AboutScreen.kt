@@ -51,11 +51,9 @@ fun AboutScreen(onBack: () -> Unit, onChangelog: () -> Unit) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(R.string.about_tagline), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             SectionCard(Modifier.fillMaxWidth()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    LabeledValue(stringResource(R.string.about_version), BuildConfig.VERSION_NAME, Modifier.weight(1f))
-                    LabeledValue(stringResource(R.string.about_version_code), BuildConfig.VERSION_CODE.toString(), Modifier.weight(1f))
-                    LabeledValue(stringResource(R.string.about_build_date), BuildConfig.BUILD_DATE, Modifier.weight(1.2f))
-                }
+                LabeledValue(stringResource(R.string.about_version), BuildConfig.VERSION_NAME)
+                LabeledValue(stringResource(R.string.about_version_code), BuildConfig.VERSION_CODE.toString())
+                LabeledValue(stringResource(R.string.about_build_date), BuildConfig.BUILD_DATE)
             }
             Text(stringResource(R.string.about_privacy), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             FilledTonalButton(onClick = onChangelog, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.about_changelog)) }

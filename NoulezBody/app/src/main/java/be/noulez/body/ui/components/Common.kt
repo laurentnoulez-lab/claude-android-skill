@@ -178,10 +178,12 @@ fun Badge(text: String, modifier: Modifier = Modifier, container: Color = Materi
 
 @Composable
 fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
+    // Pleine largeur, une ligne par donnée. Le libellé garde au moins la moitié de la largeur ;
+    // une valeur longue passe à la ligne au lieu d'écraser le libellé (grande police système).
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+        Text(value, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 

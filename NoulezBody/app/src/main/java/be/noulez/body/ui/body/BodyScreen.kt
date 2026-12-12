@@ -160,10 +160,12 @@ fun BodyScreen(
                 item(key = "latest") { LatestCard(state, f) }
                 item(key = "chart") {
                     val points = state.weights.reversed().map { DatePoint(it.date, it.weightKg) }
-                    TimeLineChart(
-                        title = stringResource(R.string.stats_weight), points = points, valueText = { f.kg(it) },
-                        secondary = WeightDeltaCalculator.movingAverage(points.map { it.value }).mapIndexed { i, v -> DatePoint(points[i].date, v) },
-                    )
+                    SectionCard(title = stringResource(R.string.stats_weight)) {
+                        TimeLineChart(
+                            title = stringResource(R.string.stats_weight), points = points, valueText = { f.kg(it) },
+                            secondary = WeightDeltaCalculator.movingAverage(points.map { it.value }).mapIndexed { i, v -> DatePoint(points[i].date, v) },
+                        )
+                    }
                 }
                 item(key = "history-title") { Text(stringResource(R.string.body_history), style = MaterialTheme.typography.titleMedium) }
                 itemsIndexed(state.weights, key = { _, w -> w.id }) { index, w ->
@@ -202,20 +204,16 @@ private fun ProfileCard(state: BodyState, f: Formatter, onEdit: () -> Unit) {
         title = stringResource(R.string.body_profile),
         trailing = { IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, stringResource(R.string.body_edit_profile)) } },
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            LabeledValue(
-                stringResource(R.string.body_birth_date),
-                p?.birthDate?.let { f.date(it) + (state.age?.let { a -> " (" + pluralStringResource(R.plurals.value_age, a, a) + ")" } ?: "") }
-                    ?: stringResource(R.string.body_not_set),
-                Modifier.weight(1.4f),
-            )
-            LabeledValue(stringResource(R.string.body_sex), p?.sex?.let { stringResource(it.labelRes) } ?: stringResource(R.string.body_not_set), Modifier.weight(1f))
-            LabeledValue(
-                stringResource(R.string.body_height),
-                p?.heightCm?.let { stringResource(R.string.value_cm, f.number(it, 1)) } ?: stringResource(R.string.body_not_set),
-                Modifier.weight(1f),
-            )
-        }
+        LabeledValue(
+            stringResource(R.string.body_birth_date),
+            p?.birthDate?.let { f.date(it) + (state.age?.let { a -> " (" + pluralStringResource(R.plurals.value_age, a, a) + ")" } ?: "") }
+                ?: stringResource(R.string.body_not_set),
+        )
+        LabeledValue(stringResource(R.string.body_sex), p?.sex?.let { stringResource(it.labelRes) } ?: stringResource(R.string.body_not_set))
+        LabeledValue(
+            stringResource(R.string.body_height),
+            p?.heightCm?.let { stringResource(R.string.value_cm, f.number(it, 1)) } ?: stringResource(R.string.body_not_set),
+        )
         if (p?.heightCm == null) {
             Text(stringResource(R.string.body_profile_incomplete), style = MaterialTheme.typography.bodyMedium)
             FilledTonalButton(onClick = onEdit) { Text(stringResource(R.string.body_complete_profile)) }

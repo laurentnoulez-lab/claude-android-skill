@@ -3,6 +3,7 @@ package be.noulez.body.ui.stats
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,13 +59,13 @@ fun StatsScreen(onOpenExercise: (Long) -> Unit, viewModel: StatsViewModel = hilt
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                StatsPeriod.entries.forEachIndexed { i, p ->
-                    SegmentedButton(
+            // Puces passant à la ligne : libellés toujours entiers, même en grande police.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatsPeriod.entries.forEach { p ->
+                    FilterChip(
                         selected = sel.period == p, onClick = { viewModel.setPeriod(p) },
-                        shape = SegmentedButtonDefaults.itemShape(i, StatsPeriod.entries.size),
-                        icon = {},
-                    ) { Text(stringResource(p.labelRes()), maxLines = 1) }
+                        label = { Text(stringResource(p.labelRes()), maxLines = 1, softWrap = false) },
+                    )
                 }
             }
             StatTileRow {
@@ -80,17 +78,22 @@ fun StatsScreen(onOpenExercise: (Long) -> Unit, viewModel: StatsViewModel = hilt
             }
             Text(stringResource(R.string.stats_tap_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            TimeLineChart(
-                title = stringResource(R.string.stats_weight), points = state.weights, valueText = { f.kg(it) },
-                secondary = state.weightAverage,
-            )
-            if (state.weightAverage.size >= 2) {
-                Text(stringResource(R.string.stats_moving_average_legend), style = MaterialTheme.typography.bodySmall)
+            // Titre visible pour chaque graphique (le titre passé au graphique ne sert qu'à TalkBack).
+            SectionCard(title = stringResource(R.string.stats_weight)) {
+                TimeLineChart(
+                    title = stringResource(R.string.stats_weight), points = state.weights, valueText = { f.kg(it) },
+                    secondary = state.weightAverage,
+                )
+                if (state.weightAverage.size >= 2) {
+                    Text(stringResource(R.string.stats_moving_average_legend), style = MaterialTheme.typography.bodySmall)
+                }
             }
             if (state.hasHeight) {
-                TimeLineChart(
-                    title = stringResource(R.string.stats_bmi), points = state.bmi, valueText = { f.fixed1(it) }, bands = bmiChartBands(),
-                )
+                SectionCard(title = stringResource(R.string.stats_bmi)) {
+                    TimeLineChart(
+                        title = stringResource(R.string.stats_bmi), points = state.bmi, valueText = { f.fixed1(it) }, bands = bmiChartBands(),
+                    )
+                }
             }
 
             SectionCard(title = stringResource(R.string.stats_workouts)) {
@@ -127,9 +130,11 @@ fun StatsScreen(onOpenExercise: (Long) -> Unit, viewModel: StatsViewModel = hilt
                 }
             }
 
-            TimeLineChart(
-                title = stringResource(R.string.stats_session_volume), points = state.sessionVolumes, valueText = { f.volume(it) }, decimals = 0,
-            )
+            SectionCard(title = stringResource(R.string.stats_session_volume)) {
+                TimeLineChart(
+                    title = stringResource(R.string.stats_session_volume), points = state.sessionVolumes, valueText = { f.volume(it) }, decimals = 0,
+                )
+            }
 
             SectionCard(title = stringResource(R.string.stats_recent_records)) {
                 if (state.recentRecords.isEmpty()) Text(stringResource(R.string.home_no_records))
