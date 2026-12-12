@@ -1,0 +1,97 @@
+package be.noulez.body.data.repository
+
+import androidx.room.withTransaction
+import be.noulez.body.core.toLocalDate
+import be.noulez.body.data.db.NoulezDatabase
+import be.noulez.body.data.db.dao.WorkoutDao
+import be.noulez.body.data.db.entity.ExerciseLogEntity
+import be.noulez.body.data.db.entity.ExercisePerformanceRow
+import be.noulez.body.data.db.entity.SetLogEntity
+import be.noulez.body.data.db.entity.WorkoutLogEntity
+import be.noulez.body.data.db.entity.WorkoutSummaryRow
+import be.noulez.body.data.db.entity.WorkoutWithExercises
+import be.noulez.body.domain.calc.DoneSet
+import be.noulez.body.domain.calc.ExerciseSession
+import be.noulez.body.domain.model.WorkoutStatus
+import be.noulez.body.domain.progression.Performance
+import be.noulez.body.domain.progression.PerformedSet
+import be.noulez.body.domain.progression.SetTarget
+import kotlinx.coroutines.flow.Flow
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class WorkoutRepository @Inject constructor(
+    private val db: NoulezDatabase,
+    private val workoutDao: WorkoutDao,
+) {
+    fun observeInProgress(): Flow<WorkoutLogEntity?> = workoutDao.observeInProgress()
+    fun observeWorkout(id: Long): Flow<WorkoutWithExercises?> = workoutDao.observeWorkoutFull(id)
+    suspend fun getWorkout(id: Long): WorkoutWithExercises? = workoutDao.getWorkoutFull(id)
+    fun observeHistory(): Flow<List<WorkoutSummaryRow>> = workoutDao.observeHistory()
+    fun observeCompleted(): Flow<List<WorkoutLogEntity>> = workoutDao.observeCompleted()
+    fun observeAllPerformances(): Flow<List<ExercisePerformanceRow>> = workoutDao.observeAllPerformances()
+    fun observePerformances(exerciseId: Long): Flow<List<ExercisePerformanceRow>> = workoutDao.observePerformances(exerciseId)
+    suspend fun getPerformances(exerciseId: Long): List<ExercisePerformanceRow> = workoutDao.getPerformances(exerciseId)
+    suspend fun getPreviousCompletedForSession(sessionId: Long, before: Long) =
+        workoutDao.getPreviousCompletedForSession(sessionId, before)
+
+    suspend fun getSet(id: Long) = workoutDao.getSetLog(id)
+    suspend fun updateSet(set: SetLogEntity) = workoutDao.updateSetLog(set)
+    suspend fun updateSets(sets: List<SetLogEntity>) = workoutDao.updateSetLogs(sets)
+    suspend fun deleteSet(set: SetLogEntity) = workoutDao.deleteSetLog(set)
+    suspend fun insertSet(set: SetLogEntity) = workoutDao.insertSetLog(set)
+    suspend fun updateExerciseLog(log: ExerciseLogEntity) = workoutDao.updateExerciseLog(log)
+    suspend fun getExerciseLog(id: Long) = workoutDao.getExerciseLog(id)
+    suspend fun updateWorkout(workout: WorkoutLogEntity) = workoutDao.updateWorkout(workout)
+
+    suspend fun setRestTaken(setId: Long, seconds: Int) {
+        workoutDao.getSetLog(setId)?.let { workoutDao.updateSetLog(it.copy(restTakenSec = seconds)) }
+    }
+
+    /** Ajoute une série supplémentaire (copie de la dernière) à un exercice en cours. */
+    suspend fun addExtraSet(exerciseLogId: Long) = db.withTransaction {
+        val sets = workoutDao.getSetLogs(exerciseLogId)
+        val last = sets.lastOrNull() ?: return@withTransaction
+        workoutDao.insertSetLog(
+            last.copy(
+                id = 0, position = last.position + 1, completed = false, completedAt = null, restTakenSec = null,
+                isWarmup = false, isProgressed = false, rpe = null,
+                actualWeightKg = last.actualWeightKg ?: last.targetWeightKg,
+                actualReps = last.actualReps ?: last.targetReps,
+                actualDurationSec = last.actualDurationSec ?: last.targetDurationSec,
+            ),
+        )
+    }
+
+    suspend fun finish(workoutId: Long, status: WorkoutStatus, endedAt: Long = System.currentTimeMillis()) {
+        workoutDao.getWorkout(workoutId)?.let { workoutDao.updateWorkout(it.copy(status = status, endedAt = endedAt)) }
+    }
+
+    suspend fun deleteWorkout(workoutId: Long) {
+        workoutDao.getWorkout(workoutId)?.let { workoutDao.deleteWorkout(it) }
+    }
+}
+
+// --- Conversions vers les modèles de calcul du domaine -------------------------------------------
+
+fun SetLogEntity.toDoneSet() = DoneSet(
+    weightKg = actualWeightKg, reps = actualReps, durationSec = actualDurationSec,
+    completed = completed, isWarmup = isWarmup, restTakenSec = restTakenSec,
+)
+
+fun SetLogEntity.toPerformedSet() = PerformedSet(
+    target = SetTarget(targetWeightKg, targetReps, targetDurationSec, restAfterSetSec, isWarmup),
+    actualWeightKg = actualWeightKg, actualReps = actualReps, actualDurationSec = actualDurationSec,
+    completed = completed,
+)
+
+fun ExercisePerformanceRow.toPerformance() = Performance(workoutStartedAt, sortedSets.map { it.toPerformedSet() })
+
+fun ExercisePerformanceRow.toExerciseSession() = ExerciseSession(
+    workoutId = exerciseLog.workoutLogId,
+    date = workoutStartedAt.toLocalDate(),
+    exerciseId = exerciseLog.exerciseId,
+    exerciseName = exerciseLog.exerciseNameSnapshot,
+    sets = sortedSets.map { it.toDoneSet() },
+)
