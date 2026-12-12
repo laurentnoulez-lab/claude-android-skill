@@ -1,5 +1,10 @@
 package be.noulez.body.ui.programs
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
@@ -28,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +67,31 @@ fun ProgramListScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     MessageEffect(viewModel)
+    val context = LocalContext.current
+    val chooserTitle = stringResource(R.string.program_share_chooser)
+    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SHARE_MIME)) { viewModel.saveTo(it) }
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::readImport) }
+    LaunchedEffect(viewModel) {
+        viewModel.shareEvents.collect { e ->
+            when (e) {
+                is ProgramShareEvent.Send -> {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = SHARE_MIME
+                        putExtra(Intent.EXTRA_STREAM, e.uri)
+                        clipData = ClipData.newRawUri("", e.uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    try {
+                        context.startActivity(Intent.createChooser(send, chooserTitle))
+                    } catch (_: ActivityNotFoundException) {
+                        // Aucune application de partage : l'utilisateur peut toujours enregistrer le fichier.
+                    }
+                }
+                is ProgramShareEvent.SaveAs -> saveFile.launch(e.fileName)
+                is ProgramShareEvent.Open -> onOpen(e.programId)
+            }
+        }
+    }
     val copySuffix = stringResource(R.string.program_copy_suffix)
     val haptic = LocalHapticFeedback.current
 
@@ -76,6 +109,10 @@ fun ProgramListScreen(
     Scaffold(
         topBar = {
             NoulezTopBar(stringResource(R.string.programs_title)) {
+                // Fichiers « application/json » ; certains supports transmettent le type générique.
+                IconButton(onClick = { runCatching { openFile.launch(arrayOf(SHARE_MIME, "application/octet-stream", "text/plain")) } }) {
+                    Icon(Icons.Filled.FileOpen, stringResource(R.string.programs_import))
+                }
                 IconButton(onClick = onHistory) { Icon(Icons.Filled.History, stringResource(R.string.action_history)) }
             }
         },
@@ -115,6 +152,7 @@ fun ProgramListScreen(
                         menu = { close ->
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_edit)) }, onClick = { close(); viewModel.edit(p.program) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_duplicate)) }, onClick = { close(); viewModel.duplicate(p.program.id, copySuffix) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = { close(); viewModel.openShare(p.program) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.programs_set_active)) }, onClick = { close(); viewModel.setActive(p.program) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_archive)) }, onClick = { close(); viewModel.setArchived(p.program, true) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { close(); viewModel.delete(p.program) })
@@ -132,6 +170,7 @@ fun ProgramListScreen(
                         menu = { close ->
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_unarchive)) }, onClick = { close(); viewModel.setArchived(p.program, false) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_duplicate)) }, onClick = { close(); viewModel.duplicate(p.program.id, copySuffix) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = { close(); viewModel.openShare(p.program) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { close(); viewModel.delete(p.program) })
                         },
                     )
@@ -147,7 +186,15 @@ fun ProgramListScreen(
             initialName = p.name, initialSecond = p.description, onDismiss = viewModel::dismiss, onSave = viewModel::save,
         )
     }
+    state.sharing?.let { p ->
+        ShareProgramDialog(p, onDismiss = viewModel::dismissShare, onSend = viewModel::send, onSave = viewModel::requestSave)
+    }
+    state.importPreview?.let { preview ->
+        ImportProgramDialog(preview, onDismiss = viewModel::dismissImport, onConfirm = viewModel::confirmImport)
+    }
 }
+
+private const val SHARE_MIME = "application/json"
 
 @Composable
 private fun ProgramCard(

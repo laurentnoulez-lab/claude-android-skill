@@ -130,6 +130,40 @@
     <string name="program_duplicated">Entraînement dupliqué</string>
     <string name="program_copy_suffix">(copie)</string>
     <string name="program_now_active">« %1$s » est l\'entraînement actif</string>
+    <!-- Partage d'un entraînement -->
+    <string name="action_share">Partager</string>
+    <string name="programs_import">Importer un entraînement</string>
+    <string name="program_share_title">Partager « %1$s »</string>
+    <string name="program_share_body">Le fichier contient les séances, les exercices et les séries de cet entraînement. Votre historique et vos données personnelles ne sont pas inclus.</string>
+    <string name="program_share_include_weights">Inclure mes charges cibles</string>
+    <string name="program_share_send">Envoyer à quelqu\'un</string>
+    <string name="program_share_save">Enregistrer dans un fichier</string>
+    <string name="program_share_chooser">Partager l\'entraînement</string>
+    <string name="program_share_saved">Entraînement enregistré dans le fichier</string>
+    <string name="program_share_failed">Échec de la création du fichier</string>
+    <string name="program_imported_suffix">(importé)</string>
+    <string name="program_import_title">Importer cet entraînement ?</string>
+    <string name="program_import_no_weights">Charges cibles non transmises par l\'expéditeur : complétez-les dans l\'éditeur de séance.</string>
+    <string name="program_import_reused">Déjà dans votre registre (réutilisés) : %1$s</string>
+    <string name="program_import_new">Ajoutés à votre registre : %1$s</string>
+    <string name="program_import_confirm">Importer</string>
+    <string name="program_imported">Entraînement « %1$s » importé</string>
+    <string name="program_import_error_read">Impossible de lire le fichier.</string>
+    <string name="program_import_error_not_json">Le fichier n\'est pas un fichier JSON valide.</string>
+    <string name="program_import_error_format">Ce fichier n\'est pas un entraînement NoulezBody.</string>
+    <string name="program_import_error_newer">Entraînement créé avec une version plus récente de l\'application : mettez l\'application à jour.</string>
+    <string name="program_import_error_invalid">Fichier d\'entraînement incomplet ou incohérent : rien n\'a été importé.</string>
+    <string name="program_import_error_too_large">Fichier trop volumineux pour un entraînement.</string>
+    <plurals name="program_import_summary">
+        <item quantity="one">%1$d séance · %2$s</item>
+        <item quantity="many">%1$d séances · %2$s</item>
+        <item quantity="other">%1$d séances · %2$s</item>
+    </plurals>
+    <plurals name="program_import_sets">
+        <item quantity="one">%1$d série</item>
+        <item quantity="many">%1$d séries</item>
+        <item quantity="other">%1$d séries</item>
+    </plurals>
     <plurals name="set_count">
         <item quantity="one">%1$d série</item>
         <item quantity="many">%1$d séries</item>

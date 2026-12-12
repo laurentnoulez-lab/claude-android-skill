@@ -1,22 +1,29 @@
 package be.noulez.body
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import be.noulez.body.data.share.IncomingShare
 import be.noulez.body.domain.model.AppSettings
 import be.noulez.body.ui.MainViewModel
 import be.noulez.body.ui.navigation.NoulezApp
 import be.noulez.body.ui.theme.NoulezTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
+
+    @Inject lateinit var incomingShare: IncomingShare
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -24,12 +31,30 @@ class MainActivity : ComponentActivity() {
         // L'écran de démarrage reste affiché jusqu'au chargement des réglages (évite un flash de thème).
         splash.setKeepOnScreenCondition { viewModel.settings.value == null }
         enableEdgeToEdge()
+        // Une recréation (rotation…) ne doit pas relancer l'import d'un fichier déjà traité.
+        if (savedInstanceState == null) handleIncoming(intent)
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val incoming by incomingShare.uri.collectAsStateWithLifecycle()
             val s = settings ?: AppSettings()
             NoulezTheme(themeMode = s.themeMode, dynamicColor = s.dynamicColor) {
-                NoulezApp()
+                NoulezApp(hasIncomingFile = incoming != null)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncoming(intent)
+    }
+
+    /** Fichier d'entraînement ouvert ou partagé depuis une autre application. */
+    private fun handleIncoming(intent: Intent?) {
+        val uri = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        } ?: return
+        incomingShare.offer(uri)
     }
 }
