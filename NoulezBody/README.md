@@ -1,0 +1,158 @@
+# NoulezBody
+
+Application Android personnelle, **100 % hors ligne**, pour :
+
+1. **planifier et suivre ses entraînements de musculation** (programmes, séances, séries,
+   minuteur de repos, historique, suggestions de progression) ;
+2. **suivre son poids et son IMC** (pesées datées, écarts, catégories OMS, graphiques).
+
+Toutes les données restent sur le téléphone : l'application ne demande **pas** l'accès à Internet.
+
+| Éditeur de séance | Séance en cours | Minuteur de repos | Récapitulatif | Historique |
+|---|---|---|---|---|
+| ![](docs/captures/02-editeur-seance.png) | ![](docs/captures/03-seance-en-cours.png) | ![](docs/captures/04-repos.png) | ![](docs/captures/05-recapitulatif.png) | ![](docs/captures/06-historique.png) |
+
+*Captures produites automatiquement par les tests UI (petit écran de 320 × 470 dp).*
+
+---
+
+## Fonctionnalités
+
+- **Registre d'exercices** réutilisables (36 fournis au départ) : recherche, filtres, archivage.
+- **Entraînements → séances → exercices → séries** préparés à l'avance : poids × répétitions ou
+  durée, repos (60 s par défaut), duplication, glisser-déposer.
+- **Séance en cours** utilisable d'une main :
+  - validation d'une série d'un tapotement ;
+  - minuteur de repos automatique qui fonctionne écran éteint (notification, vibration) ;
+  - performances précédentes affichées ;
+  - ajout, saut ou remplacement d'un exercice.
+- **Suggestions de progression** (« double progression ») : une seule variable progresse à la
+  fois, toujours avec une justification.
+- **Historique** en liste et en calendrier, modifiable après coup.
+- **Suivi corporel** : profil, pesées, IMC et catégorie OMS, écarts depuis la mesure précédente.
+- **Statistiques** : poids, IMC, séances par mois, performances par exercice, 1RM estimé (Epley).
+- **Export / import** JSON complet ; export CSV compatible Excel.
+
+Le détail figure dans [CHANGELOG.md](CHANGELOG.md). Les choix techniques et les hypothèses sont
+dans [PROGRESS.md](PROGRESS.md).
+
+---
+
+## Installer l'application sur le téléphone
+
+Fichier à installer : `release/NoulezBody-v1.0.0-2026-12-12.apk` (Android 8.0 ou plus récent).
+
+1. Copier l'APK sur le téléphone (câble USB, Google Drive, e-mail à soi-même…).
+2. Ouvrir le fichier depuis l'application **Fichiers** (ou depuis l'application qui l'a reçu).
+3. Si Android bloque l'installation, autoriser la source quand il le propose :
+   **Paramètres → Applications → Accès spécial → Installer des applications inconnues →**
+   choisir l'application utilisée (Fichiers, Drive, Chrome…) **→ Autoriser**.
+   L'intitulé exact varie selon la marque du téléphone.
+4. Revenir au fichier et appuyer sur **Installer**.
+5. Play Protect peut afficher « Application non reconnue » : l'application n'est pas publiée sur
+   le Play Store. Choisir **Plus de détails → Installer quand même**.
+6. Au premier démarrage d'une séance, accepter les **notifications**. Elles servent au minuteur
+   de repos quand l'écran est éteint.
+
+> Conseil : après l'installation, retirer l'autorisation « Installer des applications inconnues »
+> accordée à l'étape 3.
+
+---
+
+## Sauvegarder et restaurer les données
+
+| Méthode | Contenu | Quand l'utiliser |
+|---|---|---|
+| **Export JSON** (Réglages → Données) | Toutes les données : exercices, entraînements, historique, pesées, profil | Régulièrement, et **avant tout changement de téléphone** |
+| **Sauvegarde automatique Android** | Base de données et réglages, via le compte Google du téléphone | Filet de sécurité, sans intervention |
+| **Export CSV** | Historique des séries ou des pesées (Excel : « ; », virgule décimale) | Analyse dans un tableur. **Ne peut pas être réimporté.** |
+
+**Restaurer** : Réglages → Données → *Importer une sauvegarde (JSON)*. L'application affiche le
+contenu du fichier et demande confirmation. **Toutes les données actuelles sont alors remplacées.**
+
+Le fichier est d'abord contrôlé (format, version, cohérence des références). En cas d'erreur,
+rien n'est modifié.
+
+---
+
+## Compiler le projet
+
+Prérequis :
+- JDK 21 ;
+- Android SDK avec la plateforme `android-37` (minor 2) et les build-tools récents ;
+- un fichier `local.properties` contenant `sdk.dir=…`, ou la variable `ANDROID_HOME`.
+
+Le Gradle Wrapper télécharge Gradle 9.9.4.
+
+```bash
+cd NoulezBody
+./gradlew test            # tests unitaires, Room et UI (Robolectric, sans émulateur)
+./gradlew lint            # analyse Android Lint
+./gradlew assembleDebug   # APK de debug : app/build/outputs/apk/debug/
+./gradlew assembleRelease # APK signé et minifié, copié dans release/
+```
+
+### Signature de la version release
+
+La clé de signature **n'est pas dans le dépôt**. Pour signer, créer à la racine de `NoulezBody/`
+un fichier `keystore.properties`, exclu de git par `.gitignore` :
+
+```properties
+storeFile=/chemin/absolu/vers/noulezbody-release.jks
+storePassword=…
+keyAlias=noulezbody
+keyPassword=…
+```
+
+Sans ce fichier, `assembleRelease` produit un APK release **non signé**, qui ne peut pas être
+installé.
+
+> ⚠️ **Sauvegarder le keystore et son mot de passe** (gestionnaire de mots de passe et copie
+> hors ligne). Android n'accepte une mise à jour que si elle est signée **avec la même clé**.
+> Perdre la clé oblige à désinstaller l'application, ce qui efface ses données : exporter le
+> JSON d'abord.
+
+Pour générer une nouvelle clé (seulement en cas de perte définitive) :
+
+```bash
+keytool -genkeypair -v -keystore noulezbody-release.jks -storetype PKCS12 \
+  -alias noulezbody -keyalg RSA -keysize 4096 -validity 10950
+```
+
+---
+
+## Publier une nouvelle version
+
+1. Dans `app/build.gradle.kts`, modifier `appVersionName` (versionnement sémantique
+   `MAJEUR.MINEUR.CORRECTIF`) et **incrémenter** `appVersionCode` (entier strictement croissant :
+   Android refuse une mise à jour dont le code n'augmente pas).
+2. Ajouter une section en tête de `CHANGELOG.md`. Elle sera affichée dans l'application
+   (À propos → Journal des modifications).
+3. **Si le schéma de la base change** (entités Room) :
+   - incrémenter `NoulezDatabase.VERSION` ;
+   - écrire la `Migration` correspondante dans `Migrations.kt` ;
+   - compiler : le nouveau schéma est exporté dans `app/schemas/` ; le committer ;
+   - ajouter un test de migration dans `MigrationTest.kt`.
+   
+   Aucune migration destructive n'est configurée. Sans migration, l'application refuse
+   d'ouvrir la base au lieu d'effacer les données.
+4. `./gradlew test lint assembleRelease`. L'APK est écrit dans `release/` sous le nom
+   `NoulezBody-v<version>-<date>.apk`.
+5. Sur le téléphone, installer le nouvel APK **par-dessus** l'ancien, sans désinstaller. Les
+   données sont conservées.
+
+---
+
+## Structure du code
+
+Module unique `:app`, paquet `be.noulez.body` :
+
+| Paquet | Contenu |
+|---|---|
+| `domain` | Modèles, calculs (IMC, 1RM, volume, statistiques), `ProgressionEngine`, cas d'usage |
+| `data` | Room (entités, DAO, migrations, données initiales), DataStore (réglages), repositories, export/import |
+| `di` | Modules Hilt |
+| `timer` | Service de premier plan du minuteur de repos |
+| `ui` | Écrans Compose et ViewModels (MVVM, `StateFlow`), thème, composants, navigation |
+
+Licence : usage personnel.
