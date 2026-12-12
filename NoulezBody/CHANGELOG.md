@@ -2,6 +2,31 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.1.0 — 12/12/2026
+
+### Ajouté
+- **Partage d'entraînements** entre utilisateurs de NoulezBody. Menu d'un entraînement → « Partager » :
+  - « Envoyer à quelqu'un » : feuille de partage Android (WhatsApp, Signal, e-mail, Drive, Bluetooth…) ;
+  - « Enregistrer dans un fichier » : choix de l'emplacement sur le téléphone ;
+  - option « Inclure mes charges cibles » (décochée : seules les répétitions, durées et repos sont transmis).
+- **Import d'un entraînement** :
+  - bouton « Importer un entraînement » de l'écran Entraînements ;
+  - ou ouverture directe du fichier reçu (« Ouvrir avec NoulezBody »).
+  - Un résumé est affiché avant confirmation. Les exercices déjà présents dans le registre sont
+    réutilisés, les autres sont ajoutés. L'entraînement importé s'ouvre ensuite.
+- Le fichier partagé (JSON) contient uniquement le plan : séances, exercices, séries, repos,
+  fourchettes et notes. Il ne contient ni historique, ni pesées, ni profil, ni charge maximale.
+
+### Corrigé
+- **Corps → Profil** : les libellés « Date de naissance », « Sexe » et « Taille » s'affichaient une
+  lettre par ligne (constaté sur téléphone avec une grande taille de police). Une ligne par
+  donnée désormais. Même correction sur l'écran « À propos ».
+- **Statistiques** et **Corps** : les graphiques du poids, de l'IMC et du volume par séance
+  n'avaient pas de titre visible (seul TalkBack le lisait). Ils sont maintenant présentés dans
+  des cartes titrées.
+- **Statistiques** : le sélecteur de période tronquait ses libellés (« 1 », « Tou »…) en grande
+  police. Il est remplacé par des puces qui passent à la ligne si nécessaire.
+
 ## 1.0.0 — 12/12/2026
 
 Première version.

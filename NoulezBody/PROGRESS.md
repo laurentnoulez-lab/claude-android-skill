@@ -1,6 +1,6 @@
 # PROGRESS — NoulezBody
 
-État au 12/12/2026 — version **1.0.0** (versionCode 1).
+État au 12/12/2026 — version **1.1.0** (versionCode 2).
 
 ## 1. Avancement par phase (§ 12 du cahier des charges)
 
@@ -43,6 +43,49 @@
 | Mise à jour (nouveau schéma) sans perte de données | ✅ mécanisme en place (schéma exporté, migrations, pas de migration destructive, test). Aucune migration réelle à ce jour (v1). |
 | APK release installé et fonctionnel sur un smartphone réel | ⚠️ **Non vérifiable ici** : pas d'appareil ni d'émulateur (pas de KVM). À contrôler à l'installation. |
 | Tests et lint au vert | ✅ |
+
+### Évolution 1.1.0 — partage d'entraînements
+
+Demande : enregistrer un entraînement et le partager avec une autre personne équipée de
+l'application, qui peut l'importer.
+
+| Élément | Réalisation |
+|---|---|
+| Format | JSON `noulezbody-program`, `formatVersion` 1 (`data/share/ProgramShareModels.kt`) : plan seul, exercices référencés par nom et décrits dans le fichier |
+| Envoi | Menu d'un entraînement → « Partager » → feuille de partage Android (FileProvider, fichier temporaire du cache, lecture seule) ou « Enregistrer dans un fichier » (sélecteur Android) |
+| Import | Icône « Importer un entraînement » (sélecteur Android) ou « Ouvrir avec NoulezBody » (intent-filters VIEW / SEND), puis résumé et confirmation |
+| Tests | `ProgramShareTest` (7 tests : aller-retour, rapprochement des exercices, conflits de noms, charges exclues, absence de données personnelles, refus des fichiers invalides, nom de fichier) ; `ProgramShareUiTest` (2 tests : feuille de partage, import d'un fichier reçu) |
+
+Hypothèses propres à cette évolution :
+1. **Canal de partage** : fichier transmis par une application tierce (messagerie, e-mail,
+   Drive…). Pas de serveur ni de lien : l'application reste sans accès Internet, comme l'impose
+   le cahier des charges.
+2. **Contenu partagé** : le plan uniquement. Pas d'historique, de pesées, de profil, ni de
+   charge maximale (réglage personnel). Les **charges cibles** sont incluses par défaut, avec
+   une case pour les exclure.
+3. **Rapprochement des exercices** : même nom (casse ignorée) **et** même type de mesure → l'exercice
+   du registre est réutilisé, sans le modifier. Sinon il est créé, suffixé « (importé) » si le
+   nom est pris par un exercice de l'autre type.
+4. **Doublon de nom d'entraînement** : l'import n'écrase jamais rien. Le nouvel entraînement est
+   suffixé « (importé) », puis « (importé) 2 », etc.
+5. **Après import** : l'entraînement s'ouvre. Il devient actif seulement s'il n'y avait aucun
+   entraînement actif, comme à la création.
+6. **Types de fichiers acceptés** : `application/json`, plus `application/octet-stream` et
+   `text/plain` dans le sélecteur, car certaines messageries ne transmettent pas le type JSON.
+   Le contenu est de toute façon vérifié (format, version, bornes) ; taille limitée à environ
+   1 Mo.
+
+### Retour terrain (premier test sur téléphone réel, grande police système)
+
+| Défaut | Cause | Correction | Test de non-régression |
+|---|---|---|---|
+| Profil : libellés affichés une lettre par ligne | Trois paires « libellé – valeur » côte à côte dans une même ligne ; la valeur prenait toute la place | Une ligne par donnée ; le libellé garde au moins la moitié de la largeur (`LabeledValue`) ; idem « À propos » | `LargeFontLayoutTest` (police ×1,3, écran 320 dp) |
+| Graphiques sans titre visible (Statistiques, Corps) | Titre utilisé uniquement comme description TalkBack | Cartes titrées | `LargeFontLayoutTest` |
+| Sélecteur de période tronqué (Statistiques) | Boutons segmentés de largeur fixe | Puces passant à la ligne | capture `police-statistiques` |
+
+Leçon retenue : les tests d'interface couvraient seulement le parcours critique, à la taille de
+police par défaut. `LargeFontLayoutTest` ajoute un contrôle en grande police, avec des captures
+des écrans principaux.
 
 ## 2. Choix techniques et justifications
 
@@ -119,6 +162,12 @@
 - **Taille non historisée** : l'IMC passé est recalculé avec la taille actuelle (hypothèse 9).
 - **Réglages hors export JSON** : seules les données sont exportées. Les réglages (repos,
   incréments, thème…) sont couverts par Auto Backup.
+- **Très petits écrans en très grande police** (320 dp, ×1,3) : le libellé « Entraînements » de la
+  barre inférieure est tronqué, et l'axe des dates des graphiques peut couper le premier
+  libellé. Ce cas ne se produit pas sur un écran de 360 dp ou plus.
+- **Partage** : l'icône « NoulezBody » dans « Ouvrir avec » dépend de l'application qui a reçu
+  le fichier et du type qu'elle annonce. À défaut, utiliser le bouton « Importer un entraînement ».
+  Non testé sur appareil réel (même réserve qu'au § 1).
 - **Pas de widget ni de synchronisation** entre appareils (hors périmètre, application hors
   ligne).
 

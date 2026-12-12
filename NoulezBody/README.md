@@ -31,6 +31,7 @@ Toutes les données restent sur le téléphone : l'application ne demande **pas*
 - **Historique** en liste et en calendrier, modifiable après coup.
 - **Suivi corporel** : profil, pesées, IMC et catégorie OMS, écarts depuis la mesure précédente.
 - **Statistiques** : poids, IMC, séances par mois, performances par exercice, 1RM estimé (Epley).
+- **Partage d'entraînements** avec un autre utilisateur de NoulezBody (envoi ou fichier, puis import).
 - **Export / import** JSON complet ; export CSV compatible Excel.
 
 Le détail figure dans [CHANGELOG.md](CHANGELOG.md). Les choix techniques et les hypothèses sont
@@ -40,7 +41,7 @@ dans [PROGRESS.md](PROGRESS.md).
 
 ## Installer l'application sur le téléphone
 
-Fichier à installer : `release/NoulezBody-v1.0.0-2026-12-12.apk` (Android 8.0 ou plus récent).
+Fichier à installer : `release/NoulezBody-v1.1.0-2026-12-12.apk` (Android 8.0 ou plus récent).
 
 1. Copier l'APK sur le téléphone (câble USB, Google Drive, e-mail à soi-même…).
 2. Ouvrir le fichier depuis l'application **Fichiers** (ou depuis l'application qui l'a reçu).
@@ -56,6 +57,42 @@ Fichier à installer : `release/NoulezBody-v1.0.0-2026-12-12.apk` (Android 8.0 o
 
 > Conseil : après l'installation, retirer l'autorisation « Installer des applications inconnues »
 > accordée à l'étape 3.
+
+---
+
+## Partager un entraînement
+
+**Envoyer** :
+1. Écran *Entraînements* → menu ⋮ de l'entraînement → **Partager**.
+2. Choisir si les charges cibles sont incluses. Les décocher si le destinataire n'a pas le même
+   niveau : il recevra les séries, répétitions, durées et repos, et complétera ses charges.
+3. Choisir l'action :
+   - **Envoyer à quelqu'un** : ouvre la feuille de partage Android (WhatsApp, Signal, e-mail,
+     Drive, Bluetooth…) ;
+   - **Enregistrer dans un fichier** : enregistre `NoulezBody-<nom>.json` à l'emplacement choisi.
+
+**Recevoir** :
+- toucher le fichier reçu et choisir **NoulezBody** (« Ouvrir avec ») ;
+- ou, dans l'application : écran *Entraînements* → icône **Importer un entraînement** → choisir
+  le fichier.
+
+Un résumé s'affiche avant tout enregistrement : nom de l'entraînement, séances, exercices
+réutilisés et exercices ajoutés au registre. Après confirmation, l'entraînement importé s'ouvre.
+
+Règles appliquées à l'import :
+- **Exercices** : un exercice du registre portant le même nom (casse ignorée) et le même type
+  de mesure (répétitions ou durée) est réutilisé. Sinon l'exercice est créé. Si le nom est déjà
+  pris par un exercice de l'autre type de mesure, il est créé avec le suffixe « (importé) ».
+  Les exercices existants ne sont jamais modifiés.
+- **Nom de l'entraînement** : s'il existe déjà, l'entraînement importé reçoit le suffixe
+  « (importé) ». Rien n'est remplacé.
+- **Contrôle du fichier** : format, version, références et bornes des valeurs. Un fichier
+  invalide est refusé, sans aucune écriture.
+- **Contenu du fichier** : uniquement le plan. Ni historique, ni pesées, ni profil, ni charge
+  maximale personnelle.
+
+> L'expéditeur et le destinataire doivent avoir NoulezBody 1.1.0 ou plus récent. Aucun accès
+> Internet n'est nécessaire : l'envoi passe par l'application choisie (messagerie, e-mail…).
 
 ---
 
