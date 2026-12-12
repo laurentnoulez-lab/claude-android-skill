@@ -23,14 +23,10 @@
     <string name="action_close">Fermer</string>
     <string name="action_back">Retour</string>
     <string name="action_more">Plus d\'actions</string>
-    <string name="action_search">Rechercher</string>
-    <string name="action_clear">Effacer</string>
     <string name="action_start">Démarrer</string>
     <string name="action_resume">Reprendre</string>
     <string name="action_replace">Remplacer</string>
-    <string name="action_confirm">Confirmer</string>
     <string name="action_apply">Appliquer</string>
-    <string name="action_reorder">Réorganiser</string>
     <string name="action_done">Terminé</string>
     <string name="action_settings">Réglages</string>
     <string name="action_about">À propos</string>
@@ -47,17 +43,21 @@
     <string name="value_min">%1$d min</string>
     <string name="value_h_min">%1$d h %2$02d min</string>
     <string name="value_min_sec">%1$d min %2$02d s</string>
-    <string name="value_reps">%1$d reps</string>
+    <plurals name="value_reps">
+        <item quantity="one">%1$d rep</item>
+        <item quantity="many">%1$d reps</item>
+        <item quantity="other">%1$d reps</item>
+    </plurals>
     <string name="value_weight_x_reps">%1$s × %2$d</string>
     <string name="value_weight_x_duration">%1$s × %2$d s</string>
     <string name="value_bodyweight">PDC</string>
     <string name="value_bodyweight_plus">PDC + %1$s</string>
     <string name="value_min_signed">%1$s min</string>
-    <string name="value_age">%1$d ans</string>
-    <string name="unit_kg">kg</string>
-    <string name="unit_cm">cm</string>
-    <string name="unit_sec">s</string>
-    <string name="unit_reps">reps</string>
+    <plurals name="value_age">
+        <item quantity="one">%1$d an</item>
+        <item quantity="many">%1$d ans</item>
+        <item quantity="other">%1$d ans</item>
+    </plurals>
 
     <!-- Énumérations -->
     <string name="muscle_chest">Pectoraux</string>
@@ -91,9 +91,7 @@
     <string name="bmi_normal">Corpulence normale</string>
     <string name="bmi_overweight">Surpoids</string>
     <string name="bmi_obese">Obésité</string>
-    <string name="status_completed">Terminée</string>
     <string name="status_abandoned">Abandonnée</string>
-    <string name="status_in_progress">En cours</string>
 
     <!-- Accueil -->
     <string name="home_greeting_morning">Bonjour</string>
@@ -141,7 +139,6 @@
         <item quantity="one">%d séance</item>
         <item quantity="other">%d séances</item>
     </plurals>
-    <string name="sessions_title">Séances</string>
     <string name="sessions_new">Nouvelle séance</string>
     <string name="sessions_empty_title">Aucune séance</string>
     <string name="sessions_empty_body">Ajoutez une séance (ex. « Séance A — Haut du corps »).</string>
@@ -167,7 +164,7 @@
     <string name="editor_warmup_short">Échauff.</string>
     <string name="editor_rest_after">repos %1$s</string>
     <string name="editor_rest_after_exercise">Repos après l\'exercice : %1$s</string>
-    <string name="editor_rep_range">Fourchette : %1$d–%2$d reps</string>
+    <string name="editor_rep_range">Fourchette de reps : %1$d–%2$d</string>
     <string name="editor_duration_range">Fourchette : %1$d–%2$d s</string>
     <string name="editor_add_set">+ Série</string>
     <string name="editor_add_n_sets">+ n séries</string>
@@ -225,9 +222,9 @@
     <string name="exercise_deleted">Exercice « %1$s » supprimé</string>
     <string name="exercise_archived">Exercice « %1$s » archivé</string>
     <string name="exercise_has_history_title">Suppression impossible</string>
-    <string name="exercise_has_history_body">Cet exercice figure dans votre historique (%1$d séances). Il peut être archivé : il disparaîtra des listes de sélection mais l\'historique restera intact.</string>
+    <string name="exercise_has_history_body">Cet exercice figure dans votre historique (séances concernées : %1$d). Il peut être archivé : il disparaîtra des listes de sélection mais l\'historique restera intact.</string>
     <string name="exercise_in_plans_title">Supprimer l\'exercice ?</string>
-    <string name="exercise_in_plans_body">Cet exercice est utilisé dans %1$d séance(s) planifiée(s). Il en sera retiré.</string>
+    <string name="exercise_in_plans_body">Cet exercice est utilisé dans des séances planifiées (nombre : %1$d). Il en sera retiré.</string>
     <string name="exercise_records">Records personnels</string>
     <string name="exercise_record_max">Charge max</string>
     <string name="exercise_record_1rm">Meilleur 1RM estimé</string>
@@ -254,7 +251,6 @@
     <string name="workout_abandon_title">Abandonner la séance ?</string>
     <string name="workout_abandon_body">La séance sera conservée dans l\'historique comme « abandonnée » et ne comptera pas pour la progression.</string>
     <string name="workout_exercise_of">Exercice %1$d / %2$d</string>
-    <string name="workout_targets">Cibles du jour</string>
     <string name="workout_last_time">Dernière fois (%1$s)</string>
     <string name="workout_last_time_none">Première réalisation de cet exercice.</string>
     <string name="workout_record">Record : %1$s</string>
@@ -273,7 +269,6 @@
     <string name="workout_skipped">Exercice sauté</string>
     <string name="workout_replace_exercise">Remplacer ponctuellement</string>
     <string name="workout_replace_impossible">Remplacement impossible : des séries sont déjà validées.</string>
-    <string name="workout_note">Note</string>
     <string name="workout_exercise_note">Note sur l\'exercice</string>
     <string name="workout_workout_note">Note sur la séance</string>
     <string name="workout_next_exercise">Exercice suivant</string>
@@ -289,8 +284,6 @@
     <string name="workout_enter_value">Saisir la valeur</string>
     <string name="workout_rpe">RPE (1–10, optionnel)</string>
     <string name="workout_rpe_value">RPE %1$d</string>
-    <string name="workout_elapsed">Durée : %1$s</string>
-    <string name="workout_not_found">Séance introuvable.</string>
     <string name="workout_next_set">série %1$d</string>
     <string name="workout_notification_permission">Autorisez les notifications pour être averti à la fin du repos, écran éteint.</string>
 
@@ -299,7 +292,7 @@
     <string name="reason_plan_changed">Programme modifié depuis la dernière séance : cibles du programme.</string>
     <string name="reason_consolidate">Séries non réussies la dernière fois (%1$d) → cibles inchangées (consolidation).</string>
     <string name="reason_add_rep">Toutes les séries réussies → +1 rep sur la série %1$d.</string>
-    <string name="reason_add_load">Toutes les séries au maximum → +%1$s, retour à %2$d reps.</string>
+    <string name="reason_add_load">Toutes les séries au maximum → +%1$s, reps cibles ramenées à %2$d.</string>
     <string name="reason_reduce_rest">Charge maximale atteinte → repos réduit à %1$d s.</string>
     <string name="reason_at_maximum">Charge maximale atteinte → cibles maintenues.</string>
     <string name="reason_deload">Deux échecs consécutifs au même niveau → légère décharge de −%1$s.</string>
@@ -335,7 +328,6 @@
     <string name="history_next_month">Mois suivant</string>
     <string name="history_delete_title">Supprimer cette séance ?</string>
     <string name="history_delete_body">La séance et toutes ses séries seront définitivement supprimées de l\'historique.</string>
-    <string name="history_deleted">Séance supprimée</string>
     <string name="history_edit_hint">Touchez une série pour corriger une erreur de saisie.</string>
     <string name="history_edit_set">Corriger la série</string>
     <string name="history_completed">Réalisée</string>
@@ -388,7 +380,6 @@
     <string name="stats_kpi_total">Total</string>
     <string name="stats_kpi_records">Records (période)</string>
     <string name="stats_weight">Poids corporel</string>
-    <string name="stats_moving_average">Moyenne mobile (7 mesures)</string>
     <string name="stats_moving_average_legend">Trait pointillé : moyenne mobile (7 mesures)</string>
     <string name="stats_open_exercise">Ouvrir la fiche de l\'exercice</string>
     <string name="stats_bmi">IMC</string>
@@ -446,17 +437,16 @@
     <string name="settings_import_done">Import réussi : données restaurées</string>
     <string name="settings_import_failed">Échec de l\'import, aucune donnée modifiée</string>
     <string name="settings_import_confirm_title">Remplacer toutes les données ?</string>
-    <string name="settings_import_confirm_body">Sauvegarde du %1$s (version %2$s) : %3$d exercices, %4$d entraînements, %5$d séances réalisées, %6$d pesées.\n\nToutes les données actuelles seront remplacées.</string>
+    <string name="settings_import_confirm_body">Sauvegarde du %1$s (version %2$s) : exercices : %3$d, entraînements : %4$d, séances réalisées : %5$d, pesées : %6$d.\n\nToutes les données actuelles seront remplacées.</string>
     <string name="settings_import_error_not_json">Le fichier n\'est pas un fichier JSON valide.</string>
     <string name="settings_import_error_format">Ce fichier n\'est pas une sauvegarde NoulezBody.</string>
     <string name="settings_import_error_newer_format">Sauvegarde créée par une version plus récente de l\'application : mettez l\'application à jour.</string>
     <string name="settings_import_error_newer_db">Schéma de base plus récent que cette version : mettez l\'application à jour.</string>
     <string name="settings_import_error_inconsistent">Sauvegarde incohérente (références manquantes ou doublons).</string>
-    <string name="settings_seconds_value">%1$d s</string>
 
     <!-- À propos -->
     <string name="about_title">À propos</string>
-    <string name="about_tagline">Planifier, suivre et progresser — 100 % hors ligne.</string>
+    <string name="about_tagline" formatted="false">Planifier, suivre et progresser — 100 % hors ligne.</string>
     <string name="about_version">Version</string>
     <string name="about_version_code">Code de version</string>
     <string name="about_build_date">Date de version</string>
@@ -477,6 +467,5 @@
     <string name="cd_logo">Logo NoulezBody (haltère)</string>
     <string name="cd_completed">Série validée</string>
     <string name="cd_sparkline">Évolution récente du poids</string>
-    <string name="cd_chart">Graphique : %1$s</string>
     <string name="cd_day_with_workout">%1$s, séance réalisée</string>
 </resources>

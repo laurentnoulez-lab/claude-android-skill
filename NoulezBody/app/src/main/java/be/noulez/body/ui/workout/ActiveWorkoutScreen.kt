@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -127,7 +129,7 @@ fun ActiveWorkoutScreen(
     }
 
     // Durée écoulée depuis le début de la séance.
-    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { nowMs = System.currentTimeMillis(); delay(1_000) } }
     var menu by remember { mutableStateOf(false) }
 
@@ -200,15 +202,15 @@ fun ActiveWorkoutScreen(
 
 @Composable
 private fun ExercisePage(log: ExerciseLogWithSets, state: ActiveWorkoutState, f: Formatter, viewModel: ActiveWorkoutViewModel) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val exercise: ExerciseEntity? = state.exercises[log.exerciseLog.exerciseId]
     val ctx = state.context[log.exerciseLog.exerciseId]
     val bodyweight = exercise?.isBodyweight ?: false
     val loadAllowed = exercise?.let { allowsAddedLoad(it.isBodyweight, it.equipment, it.muscleGroup) } ?: true
     val sets = log.sortedSets
-    val labels = remember(sets) {
+    val labels = remember(sets, resources) {
         var n = 0
-        sets.associate { it.id to if (it.isWarmup) context.getString(R.string.editor_warmup_short) else context.getString(R.string.editor_set_label, ++n) }
+        sets.associate { it.id to if (it.isWarmup) resources.getString(R.string.editor_warmup_short) else resources.getString(R.string.editor_set_label, ++n) }
     }
     // Série dépliée : choisie par l'utilisateur, sinon la première non validée.
     val chosen = remember { mutableStateMapOf<Long, Long>() }
@@ -279,7 +281,7 @@ private fun ExercisePage(log: ExerciseLogWithSets, state: ActiveWorkoutState, f:
                     chosen.remove(log.exerciseLog.id)
                     viewModel.toggleDone(set) { next, index ->
                         val name = next.exerciseLog.exerciseNameSnapshot
-                        if (index < 0) name else name + " — " + context.getString(R.string.workout_next_set, index + 1)
+                        if (index < 0) name else name + " — " + resources.getString(R.string.workout_next_set, index + 1)
                     }
                 },
                 onChronoStart = { viewModel.startChrono(set) },

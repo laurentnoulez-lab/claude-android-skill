@@ -7,7 +7,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.noulez.body.R
@@ -43,15 +43,15 @@ val LocalSnackbarHostState = staticCompositionLocalOf { SnackbarHostState() }
 @Composable
 fun MessageEffect(viewModel: MessageViewModel) {
     val host = LocalSnackbarHostState.current
-    val context = LocalContext.current
-    LaunchedEffect(viewModel) {
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel, resources) {
         viewModel.messages.collect { m ->
             launch {
                 host.currentSnackbarData?.dismiss()
-                val text = context.getString(m.textRes, *m.args.toTypedArray())
+                val text = resources.getString(m.textRes, *m.args.toTypedArray())
                 val result = host.showSnackbar(
                     message = text,
-                    actionLabel = if (m.undo != null) context.getString(R.string.action_undo) else null,
+                    actionLabel = if (m.undo != null) resources.getString(R.string.action_undo) else null,
                     withDismissAction = m.undo == null,
                     duration = if (m.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
                 )

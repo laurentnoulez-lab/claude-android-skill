@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -207,7 +208,7 @@ private fun ProfileCard(state: BodyState, f: Formatter, onEdit: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             LabeledValue(
                 stringResource(R.string.body_birth_date),
-                p?.birthDate?.let { f.date(it) + (state.age?.let { a -> " (" + stringResource(R.string.value_age, a) + ")" } ?: "") }
+                p?.birthDate?.let { f.date(it) + (state.age?.let { a -> " (" + pluralStringResource(R.plurals.value_age, a, a) + ")" } ?: "") }
                     ?: stringResource(R.string.body_not_set),
                 Modifier.weight(1.4f),
             )

@@ -57,6 +57,7 @@ import be.noulez.body.ui.components.NoulezTopBar
 import be.noulez.body.ui.components.NumberField
 import be.noulez.body.ui.components.SectionCard
 import be.noulez.body.ui.components.StatTile
+import be.noulez.body.ui.components.StatTileRow
 import be.noulez.body.ui.format.Formatter
 import be.noulez.body.ui.format.parseDecimal
 import be.noulez.body.ui.format.rememberFormatter
@@ -152,7 +153,7 @@ fun WorkoutLogDetailScreen(onBack: () -> Unit, viewModel: WorkoutLogDetailViewMo
                     Text(f.date(w.workout.startedAt) + " · " + f.time(w.workout.startedAt), style = MaterialTheme.typography.titleMedium)
                     if (w.workout.programNameSnapshot.isNotBlank()) Text(w.workout.programNameSnapshot, style = MaterialTheme.typography.bodyMedium)
                     if (w.workout.status == WorkoutStatus.ABANDONED) Badge(stringResource(R.string.status_abandoned))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTileRow {
                         StatTile(stringResource(R.string.summary_duration), f.workoutDuration(totals.durationMs), Modifier.weight(1f))
                         StatTile(stringResource(R.string.summary_volume), f.volume(totals.volume), Modifier.weight(1f))
                         StatTile(stringResource(R.string.summary_sets), totals.setCount.toString(), Modifier.weight(1f))

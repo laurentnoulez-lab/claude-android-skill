@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -259,10 +260,17 @@ fun RestTimerPanel(
                 }
             }
             LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            val compact = PaddingValues(horizontal = 8.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onMinus, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.workout_rest_minus)) }
-                OutlinedButton(onClick = onPlus, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.workout_rest_plus)) }
-                Button(onClick = onSkip, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.workout_rest_skip)) }
+                OutlinedButton(onClick = onMinus, contentPadding = compact, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.workout_rest_minus), maxLines = 1, softWrap = false)
+                }
+                OutlinedButton(onClick = onPlus, contentPadding = compact, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.workout_rest_plus), maxLines = 1, softWrap = false)
+                }
+                Button(onClick = onSkip, contentPadding = compact, modifier = Modifier.weight(1.2f).heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.workout_rest_skip), maxLines = 1, softWrap = false)
+                }
             }
         }
     }

@@ -44,6 +44,7 @@ import be.noulez.body.ui.components.DeltaText
 import be.noulez.body.ui.components.NoulezTopBar
 import be.noulez.body.ui.components.SectionCard
 import be.noulez.body.ui.components.StatTile
+import be.noulez.body.ui.components.StatTileRow
 import be.noulez.body.ui.format.Formatter
 import be.noulez.body.ui.format.labelRes
 import be.noulez.body.ui.format.rememberFormatter
@@ -101,7 +102,7 @@ fun WorkoutSummaryScreen(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTileRow {
                 StatTile(stringResource(R.string.summary_duration), f.workoutDuration(s.totals.durationMs), Modifier.weight(1f))
                 StatTile(stringResource(R.string.summary_volume), f.volume(s.totals.volume), Modifier.weight(1f))
                 StatTile(stringResource(R.string.summary_sets), s.totals.setCount.toString(), Modifier.weight(1f))

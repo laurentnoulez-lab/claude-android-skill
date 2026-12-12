@@ -31,6 +31,7 @@ import be.noulez.body.ui.components.DropdownSelector
 import be.noulez.body.ui.components.NoulezTopBar
 import be.noulez.body.ui.components.SectionCard
 import be.noulez.body.ui.components.StatTile
+import be.noulez.body.ui.components.StatTileRow
 import be.noulez.body.ui.components.TimeLineChart
 import be.noulez.body.ui.exercises.format
 import be.noulez.body.ui.exercises.labelRes
@@ -69,11 +70,11 @@ fun StatsScreen(onOpenExercise: (Long) -> Unit, viewModel: StatsViewModel = hilt
                     ) { Text(stringResource(p.labelRes()), maxLines = 1) }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTileRow {
                 StatTile(stringResource(R.string.stats_kpi_month), state.kpiMonth.toString(), Modifier.weight(1f))
                 StatTile(stringResource(R.string.stats_kpi_streak), state.kpiStreak.toString(), Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTileRow {
                 StatTile(stringResource(R.string.stats_kpi_total), state.kpiTotal.toString(), Modifier.weight(1f))
                 StatTile(stringResource(R.string.stats_kpi_records), state.kpiRecords.toString(), Modifier.weight(1f))
             }

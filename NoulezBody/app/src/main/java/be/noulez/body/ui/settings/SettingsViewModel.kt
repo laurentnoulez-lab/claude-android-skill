@@ -71,8 +71,8 @@ class SettingsViewModel @Inject constructor(
             val content = when (kind) {
                 ExportKind.JSON -> backupManager.exportJson(BuildConfig.VERSION_NAME)
                 // BOM UTF-8 : permet à Excel de reconnaître l'encodage (accents).
-                ExportKind.CSV_SETS -> "﻿" + csvExporter.setsCsv()
-                ExportKind.CSV_WEIGHTS -> "﻿" + csvExporter.weightsCsv()
+                ExportKind.CSV_SETS -> UTF8_BOM + csvExporter.setsCsv()
+                ExportKind.CSV_WEIGHTS -> UTF8_BOM + csvExporter.weightsCsv()
             }
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
@@ -104,7 +104,7 @@ class SettingsViewModel @Inject constructor(
             message(R.string.settings_import_failed)
             return@launch
         }
-        when (val r = withContext(Dispatchers.Default) { backupManager.parse(text.removePrefix("﻿")) }) {
+        when (val r = withContext(Dispatchers.Default) { backupManager.parse(text.removePrefix(UTF8_BOM)) }) {
             is ParseResult.Valid -> _pendingImport.value = r.backup
             is ParseResult.Invalid -> message(r.error.messageRes())
         }
@@ -128,3 +128,6 @@ class SettingsViewModel @Inject constructor(
         message(if (ok) R.string.settings_import_done else R.string.settings_import_failed)
     }
 }
+
+/** Marque d'ordre des octets UTF-8 (permet à Excel de reconnaître l'encodage). */
+private const val UTF8_BOM = "\uFEFF"

@@ -51,6 +51,7 @@ import be.noulez.body.ui.components.NoulezTopBar
 import be.noulez.body.ui.components.SectionCard
 import be.noulez.body.ui.components.Sparkline
 import be.noulez.body.ui.components.StatTile
+import be.noulez.body.ui.components.StatTileRow
 import be.noulez.body.ui.format.labelRes
 import be.noulez.body.ui.format.rememberFormatter
 import be.noulez.body.ui.workout.valueText
@@ -191,7 +192,7 @@ fun HomeScreen(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTileRow {
                 StatTile(stringResource(R.string.home_month_workouts), state.monthCount.toString(), Modifier.weight(1f))
                 StatTile(stringResource(R.string.home_streak), state.streak.toString(), Modifier.weight(1f))
             }

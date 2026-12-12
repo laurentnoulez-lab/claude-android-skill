@@ -4,7 +4,7 @@ import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import be.noulez.body.R
 import be.noulez.body.core.toLocalDate
 import be.noulez.body.domain.progression.ProgressionReason
@@ -59,7 +59,7 @@ class Formatter(private val res: Resources) {
     fun performed(weight: Double?, reps: Int?, duration: Int?): String = when {
         weight != null && weight > 0 -> setText(weight, reps, duration, false)
         duration != null -> seconds(duration)
-        else -> res.getString(R.string.value_reps, reps ?: 0)
+        else -> (reps ?: 0).let { res.getQuantityString(R.plurals.value_reps, it, it) }
     }
 
     fun signed(value: Double, decimals: Int = 1): String {
@@ -116,7 +116,7 @@ class Formatter(private val res: Resources) {
 
 @Composable
 fun rememberFormatter(): Formatter {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val configuration = LocalConfiguration.current
-    return remember(context, configuration) { Formatter(context.resources) }
+    return remember(resources, configuration) { Formatter(resources) }
 }

@@ -12,6 +12,11 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -89,7 +94,14 @@ fun NoulezApp() {
                                 selected = selected,
                                 onClick = { nav.navigateTopLevel(t.route) },
                                 icon = { Icon(t.icon, null) },
-                                label = { Text(stringResource(t.label), maxLines = 1) },
+                                label = {
+                                    // Taille ajustée automatiquement : « Entraînements » reste lisible en entier sur écran étroit.
+                                    BasicText(
+                                        stringResource(t.label), maxLines = 1,
+                                        style = MaterialTheme.typography.labelMedium.copy(color = LocalContentColor.current, letterSpacing = 0.sp),
+                                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.25.sp),
+                                    )
+                                },
                             )
                         }
                     }
