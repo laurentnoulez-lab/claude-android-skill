@@ -8,6 +8,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
@@ -43,9 +44,10 @@ import java.io.File
 import javax.inject.Inject
 
 /**
- * Parcours critique de bout en bout, sur la JVM (Robolectric) :
- * créer un entraînement et une séance, ajouter un exercice, démarrer, valider une série (le
- * minuteur de repos démarre), passer le repos, terminer → récapitulatif ; puis vérification en base.
+ * Parcours critique de bout en bout (§ 11.2), sur la JVM (Robolectric) :
+ * créer un exercice, créer un entraînement et une séance, y ajouter l'exercice, démarrer, valider une
+ * série (le minuteur de repos démarre), passer le repos, terminer → récapitulatif → historique ;
+ * puis vérification en base.
  * Des captures d'écran sont écrites dans app/build/screenshots pour contrôle visuel.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -56,6 +58,10 @@ import javax.inject.Inject
 @Config(application = HiltTestApplication::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CriticalPathTest {
+    private companion object {
+        const val EXERCISE = "Tirage poitrine prise neutre"
+    }
+
     @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
@@ -67,12 +73,17 @@ class CriticalPathTest {
 
     private fun waitText(text: String, timeoutMs: Long = 10_000) {
         try {
-            compose.waitUntilAtLeastOneExists(hasText(text), timeoutMs)
+            compose.waitUntilAtLeastOneExists(label(text), timeoutMs)
         } catch (e: Throwable) {
             screenshot("echec-attente")
             throw e
         }
     }
+
+    /** Texte visible ou libellé d'accessibilité (boutons flottants). */
+    private fun label(text: String) = hasText(text) or hasContentDescription(text)
+
+    private fun clickFirst(text: String) = compose.onAllNodes(label(text)).onFirst().performClick()
 
     /** Attend la fermeture de tout dialogue (animation de sortie comprise). */
     private fun waitNoDialog() = compose.waitUntil(5_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
@@ -94,11 +105,19 @@ class CriticalPathTest {
         // Accueil vide : invitation à créer un entraînement.
         waitText(str(R.string.home_no_program_title))
         screenshot("01-accueil-vide")
-        compose.onNodeWithText(str(R.string.home_create_program)).performClick()
+
+        // Création d'un exercice dans le registre.
+        compose.onNodeWithText(str(R.string.nav_exercises)).performClick()
+        waitText(str(R.string.exercises_new))
+        clickFirst(str(R.string.exercises_new))
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText(str(R.string.exercise_name))).performTextInput(EXERCISE)
+        dialogNode(str(R.string.action_save)).performClick()
+        waitNoDialog()
+        compose.onNodeWithText(str(R.string.nav_programs)).performClick()
 
         // Création de l'entraînement.
         waitText(str(R.string.programs_new))
-        compose.onAllNodesWithText(str(R.string.programs_new)).onFirst().performClick()
+        clickFirst(str(R.string.programs_new))
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText(str(R.string.program_name))).performTextInput("Force")
         dialogNode(str(R.string.action_save)).performClick()
         waitText("Force")
@@ -106,17 +125,17 @@ class CriticalPathTest {
 
         // Création de la séance (ouvre directement l'éditeur).
         waitText(str(R.string.sessions_new))
-        compose.onAllNodesWithText(str(R.string.sessions_new)).onFirst().performClick()
+        clickFirst(str(R.string.sessions_new))
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText(str(R.string.session_name))).performTextInput("Séance A")
         dialogNode(str(R.string.action_save)).performClick()
 
         // Ajout d'un exercice du registre.
         waitText(str(R.string.editor_empty_title))
-        compose.onAllNodesWithText(str(R.string.editor_add_exercise)).onFirst().performClick()
+        clickFirst(str(R.string.editor_add_exercise))
         // Recherche (liste paresseuse : l'élément peut être hors écran).
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("couché")
-        waitText("Développé couché")
-        compose.onAllNodesWithText("Développé couché").onFirst().performClick()
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("neutre")
+        waitText(EXERCISE)
+        compose.onAllNodesWithText(EXERCISE).onFirst().performClick()
         compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.exercise_add_selected, 1, 1)).performClick()
         waitText(str(R.string.editor_set_label, 3))
         screenshot("02-editeur-seance")
@@ -143,6 +162,19 @@ class CriticalPathTest {
         waitText(str(R.string.summary_well_done))
         screenshot("05-recapitulatif")
 
+        // Historique : la séance réalisée y figure.
+        compose.onNodeWithText(str(R.string.summary_back_home)).performScrollTo().performClick()
+        waitText(str(R.string.home_see_history))
+        compose.onNodeWithText(str(R.string.home_see_history)).performScrollTo().performClick()
+        waitText(str(R.string.history_title))
+        try {
+            compose.waitUntilAtLeastOneExists(hasText("Séance A", substring = true) and hasAnyAncestor(hasScrollToIndexAction()), 5_000)
+        } catch (e: Throwable) {
+            screenshot("echec-historique")
+            throw e
+        }
+        screenshot("06-historique")
+
         // Vérification en base : séance terminée, une série validée avec ses valeurs, repos enregistré.
         compose.waitUntil(5_000) {
             runBlocking { db.workoutDao().getWorkoutFull(1)?.sortedExercises?.first()?.sortedSets?.first()?.restTakenSec != null }
@@ -167,7 +199,7 @@ class CriticalPathTest {
         waitText(str(R.string.body_replace_title))
         dialogNode(str(R.string.action_replace)).performClick()
         waitText("79 kg")
-        screenshot("06-accueil-pesee")
+        screenshot("07-accueil-pesee")
         val weights = runBlocking { db.backupDao().weights() }
         assertEquals(1, weights.size)
         assertEquals(79.0, weights.single().weightKg, 0.001)

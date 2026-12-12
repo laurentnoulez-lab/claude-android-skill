@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +46,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import be.noulez.body.R
+import be.noulez.body.ui.components.AddFab
 import be.noulez.body.data.db.entity.BodyWeightEntity
 import be.noulez.body.data.db.entity.UserProfileEntity
 import be.noulez.body.data.repository.BodyRepository
@@ -138,10 +138,7 @@ fun BodyScreen(
     Scaffold(
         topBar = { NoulezTopBar(stringResource(R.string.body_title)) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = weightViewModel::add, icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(R.string.body_add_weight)) },
-            )
+            AddFab(stringResource(R.string.body_add_weight), weightViewModel::add)
         },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->

@@ -1,5 +1,10 @@
 package be.noulez.body.ui.components
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -178,4 +183,23 @@ fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(8.dp))
         Text(value, style = MaterialTheme.typography.bodyLarge)
     }
+}
+
+/**
+ * Bouton flottant étendu « + libellé ». La sémantique est fixée explicitement (libellé unique,
+ * rôle bouton, action) : le texte de l'ExtendedFloatingActionButton n'apparaissait pas dans
+ * l'arbre d'accessibilité observé en test, ce qui l'aurait rendu muet pour TalkBack.
+ */
+@Composable
+fun AddFab(label: String, onClick: () -> Unit) {
+    androidx.compose.material3.ExtendedFloatingActionButton(
+        onClick = onClick,
+        icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = null) },
+        text = { Text(label) },
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = label
+            role = androidx.compose.ui.semantics.Role.Button
+            onClick(label) { onClick(); true }
+        },
+    )
 }

@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.noulez.body.R
+import be.noulez.body.ui.components.AddFab
 import be.noulez.body.data.db.entity.ExerciseEntity
 import be.noulez.body.domain.model.Equipment
 import be.noulez.body.domain.model.MuscleGroup
@@ -69,11 +69,7 @@ fun ExerciseListScreen(onOpen: (Long) -> Unit, viewModel: ExerciseListViewModel 
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = viewModel::newExercise,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.exercises_new)) },
-            )
+            AddFab(stringResource(R.string.exercises_new), viewModel::newExercise)
         },
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
     ) { padding ->

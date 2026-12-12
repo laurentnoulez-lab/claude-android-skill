@@ -32,7 +32,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.noulez.body.R
+import be.noulez.body.ui.components.AddFab
 import be.noulez.body.data.db.entity.PlannedSetEntity
 import be.noulez.body.data.db.entity.SessionExerciseWithDetails
 import be.noulez.body.domain.model.MeasureType
@@ -124,10 +124,7 @@ fun SessionEditorScreen(
         },
         floatingActionButton = {
             if (!state.reorderMode) {
-                ExtendedFloatingActionButton(
-                    onClick = { viewModel.openDialog(EditorDialog.Picker) },
-                    icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.editor_add_exercise)) },
-                )
+                AddFab(stringResource(R.string.editor_add_exercise)) { viewModel.openDialog(EditorDialog.Picker) }
             }
         },
         contentWindowInsets = WindowInsets(0),
