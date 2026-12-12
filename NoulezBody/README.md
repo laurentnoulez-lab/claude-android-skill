@@ -10,7 +10,7 @@ Toutes les données restent sur le téléphone : l'application ne demande **pas*
 
 | Éditeur de séance | Séance en cours | Minuteur de repos | Récapitulatif | Historique |
 |---|---|---|---|---|
-| ![](docs/captures/02-editeur-seance.png) | ![](docs/captures/03-seance-en-cours.png) | ![](docs/captures/04-repos.png) | ![](docs/captures/05-recapitulatif.png) | ![](docs/captures/06-historique.png) |
+| ![](docs/ecrans/02-editeur-seance.png) | ![](docs/ecrans/03-seance-en-cours.png) | ![](docs/ecrans/04-repos.png) | ![](docs/ecrans/05-recapitulatif.png) | ![](docs/ecrans/06-historique.png) |
 
 *Captures produites automatiquement par les tests UI (petit écran de 320 × 470 dp).*
 
