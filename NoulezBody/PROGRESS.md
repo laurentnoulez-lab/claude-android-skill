@@ -1,13 +1,13 @@
 # PROGRESS — NoulezBody
 
-État au 13/12/2026 — version **1.2.0** (versionCode 3, base de données v2).
+État au 13/12/2026 — version **1.3.0** (versionCode 4, base de données v3).
 
 ## 1. Avancement par phase (§ 12 du cahier des charges)
 
 | # | Phase | État | Validation |
 |---|---|---|---|
 | 1 | Socle : Gradle, thème, logo, icône adaptative, splash, navigation, À propos | ✅ | build + tests |
-| 2 | Données : entités Room, DAO, repositories, 36 exercices initiaux, tests DAO | ✅ | `DaoTest`, `MigrationTest` |
+| 2 | Données : entités Room, DAO, repositories, 35 exercices initiaux (84 avec les fiches depuis 1.3.0), tests DAO | ✅ | `DaoTest`, `MigrationTest` |
 | 3 | Registre des exercices (CRUD, recherche, filtres, archivage) | ✅ | build + parcours UI |
 | 4 | Entraînements / séances / séries (duplication, glisser-déposer, n séries, appliquer à toutes) | ✅ | build + parcours UI |
 | 5 | Séance en cours : saisie, minuteur (service de premier plan, notification, vibration), performances antérieures, récapitulatif | ✅ | parcours UI |
@@ -20,10 +20,10 @@
 | 12 | Finitions : états vides, accessibilité, mode sombre, lint | ✅ | `lint` : aucun problème |
 | 13 | Release : APK signé, README, CHANGELOG | ✅ | `apksigner verify` |
 
-**Dernière vérification (1.2.0, 13/12/2026)** : `./gradlew test lint assembleRelease`
-- **83 tests réussis sur 83**, dont les tests UI de parcours (séance chronométrée, grande police) ;
+**Dernière vérification (1.3.0, 13/12/2026)** : `./gradlew test lint assembleRelease`
+- **93 tests réussis sur 93**, dont les tests UI de parcours (séance chronométrée, fiches, grande police) ;
 - lint : « No issues found » ;
-- APK release signé (schéma v2) et minifié : 2,6 Mo.
+- APK release signé (schéma v2, même certificat) et minifié : 4,8 Mo (dont ≈ 2 Mo de schémas des fiches).
 
 ### Critères d'acceptation (§ 13)
 
@@ -112,6 +112,65 @@ Hypothèses propres à cette évolution :
 6. **« Arrêter l'entraînement »** : « Terminer » (enregistré, compte pour la progression) ou
    « Abandonner » (conservé comme abandonné), comme avant.
 
+### Évolution 1.3.0 — fiches d'exercices
+
+Demande : « Complète la liste des exercices et ajoute les fiches par exercice. Pour les exercices
+déjà créés, ne supprime pas […], associe la fiche d'exercice si elle existe sinon n'associe pas de
+fiche d'exercice. » Source : paquet `fiches-exercices` fourni (77 fiches, `exercices.json` v1.0,
+schémas SVG/PNG).
+
+| Demande | Réalisation | Test |
+|---|---|---|
+| Ajouter les fiches | `assets/guides/` : `exercices.json` copié tel quel, 77 schémas PNG convertis en WebP sans perte (≈ 2,3 Mo) ; fiche complète dans le détail d'un exercice et pendant la séance (bouton « Fiche ») | `ExerciseGuideTest` (77 fiches complètes, schémas présents), `ExerciseGuideUiTest` |
+| Compléter la liste | Chaque fiche sans exercice associé devient un exercice (49 sur un jeu initial intact ; 84 exercices sur une nouvelle installation) | `MigrationTest` (nouvelle installation, 2 → 3) |
+| Ne rien supprimer | Migration 2 → 3 : `ADD COLUMN guideId` puis `UPDATE … WHERE guideId IS NULL` et `INSERT OR IGNORE … WHERE NOT EXISTS` ; aucun `DELETE`, aucun renommage | `MigrationTest` : identifiants, noms, charge max, notes, archivage et historique relus à l'identique |
+| Associer si la fiche existe, sinon rien | 1) nom identique à celui d'une fiche (casse ignorée) ; 2) 28 exercices du jeu initial ↔ fiche du même mouvement (tableau ci-dessous) ; sinon `guideId` reste vide | `MigrationTest`, `ExerciseGuideTest` |
+
+Correspondances retenues pour le jeu initial (interprétation : même mouvement, même matériel
+principal) :
+
+| Exercice existant | Fiche |
+|---|---|
+| Squat | Squat classique |
+| Fentes aux haltères | Fente avant |
+| Leg extension / Leg curl | Extension des jambes / Flexion des jambes à la machine |
+| Mollets debout | Extension des pieds |
+| Soulevé de terre / Soulevé de terre roumain | mêmes noms |
+| Rowing barre / Rowing haltère unilatéral | Tirage horizontal à la barre / avec haltère |
+| Tractions | Traction à la barre fixe |
+| Tirage vertical à la poulie / Tirage horizontal à la poulie | Tirage-poitrine à la poulie haute / Tirage à la poulie basse |
+| Développé couché / Développé incliné aux haltères / Pompes | Développé couché / Développé incliné / Pompes |
+| Dips | Répulsion à la machine (barres parallèles) |
+| Développé épaules aux haltères / Élévations latérales | Développé assis avec haltères / Élévation latérale |
+| Curl biceps à la barre / aux haltères / Curl marteau | Biceps à la barre / avec haltères / « prise marteau » |
+| Extension triceps à la poulie / Barre au front | Triceps à la poulie haute / Extension triceps couché à la barre |
+| Crunch / Relevés de jambes suspendu | Enroulement vertébral / Relevé de jambes suspendu |
+| Gainage (planche) / Gainage latéral / Rameur | Planche / Planche latérale / Rameur |
+
+Sans fiche (aucun équivalent dans le paquet) : Écarté à la poulie, Presse à cuisses (la fiche
+« Développé des jambes pointes extérieures » est une variante), Hip thrust (« Relevé de bassin »
+est un relevé de bassin abdominal, pas un hip thrust), Mollets assis, Développé militaire (barre
+debout ≠ haltères assis), Face pull, Marche du fermier. L'utilisateur peut leur associer une fiche
+à la main (détail de l'exercice → « Associer »).
+
+Hypothèses propres à cette évolution :
+1. **Classement des nouveaux exercices** (groupe, équipement, mesure, incrément) : interprétation de
+   chaque fiche, modifiable. Étirements → groupe « Autre », mesure en durée (sauf l'étirement actif
+   des ischio-jambiers, en répétitions) ; échauffement → « Cardio », durée ; Chaise, Planche et
+   Planche latérale → durée ; matériel « aucun ou haltères » → poids du corps avec lest possible.
+   Incréments : barre/machine/poulie 2,5 kg, haltères 1 kg (comme le jeu initial).
+2. **Une fiche peut servir à plusieurs exercices** (ex. « Planche » personnel et « Gainage
+   (planche) ») ; elle n'est alors pas ajoutée comme nouvel exercice.
+3. Un exercice **renommé** par l'utilisateur n'est associé que si son nouveau nom est celui d'une
+   fiche ; la fiche correspondante est alors ajoutée comme nouvel exercice.
+4. **Exercices supprimés après la mise à jour** : ils ne sont pas recréés (l'ajout n'a lieu qu'une
+   fois : mise à jour, nouvelle installation ou restauration d'une sauvegarde antérieure à 1.3.0).
+5. **Schéma** sur fond blanc aussi en thème sombre (couleurs prévues pour un fond clair) ;
+   description vocale : muscles principaux et secondaires.
+6. **Origine du contenu** (README du paquet) : liste et pages d'après « Musculation – Anatomie et
+   mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
+   une mention « à titre informatif » figurent au bas de chaque fiche.
+
 ### Retour terrain (premier test sur téléphone réel, grande police système)
 
 | Défaut | Cause | Correction | Test de non-régression |
@@ -197,6 +256,9 @@ des écrans principaux.
   dans l'arbre d'accessibilité observé en test. Le composant `AddFab` fixe donc explicitement
   libellé, rôle et action. À confirmer avec TalkBack sur appareil.
 - **Taille non historisée** : l'IMC passé est recalculé avec la taille actuelle (hypothèse 9).
+- **Fiches d'exercices** : affichage contrôlé par captures Robolectric (320 dp, police normale et
+  ×1,3), pas encore sur téléphone réel. Le chargement en version minifiée (R8) n'est pas couvert
+  par les tests (sérialiseurs conservés d'après `mapping.txt`, comme pour le partage).
 - **Sonnerie de fin de repos** : non vérifiable ici (pas de haut-parleur sous Robolectric). À
   contrôler avec Réglages → « Tester l'alerte de fin de repos ».
 - **Sauvegarde 1.2 vers une version plus ancienne** : refusée (base v2 plus récente), sans rien

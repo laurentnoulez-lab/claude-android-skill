@@ -1,5 +1,8 @@
 package be.noulez.body.ui
 
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -193,6 +196,24 @@ class LargeFontLayoutTest {
         compose.onAllNodes(hasText(str(R.string.workout_resume)) and hasClickAction()).onFirst().performClick()
         pumpUntil { !timer.state.value.paused }
         timer.stop(recordRest = false)
+    }
+
+    /** Fiche d'exercice en grande police : carte du détail et fiche complète lisibles. */
+    @Test
+    fun exerciseGuideWithLargeFont() {
+        tab(R.string.nav_exercises)
+        compose.waitUntilAtLeastOneExists(hasSetTextAction(), 10_000)
+        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Tractions")
+        compose.waitUntilAtLeastOneExists(hasText("Tractions") and hasClickAction() and !hasSetTextAction(), 10_000)
+        compose.onAllNodes(hasText("Tractions") and hasClickAction() and !hasSetTextAction()).onFirst().performClick()
+        compose.waitUntilAtLeastOneExists(hasText(str(R.string.guide_open)), 10_000)
+        assertEquals("« ${str(R.string.guide_open)} » sur une ligne", 1, lineCount(str(R.string.guide_open)))
+        screenshot("police-exercice-fiche")
+        compose.onNode(hasText(str(R.string.guide_open)) and hasClickAction(), useUnmergedTree = false).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Traction à la barre fixe") and hasAnyAncestor(isDialog()), 10_000)
+        screenshot("police-fiche")
+        compose.onNode(hasText(str(R.string.guide_key_points)) and hasAnyAncestor(isDialog())).performScrollTo()
+        screenshot("police-fiche-points-cles")
     }
 
     /** Réglages : la section sauvegarde est en tête et lisible. */

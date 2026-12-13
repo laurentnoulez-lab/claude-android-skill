@@ -18,7 +18,11 @@ Toutes les données restent sur le téléphone : l'application ne demande **pas*
 
 ## Fonctionnalités
 
-- **Registre d'exercices** réutilisables (36 fournis au départ) : recherche, filtres, archivage.
+- **Registre d'exercices** réutilisables (84 fournis sur une nouvelle installation) : recherche
+  sans tenir compte des accents, filtres, archivage.
+- **77 fiches d'exercices** : schéma des muscles sollicités, muscles principaux et secondaires,
+  matériel, position de départ, exécution, points clés. Consultables depuis le détail d'un
+  exercice et pendant la séance ; chaque exercice peut recevoir, changer ou perdre sa fiche.
 - **Entraînements → séances → exercices → séries** préparés à l'avance : poids × répétitions ou
   durée, repos (60 s par défaut), duplication, glisser-déposer.
 - **Séance en cours** utilisable d'une main :
@@ -48,7 +52,7 @@ dans [PROGRESS.md](PROGRESS.md).
 
 ## Installer l'application sur le téléphone
 
-Fichier à installer : `release/NoulezBody-v1.2.0-2026-12-13.apk` (Android 8.0 ou plus récent).
+Fichier à installer : `release/NoulezBody-v1.3.0-2026-12-13.apk` (Android 8.0 ou plus récent).
 
 **Mise à jour** : installer simplement le nouvel APK par-dessus l'ancien (sans désinstaller).
 Android le propose comme une mise à jour car la clé de signature est la même ; la base de données
@@ -212,5 +216,14 @@ Module unique `:app`, paquet `be.noulez.body` :
 | `di` | Modules Hilt |
 | `timer` | Service de premier plan du minuteur de repos |
 | `ui` | Écrans Compose et ViewModels (MVVM, `StateFlow`), thème, composants, navigation |
+
+Fiches d'exercices : `app/src/main/assets/guides/` (`exercices.json` du paquet fourni, inchangé, et
+schémas convertis en WebP sans perte). Table des exercices correspondants et des associations :
+`data/db/GuideSeedData.kt`, appliquée à la création de la base, par la migration v2 → v3 et à la
+restauration d'une sauvegarde antérieure.
+
+Origine des fiches : liste des exercices et pages de référence d'après « Musculation – Anatomie et
+mouvements » (P. Manocchia, éd. Broquet) ; explicatifs et schémas originaux selon le paquet fourni
+(non extraits du livre).
 
 Licence : usage personnel.

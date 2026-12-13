@@ -2,6 +2,7 @@ package be.noulez.body.ui.exercises
 
 import androidx.lifecycle.viewModelScope
 import be.noulez.body.R
+import be.noulez.body.core.matchesSearch
 import be.noulez.body.data.db.entity.ExerciseEntity
 import be.noulez.body.data.repository.ExerciseRepository
 import be.noulez.body.data.repository.SaveExerciseResult
@@ -72,7 +73,7 @@ class ExerciseListViewModel @Inject constructor(
             visible = all.filter { f.showArchived || !it.archived }
                 .filter { f.muscle == null || it.muscleGroup == f.muscle }
                 .filter { f.equipment == null || it.equipment == f.equipment }
-                .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) },
+                .filter { matchesSearch(q, it.name) },
             filters = f, settings = settings, dialog = d,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExerciseListState())

@@ -55,6 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import be.noulez.body.R
+import be.noulez.body.core.matchesSearch
+import be.noulez.body.ui.guide.GuidePickerDialog
+import be.noulez.body.ui.guide.rememberGuide
 import be.noulez.body.data.db.entity.ExerciseEntity
 import be.noulez.body.domain.model.Equipment
 import be.noulez.body.domain.model.MeasureType
@@ -91,6 +94,9 @@ fun ExerciseEditDialog(
     val initialMax = numberText(initial.maxWeightKg)
     var maxWeight by rememberSaveable { mutableStateOf(initialMax) }
     var notes by rememberSaveable { mutableStateOf(initial.notes) }
+    var guideId by rememberSaveable { mutableStateOf(initial.guideId) }
+    var pickGuide by rememberSaveable { mutableStateOf(false) }
+    val guide = rememberGuide(guideId)
     val incrementValue = parseDecimal(increment)
     val defaultIncrementText = numberText(defaultIncrement(equipment))
 
@@ -145,6 +151,16 @@ fun ExerciseEditDialog(
                     value = notes, onValueChange = { notes = it }, label = { Text(stringResource(R.string.exercise_notes)) },
                     modifier = Modifier.fillMaxWidth(), minLines = 2,
                 )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.guide_section), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            guide?.name ?: stringResource(R.string.guide_pick_none),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = { pickGuide = true }) { Text(stringResource(R.string.guide_choose)) }
+                }
             }
         },
         confirmButton = {
@@ -156,7 +172,7 @@ fun ExerciseEditDialog(
                         initial.copy(
                             name = name.trim(), muscleGroup = muscle, equipment = equipment, measureType = measure,
                             weightIncrementKg = inc ?: 2.5, isBodyweight = bodyweight,
-                            maxWeightKg = parseDecimal(maxWeight)?.takeIf { it > 0 }, notes = notes.trim(),
+                            maxWeightKg = parseDecimal(maxWeight)?.takeIf { it > 0 }, notes = notes.trim(), guideId = guideId,
                         ),
                     )
                 },
@@ -164,6 +180,7 @@ fun ExerciseEditDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+    if (pickGuide) GuidePickerDialog(guideId, onPick = { guideId = it; pickGuide = false }, onDismiss = { pickGuide = false })
 }
 
 /**
@@ -186,7 +203,7 @@ fun ExercisePickerDialog(
         val q = query.trim()
         exercises.filter { !it.archived }
             .filter { muscle == null || it.muscleGroup == muscle }
-            .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
+            .filter { matchesSearch(q, it.name) }
     }
     val exactMatch = exercises.any { it.name.equals(query.trim(), ignoreCase = true) }
 

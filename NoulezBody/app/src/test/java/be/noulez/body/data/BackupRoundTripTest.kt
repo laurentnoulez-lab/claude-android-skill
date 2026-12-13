@@ -6,7 +6,12 @@ import be.noulez.body.data.backup.BackupJson
 import be.noulez.body.data.backup.BackupManager
 import be.noulez.body.data.backup.CsvExporter
 import be.noulez.body.data.backup.ParseResult
+import be.noulez.body.data.db.GuideSeedData
 import be.noulez.body.data.db.NoulezDatabase
+import be.noulez.body.data.db.entity.ExerciseEntity
+import be.noulez.body.domain.model.Equipment
+import be.noulez.body.domain.model.MuscleGroup
+import org.junit.Assert.assertNull
 import be.noulez.body.data.db.entity.BodyWeightEntity
 import be.noulez.body.data.db.entity.UserProfileEntity
 import be.noulez.body.domain.model.Sex
@@ -104,6 +109,27 @@ class BackupRoundTripTest {
         // Pas de réglages dans l'ancienne sauvegarde : ceux du téléphone sont conservés.
         assertEquals(75, phone.current().defaultRestBetweenSetsSec)
         assertEquals(1L, phone.current().activeProgramId)
+        // Sauvegarde antérieure aux fiches : même traitement que la mise à jour (lien + liste complétée).
+        val exercises = target.backupDao().exercises()
+        assertEquals("14-squat-classique", exercises.single { it.id == 1L }.guideId)
+        assertEquals(GuideSeedData.guides.size, exercises.size)
+        assertEquals(GuideSeedData.guides.map { it.id }.toSet(), exercises.mapNotNull { it.guideId }.toSet())
+    }
+
+    /** Sauvegarde 1.3.0 : les choix de l'utilisateur (fiche retirée, exercice supprimé) sont respectés. */
+    @Test fun `sauvegarde avec fiches restauree telle quelle`() = runTest {
+        populate(source)
+        val squat = source.exerciseDao().findByName("Squat")!!
+        source.exerciseDao().update(squat.copy(guideId = null))
+        source.exerciseDao().insert(ExerciseEntity(name = "Pompes", muscleGroup = MuscleGroup.CHEST, equipment = Equipment.BODYWEIGHT, guideId = "42-pompes"))
+        val json = BackupManager(source, source.backupDao(), TestDb.settings()).exportJson("1.3.0")
+        assertTrue(json.contains("\"guideId\": \"42-pompes\""))
+        val manager = BackupManager(target, target.backupDao(), TestDb.settings())
+        manager.restore((manager.parse(json) as ParseResult.Valid).backup)
+        val restored = target.backupDao().exercises()
+        assertEquals(2, restored.size)
+        assertNull(restored.single { it.name == "Squat" }.guideId)
+        assertEquals("42-pompes", restored.single { it.name == "Pompes" }.guideId)
     }
 
     @Test fun `import refuse les fichiers invalides sans toucher aux donnees`() = runTest {

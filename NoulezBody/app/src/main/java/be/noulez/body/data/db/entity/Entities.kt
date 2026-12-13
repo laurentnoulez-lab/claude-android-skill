@@ -34,6 +34,8 @@ data class ExerciseEntity(
     val notes: String = "",
     val archived: Boolean = false,
     val createdAt: Long = 0,
+    /** Fiche d'exercice associée (identifiant dans `assets/guides/exercices.json`), 1.3.0+. */
+    val guideId: String? = null,
 )
 
 // ---------------------------------------------------------------------------------------------

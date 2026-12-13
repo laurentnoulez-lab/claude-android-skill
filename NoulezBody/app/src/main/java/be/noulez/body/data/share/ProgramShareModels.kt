@@ -40,6 +40,8 @@ data class SharedExercise(
     val weightIncrementKg: Double = 2.5,
     val isBodyweight: Boolean = false,
     val notes: String = "",
+    /** Fiche d'exercice (1.3.0+, ignorée par les versions antérieures). */
+    val guideId: String? = null,
 )
 
 @Serializable

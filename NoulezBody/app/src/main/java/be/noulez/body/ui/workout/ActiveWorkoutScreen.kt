@@ -28,14 +28,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -94,6 +95,8 @@ import be.noulez.body.ui.components.SectionCard
 import be.noulez.body.ui.exercises.ExercisePickerDialog
 import be.noulez.body.ui.format.Formatter
 import be.noulez.body.ui.format.rememberFormatter
+import be.noulez.body.ui.guide.ExerciseGuideDialog
+import be.noulez.body.ui.guide.rememberGuide
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -359,6 +362,8 @@ private fun ExercisePage(
     val ctx = state.context[log.exerciseLog.exerciseId]
     val bodyweight = exercise?.isBodyweight ?: false
     val loadAllowed = exercise?.let { allowsAddedLoad(it.isBodyweight, it.equipment, it.muscleGroup) } ?: true
+    val guide = rememberGuide(exercise?.guideId)
+    var showGuide by rememberSaveable(log.exerciseLog.id) { mutableStateOf(false) }
     val sets = log.sortedSets
     val labels = remember(sets, resources) { setLabels(sets, resources) }
     // Séries de travail réalisées lors de la dernière séance, appariées dans l'ordre.
@@ -376,6 +381,7 @@ private fun ExercisePage(
     val partlyDone = sets.any { it.completed }
     var menu by remember { mutableStateOf(false) }
 
+    if (showGuide && guide != null) ExerciseGuideDialog(guide) { showGuide = false }
     LazyColumn(
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -403,6 +409,14 @@ private fun ExercisePage(
                 }
                 // Adaptation en salle : machine prise → remplacer, ou changer l'ordre des exercices.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (guide != null) {
+                        AssistChip(
+                            onClick = { showGuide = true },
+                            label = { Text(stringResource(R.string.guide_chip)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
                     if (canReplace) {
                         AssistChip(
                             onClick = { viewModel.openDialog(WorkoutDialog.Replace(log)) },

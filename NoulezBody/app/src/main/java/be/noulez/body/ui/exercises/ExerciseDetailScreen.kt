@@ -20,6 +20,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,10 @@ import be.noulez.body.ui.components.SectionCard
 import be.noulez.body.ui.components.TimeLineChart
 import be.noulez.body.ui.format.Formatter
 import be.noulez.body.ui.format.rememberFormatter
+import be.noulez.body.ui.guide.ExerciseGuideDialog
+import be.noulez.body.ui.guide.GuidePickerDialog
+import be.noulez.body.ui.guide.GuideSummaryCard
+import be.noulez.body.ui.guide.rememberGuide
 
 fun ExerciseMetric.labelRes(): Int = when (this) {
     ExerciseMetric.MAX_WEIGHT -> R.string.stats_metric_max
@@ -62,6 +69,9 @@ fun ExerciseDetailScreen(onBack: () -> Unit, viewModel: ExerciseDetailViewModel 
     MessageEffect(viewModel)
     val f = rememberFormatter()
     val e = state.exercise
+    val guide = rememberGuide(e?.guideId)
+    var showGuide by rememberSaveable { mutableStateOf(false) }
+    var pickGuide by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
             NoulezTopBar(e?.name.orEmpty(), onBack = onBack) {
@@ -84,6 +94,9 @@ fun ExerciseDetailScreen(onBack: () -> Unit, viewModel: ExerciseDetailViewModel 
                     if (e.archived) Badge(stringResource(R.string.exercise_archived_label))
                 }
                 if (e.notes.isNotBlank()) Text(e.notes, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            }
+            item(key = "guide") {
+                GuideSummaryCard(guide, onOpen = { showGuide = true }, onChoose = { pickGuide = true })
             }
             item {
                 SectionCard(title = stringResource(R.string.exercise_records)) {
@@ -135,6 +148,10 @@ fun ExerciseDetailScreen(onBack: () -> Unit, viewModel: ExerciseDetailViewModel 
                 }
             }
         }
+    }
+    if (showGuide && guide != null) ExerciseGuideDialog(guide) { showGuide = false }
+    if (pickGuide && e != null) {
+        GuidePickerDialog(e.guideId, onPick = { viewModel.setGuide(it); pickGuide = false }, onDismiss = { pickGuide = false })
     }
     if (state.editing && e != null) {
         ExerciseEditDialog(

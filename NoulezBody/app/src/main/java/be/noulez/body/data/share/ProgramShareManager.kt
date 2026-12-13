@@ -1,6 +1,7 @@
 package be.noulez.body.data.share
 
 import androidx.room.withTransaction
+import be.noulez.body.data.db.GuideSeedData
 import be.noulez.body.data.db.NoulezDatabase
 import be.noulez.body.data.db.entity.ExerciseEntity
 import be.noulez.body.data.db.entity.PlannedSetEntity
@@ -94,6 +95,7 @@ class ProgramShareManager @Inject constructor(private val db: NoulezDatabase) {
                 SharedExercise(
                     name = it.name, muscleGroup = it.muscleGroup, equipment = it.equipment, measureType = it.measureType,
                     weightIncrementKg = it.weightIncrementKg, isBodyweight = it.isBodyweight, notes = it.notes,
+                    guideId = it.guideId,
                 )
             },
             program = SharedProgram(name = program.name, description = program.description, sessions = sessions),
@@ -189,6 +191,8 @@ class ProgramShareManager @Inject constructor(private val db: NoulezDatabase) {
                 name = name, muscleGroup = e.muscleGroup, equipment = e.equipment, measureType = e.measureType,
                 weightIncrementKg = e.weightIncrementKg, isBodyweight = e.isBodyweight, notes = e.notes.trim(),
                 createdAt = System.currentTimeMillis(),
+                // Fiche transmise si connue ; sinon (fichier 1.2.0) fiche du même nom, s'il y en a une.
+                guideId = e.guideId?.takeIf { GuideSeedData.isKnown(it) } ?: GuideSeedData.guideIdForName(e.name),
             )
         }
         val baseName = file.program.name.trim()

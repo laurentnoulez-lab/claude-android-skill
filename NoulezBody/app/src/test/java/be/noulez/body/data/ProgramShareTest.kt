@@ -203,4 +203,31 @@ class ProgramShareTest {
         assertEquals("NoulezBody-Séance-é.json", ProgramShareManager.fileName("Séance : é"))
         assertEquals("NoulezBody-entrainement.json", ProgramShareManager.fileName("***"))
     }
+
+    /** 1.3.0 : la fiche suit l'exercice ; un fichier sans fiche (1.2.0) reçoit celle du même nom. */
+    @Test fun `la fiche d exercice est transmise ou retrouvee par le nom`() = runTest {
+        val manager = ProgramShareManager(sender)
+        val programId = buildProgram(sender)
+        val file = manager.export(programId, "1.3.0", true, now)!!
+        val squat = sender.exerciseDao().findByName("Squat")!!
+        sender.exerciseDao().update(squat.copy(guideId = "15-squat-barre-devant"))
+        val withGuide = manager.export(programId, "1.3.0", true, now)!!
+        assertEquals("15-squat-barre-devant", withGuide.exercises.single { it.name == "Squat" }.guideId)
+
+        // Fichier 1.2.0 (sans fiche) : « Squat » est l'exercice du jeu initial associé au squat classique.
+        val receiverManager = ProgramShareManager(receiver)
+        val legacy = parseValid(receiverManager, manager.encode(file).replace(Regex(",\\s*\"guideId\":\\s*null"), ""))
+        receiverManager.import(legacy, suffix)
+        assertEquals("14-squat-classique", receiver.exerciseDao().findByName("Squat")!!.guideId)
+        assertNull(receiver.exerciseDao().findByName("Gainage")!!.guideId)
+
+        // Fiche transmise : elle prime sur le nom ; une fiche inconnue est ignorée.
+        val other = TestDb.create()
+        val otherManager = ProgramShareManager(other)
+        val tampered = withGuide.copy(exercises = withGuide.exercises.map { if (it.name == "Gainage") it.copy(guideId = "99-inconnu") else it })
+        otherManager.import(parseValid(otherManager, manager.encode(tampered)), suffix)
+        assertEquals("15-squat-barre-devant", other.exerciseDao().findByName("Squat")!!.guideId)
+        assertNull(other.exerciseDao().findByName("Gainage")!!.guideId)
+        other.close()
+    }
 }

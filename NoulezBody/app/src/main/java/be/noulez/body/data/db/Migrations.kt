@@ -27,5 +27,17 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /**
+     * v2 → v3 (1.3.0) : fiches d'exercices. Ajout de la colonne `guideId`, association des fiches
+     * aux exercices existants et ajout des exercices manquants ([GuideSeedData.apply]). Aucun
+     * exercice n'est supprimé, renommé ou modifié en dehors de son lien vers une fiche.
+     */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE exercises ADD COLUMN guideId TEXT")
+            GuideSeedData.apply(db)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

@@ -52,6 +52,11 @@ class ExerciseRepository @Inject constructor(
         }
     }
 
+    /** Associe (ou retire, si null) une fiche d'exercice. */
+    suspend fun setGuide(id: Long, guideId: String?) {
+        exerciseDao.getById(id)?.let { exerciseDao.update(it.copy(guideId = guideId)) }
+    }
+
     suspend fun usage(id: Long) = ExerciseUsage(exerciseDao.countHistory(id), exerciseDao.countPlanUsage(id))
 
     suspend fun setArchived(id: Long, archived: Boolean) {

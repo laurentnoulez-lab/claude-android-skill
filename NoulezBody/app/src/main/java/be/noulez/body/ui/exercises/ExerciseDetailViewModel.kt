@@ -84,6 +84,8 @@ class ExerciseDetailViewModel @Inject constructor(
     fun startEdit() { editing.value = true to null }
     fun cancelEdit() { editing.value = false to null }
 
+    fun setGuide(guideId: String?) = viewModelScope.launch { exerciseRepository.setGuide(exerciseId, guideId) }
+
     fun save(e: ExerciseEntity) = viewModelScope.launch {
         when (val r = exerciseRepository.save(e)) {
             is SaveExerciseResult.Saved -> editing.value = false to null

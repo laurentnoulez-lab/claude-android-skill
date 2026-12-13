@@ -110,7 +110,10 @@ class CriticalPathTest {
         compose.onNodeWithText(str(R.string.nav_exercises)).performClick()
         waitText(str(R.string.exercises_new))
         clickFirst(str(R.string.exercises_new))
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText(str(R.string.exercise_name))).performTextInput(EXERCISE)
+        // La fenêtre s'ouvre de façon asynchrone (liste de 84 exercices à composer) : on l'attend.
+        val nameField = hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText(str(R.string.exercise_name))
+        compose.waitUntilAtLeastOneExists(nameField, 10_000)
+        compose.onNode(nameField).performTextInput(EXERCISE)
         dialogNode(str(R.string.action_save)).performClick()
         waitNoDialog()
         compose.onNodeWithText(str(R.string.nav_programs)).performClick()
@@ -118,7 +121,9 @@ class CriticalPathTest {
         // Création de l'entraînement.
         waitText(str(R.string.programs_new))
         clickFirst(str(R.string.programs_new))
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText(str(R.string.program_name))).performTextInput("Force")
+        val programField = hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText(str(R.string.program_name))
+        compose.waitUntilAtLeastOneExists(programField, 10_000)
+        compose.onNode(programField).performTextInput("Force")
         dialogNode(str(R.string.action_save)).performClick()
         waitText("Force")
         compose.onNodeWithText("Force").performClick()

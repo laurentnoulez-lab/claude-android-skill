@@ -4,7 +4,11 @@ import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import be.noulez.body.data.db.GuideSeedData
 import be.noulez.body.data.db.Migrations
+import be.noulez.body.data.db.SeedData
+import be.noulez.body.di.DataModule
+import org.junit.Assert.assertTrue
 import be.noulez.body.data.db.NoulezDatabase
 import kotlinx.coroutines.test.runTest
 import be.noulez.body.BuildConfig
@@ -95,6 +99,75 @@ class MigrationTest {
         assertEquals(2L, db.workoutDao().getInProgress()!!.id)
         assertEquals(181.5, db.bodyDao().getProfile()!!.heightCm!!, 1e-9)
         assertEquals("matin", db.backupDao().weights().single().note)
+        db.close()
+    }
+
+    /**
+     * Mise à jour 1.2.0 → 1.3.0 : fiches d'exercices. Base v2 avec le jeu initial (dont un exercice
+     * renommé et un archivé), un exercice personnel portant exactement le nom d'une fiche, un autre
+     * sans équivalent, et de l'historique. Rien n'est supprimé ni modifié hormis le lien de fiche ;
+     * la liste est complétée sans doublon.
+     */
+    @Test fun `migration 2 vers 3 associe les fiches et complete la liste sans perte`() = runTest {
+        assumeTrue("Schémas embarqués uniquement dans la variante debug", BuildConfig.DEBUG)
+        val name = "migration-2-3.db"
+        val v2 = helper.createDatabase(name, 2)
+        v2.apply {
+            SeedData.insertInto(this, now = 5)
+            execSQL("UPDATE exercises SET name = 'Squat barre haute', maxWeightKg = 140.0, notes = 'dos droit' WHERE name = 'Squat'")
+            execSQL("UPDATE exercises SET archived = 1 WHERE name = 'Leg curl'")
+            execSQL("INSERT INTO exercises (name, muscleGroup, equipment, measureType, weightIncrementKg, isBodyweight, notes, archived, createdAt) VALUES ('Planche', 'ABS', 'BODYWEIGHT', 'DURATION', 2.5, 1, 'perso', 0, 6)")
+            execSQL("INSERT INTO exercises (name, muscleGroup, equipment, measureType, weightIncrementKg, isBodyweight, notes, archived, createdAt) VALUES ('Mon exercice', 'OTHER', 'OTHER', 'REPS', 1.0, 0, '', 0, 7)")
+            execSQL("INSERT INTO workout_logs (id, programId, sessionId, programNameSnapshot, sessionNameSnapshot, startedAt, endedAt, status, notes, pausedTotalMs) VALUES (1, NULL, NULL, 'Libre', 'Libre', 1000, 61000, 'COMPLETED', '', 0)")
+            execSQL("INSERT INTO exercise_logs (id, workoutLogId, exerciseId, exerciseNameSnapshot, measureTypeSnapshot, position, skipped, notes, restAfterExerciseSec, repRangeMin, repRangeMax, durationRangeMinSec, durationRangeMaxSec) SELECT 1, 1, id, name, 'REPS', 0, 0, '', 60, 8, 12, 30, 60 FROM exercises WHERE name = 'Leg curl'")
+            execSQL("INSERT INTO set_logs (id, exerciseLogId, position, actualWeightKg, actualReps, restAfterSetSec, completed, isWarmup, isProgressed) VALUES (1, 1, 0, 40.0, 10, 60, 1, 0, 0)")
+        }
+        val before: Map<Long, String> = v2.query("SELECT id, name FROM exercises").use { c ->
+            buildMap { while (c.moveToNext()) put(c.getLong(0), c.getString(1)) }
+        }
+        v2.close()
+        helper.runMigrationsAndValidate(name, 3, true, Migrations.MIGRATION_2_3).close()
+
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), NoulezDatabase::class.java, name)
+            .addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
+        val all = db.backupDao().exercises()
+        val byName = all.associateBy { it.name }
+        // Tous les exercices d'origine sont conservés, mêmes identifiants et mêmes noms.
+        before.forEach { (id, n) -> assertEquals(n, db.exerciseDao().getById(id)!!.name) }
+        // Associations : nom exact de fiche, puis exercice du jeu initial (même mouvement).
+        assertEquals("73-planche", byName.getValue("Planche").guideId)
+        assertEquals("73-planche", byName.getValue("Gainage (planche)").guideId)
+        assertEquals("45-developpe-couche", byName.getValue("Développé couché").guideId)
+        assertEquals("47-repulsion-a-la-machine", byName.getValue("Dips").guideId)
+        assertEquals("26-flexion-des-jambes-a-la-machine", byName.getValue("Leg curl").guideId)
+        assertTrue(byName.getValue("Leg curl").archived)
+        // Sans fiche équivalente (ou renommé) : pas d'association.
+        listOf("Hip thrust", "Presse à cuisses", "Développé militaire", "Face pull", "Mon exercice", "Squat barre haute")
+            .forEach { assertNull(it, byName.getValue(it).guideId) }
+        assertEquals(140.0, byName.getValue("Squat barre haute").maxWeightKg!!, 1e-9)
+        assertEquals("perso", byName.getValue("Planche").notes)
+        // Liste complétée : chaque fiche a au moins un exercice, sans doublon de nom.
+        assertEquals(GuideSeedData.guides.map { it.id }.toSet(), all.mapNotNull { it.guideId }.toSet())
+        assertEquals(all.size, all.map { it.name.lowercase() }.toSet().size)
+        val added = all.filter { it.id !in before.keys }
+        assertTrue(added.all { it.guideId != null && !it.archived })
+        assertEquals("14-squat-classique", byName.getValue("Squat classique").guideId)
+        assertEquals(GuideSeedData.guides.size - all.filter { it.id in before.keys }.mapNotNull { it.guideId }.toSet().size, added.size)
+        // L'historique est intact.
+        val w = db.workoutDao().getWorkoutFull(1)!!
+        assertEquals("Leg curl", w.sortedExercises.single().exerciseLog.exerciseNameSnapshot)
+        assertEquals(40.0, w.sortedExercises.single().sortedSets.single().actualWeightKg!!, 1e-9)
+        db.close()
+    }
+
+    /** Nouvelle installation : jeu initial + exercices des 77 fiches, sans doublon. */
+    @Test fun `nouvelle installation contient le jeu initial et toutes les fiches`() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), NoulezDatabase::class.java)
+            .addCallback(DataModule.SeedCallback).allowMainThreadQueries().build()
+        val all = db.backupDao().exercises()
+        assertEquals(SeedData.exercises.size + GuideSeedData.guides.size - 28, all.size)
+        assertEquals(GuideSeedData.guides.map { it.id }.toSet(), all.mapNotNull { it.guideId }.toSet())
+        assertEquals(SeedData.exercises.size - 7, all.count { e -> SeedData.exercises.any { it.name == e.name } && e.guideId != null })
         db.close()
     }
 }

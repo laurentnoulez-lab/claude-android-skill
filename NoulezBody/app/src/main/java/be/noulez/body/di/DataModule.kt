@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import be.noulez.body.data.db.GuideSeedData
 import be.noulez.body.data.db.Migrations
 import be.noulez.body.data.db.NoulezDatabase
 import be.noulez.body.data.db.SeedData
@@ -54,10 +55,11 @@ object DataModule {
     @ApplicationScope
     fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** Jeu initial d'exercices inséré à la création de la base uniquement. */
+    /** Jeu initial d'exercices (et fiches) inséré à la création de la base uniquement. */
     object SeedCallback : RoomDatabase.Callback() {
         override fun onCreate(db: SupportSQLiteDatabase) {
             SeedData.insertInto(db)
+            GuideSeedData.apply(db)
         }
     }
 }

@@ -1,6 +1,7 @@
 package be.noulez.body.data.backup
 
 import androidx.room.withTransaction
+import be.noulez.body.data.db.GuideSeedData
 import be.noulez.body.data.db.NoulezDatabase
 import be.noulez.body.data.db.dao.BackupDao
 import be.noulez.body.data.repository.SettingsRepository
@@ -16,6 +17,9 @@ sealed interface ParseResult {
 }
 
 enum class BackupError { NOT_JSON, WRONG_FORMAT, NEWER_FORMAT, NEWER_DATABASE, INCONSISTENT_DATA }
+
+/** Version de base à partir de laquelle les exercices portent leur fiche (1.3.0). */
+const val GUIDES_DATABASE_VERSION = 3
 
 /** Export / import complet des données en JSON (aller-retour sans perte). */
 @Singleton
@@ -107,6 +111,8 @@ class BackupManager @Inject constructor(
             backupDao.insertSetLogs(backup.setLogs)
             backupDao.insertProfiles(backup.profiles)
             backupDao.insertWeights(backup.weights)
+            // Sauvegarde antérieure aux fiches (1.2.0 et avant) : même traitement que la mise à jour.
+            if (backup.databaseVersion < GUIDES_DATABASE_VERSION) GuideSeedData.apply(db.openHelper.writableDatabase)
         }
         settingsRepository.update { current ->
             (backup.settings?.applyTo(current) ?: current).copy(activeProgramId = backup.activeProgramId)

@@ -2,6 +2,34 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.3.0 — 13/12/2026
+
+Mise à jour à installer par-dessus la 1.2.0 : toutes les données sont conservées (migration de la
+base de données v2 → v3, testée ; même clé de signature). Aucun exercice existant n'est supprimé,
+renommé ou modifié, à l'exception de l'ajout d'un lien vers sa fiche.
+
+### Ajouté
+- **77 fiches d'exercices** (paquet fourni) : schéma des muscles sollicités (face et dos, principaux
+  et secondaires), groupe musculaire principal, muscles secondaires, matériel, position de départ,
+  exécution, points clés et page de référence du livre.
+- **Liste des exercices complétée** : chaque fiche sans exercice correspondant devient un nouvel
+  exercice (49 sur une installation à jour du jeu initial), dont échauffement et étirements.
+- **Exercices existants associés à leur fiche** : par nom identique, ou pour 28 exercices du jeu
+  initial, par équivalence de mouvement (ex. « Squat » → « Squat classique », « Tractions » →
+  « Traction à la barre fixe »). Sans fiche équivalente, aucune fiche n'est associée (ex.
+  « Hip thrust », « Presse à cuisses », « Développé militaire », « Face pull »).
+- Fiche visible dans le **détail d'un exercice** (aperçu + « Voir la fiche ») et **pendant la
+  séance** (bouton « Fiche » sur la page de l'exercice).
+- **Choisir, changer ou retirer la fiche** d'un exercice : dans le détail de l'exercice ou dans sa
+  fenêtre de modification (recherche, aperçu avant choix).
+
+### Modifié
+- Recherche d'exercices **sans tenir compte des accents** (« elevation » trouve « Élévation »).
+- Partage d'un entraînement : la fiche de chaque exercice est transmise (champ ignoré par les
+  versions antérieures) ; un fichier 1.2.0 reçoit la fiche du même nom.
+- Restauration d'une sauvegarde antérieure à la 1.3.0 : même association et même complément de la
+  liste que lors de la mise à jour.
+
 ## 1.2.0 — 13/12/2026
 
 Mise à jour à installer par-dessus la 1.1.0 : toutes les données sont conservées (migration de la
