@@ -16,6 +16,10 @@ import javax.inject.Inject
  * Remplace ponctuellement un exercice d'une séance en cours (le programme n'est pas modifié).
  * Les cibles sont recalculées à partir de l'historique du nouvel exercice ; la structure des
  * séries (nombre, repos, échauffements) est conservée.
+ *
+ * Si des séries sont déjà validées (ex. machine prise en cours d'exercice), elles restent
+ * attribuées à l'exercice d'origine et seules les séries restantes passent au nouvel exercice,
+ * inséré juste après.
  */
 class ReplaceExerciseUseCase @Inject constructor(
     private val db: NoulezDatabase,
@@ -26,8 +30,10 @@ class ReplaceExerciseUseCase @Inject constructor(
     suspend operator fun invoke(exerciseLogId: Long, newExerciseId: Long): Boolean {
         val log = workoutDao.getExerciseLog(exerciseLogId) ?: return false
         val exercise = exerciseDao.getById(newExerciseId) ?: return false
-        val sets = workoutDao.getSetLogs(exerciseLogId)
-        if (sets.any { it.completed }) return false
+        val allSets = workoutDao.getSetLogs(exerciseLogId)
+        val sets = allSets.filter { !it.completed }
+        if (sets.isEmpty()) return false
+        val partial = sets.size < allSets.size
         val settings = settingsRepository.current()
         val planned = sets.map {
             SetTarget(
@@ -45,14 +51,26 @@ class ReplaceExerciseUseCase @Inject constructor(
         )
         val reason = ReasonCodec.encode(result.reason)
         db.withTransaction {
-            workoutDao.updateExerciseLog(
-                log.copy(
-                    exerciseId = exercise.id, exerciseNameSnapshot = exercise.name, measureTypeSnapshot = exercise.measureType,
-                    skipped = false, suggestionCode = reason.code, suggestionSetNumber = reason.setNumber, suggestionValue = reason.value,
-                ),
+            val replaced = log.copy(
+                exerciseId = exercise.id, exerciseNameSnapshot = exercise.name, measureTypeSnapshot = exercise.measureType,
+                skipped = false, suggestionCode = reason.code, suggestionSetNumber = reason.setNumber, suggestionValue = reason.value,
             )
+            val targetLogId = if (partial) {
+                // Décale les exercices suivants pour insérer le remplaçant juste après l'original.
+                workoutDao.getWorkoutFull(log.workoutLogId)?.exercises
+                    ?.map { it.exerciseLog }?.filter { it.position > log.position }
+                    ?.forEach { workoutDao.updateExerciseLog(it.copy(position = it.position + 1)) }
+                workoutDao.insertExerciseLog(replaced.copy(id = 0, position = log.position + 1, notes = ""))
+            } else {
+                workoutDao.updateExerciseLog(replaced)
+                exerciseLogId
+            }
             sets.forEach { workoutDao.deleteSetLog(it) }
-            workoutDao.insertSetLogs(StartWorkoutUseCase.buildSetLogs(exerciseLogId, planned, result, settings.suggestionMode))
+            // Les repos adaptés pendant la séance sont conservés.
+            workoutDao.insertSetLogs(
+                StartWorkoutUseCase.buildSetLogs(targetLogId, planned, result, settings.suggestionMode)
+                    .mapIndexed { i, set -> set.copy(restOverrideSec = sets.getOrNull(i)?.restOverrideSec) },
+            )
         }
         return true
     }

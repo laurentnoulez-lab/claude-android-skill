@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
     <string name="app_name" translatable="false">NoulezBody</string>
 
     <!-- Navigation -->
@@ -12,6 +12,8 @@
     <!-- Actions génériques -->
     <string name="action_save">Enregistrer</string>
     <string name="action_cancel">Annuler</string>
+    <string name="action_move_up">Monter</string>
+    <string name="action_move_down">Descendre</string>
     <string name="action_undo">Annuler</string>
     <string name="action_delete">Supprimer</string>
     <string name="action_edit">Modifier</string>
@@ -99,6 +101,8 @@
     <string name="home_greeting_evening">Bonsoir</string>
     <string name="home_in_progress_title">Séance en cours</string>
     <string name="home_in_progress_since">Démarrée à %1$s</string>
+    <string name="home_in_progress_paused">En pause</string>
+    <string name="home_in_progress_rest">Repos en cours : %1$s</string>
     <string name="home_next_session">Prochaine séance suggérée</string>
     <string name="home_no_program_title">Aucun entraînement actif</string>
     <string name="home_no_program_body">Créez un entraînement et ses séances pour démarrer.</string>
@@ -171,6 +175,7 @@
     </plurals>
     <plurals name="program_session_count">
         <item quantity="one">%d séance</item>
+        <item quantity="many">%d séances</item>
         <item quantity="other">%d séances</item>
     </plurals>
     <string name="sessions_new">Nouvelle séance</string>
@@ -183,6 +188,7 @@
     <string name="session_duplicated">Séance dupliquée</string>
     <plurals name="session_exercise_count">
         <item quantity="one">%d exercice</item>
+        <item quantity="many">%d exercices</item>
         <item quantity="other">%d exercices</item>
     </plurals>
     <string name="workout_already_running">Une séance est déjà en cours : reprise.</string>
@@ -197,7 +203,8 @@
     <string name="editor_warmup">Échauffement</string>
     <string name="editor_warmup_short">Échauff.</string>
     <string name="editor_rest_after">repos %1$s</string>
-    <string name="editor_rest_after_exercise">Repos après l\'exercice : %1$s</string>
+    <string name="editor_rest_after_exercise">Repos avant l\'exercice suivant : %1$s (dernière série)</string>
+    <string name="editor_rest_between_exercises_hint">Le repos avant l\'exercice suivant est celui de la dernière série : modifiez-le sur cette série.</string>
     <string name="editor_rep_range">Fourchette de reps : %1$d–%2$d</string>
     <string name="editor_duration_range">Fourchette : %1$d–%2$d s</string>
     <string name="editor_add_set">+ Série</string>
@@ -214,7 +221,6 @@
     <string name="editor_target_reps">Répétitions cibles</string>
     <string name="editor_target_duration">Durée cible (s)</string>
     <string name="editor_rest_after_set">Repos après la série (s)</string>
-    <string name="editor_rest_after_exercise_field">Repos après l\'exercice (s)</string>
     <string name="editor_rep_min">Reps min</string>
     <string name="editor_rep_max">Reps max</string>
     <string name="editor_duration_min">Durée min (s)</string>
@@ -273,6 +279,7 @@
     <string name="exercise_pick_multiple_title">Ajouter des exercices</string>
     <plurals name="exercise_add_selected">
         <item quantity="one">Ajouter %d exercice</item>
+        <item quantity="many">Ajouter %d exercices</item>
         <item quantity="other">Ajouter %d exercices</item>
     </plurals>
 
@@ -301,8 +308,42 @@
     <string name="workout_skip_exercise">Sauter l\'exercice</string>
     <string name="workout_unskip_exercise">Ne plus sauter</string>
     <string name="workout_skipped">Exercice sauté</string>
-    <string name="workout_replace_exercise">Remplacer ponctuellement</string>
-    <string name="workout_replace_impossible">Remplacement impossible : des séries sont déjà validées.</string>
+    <string name="workout_replace_exercise">Remplacer</string>
+    <string name="workout_replace_remaining">Remplacer la suite</string>
+    <string name="workout_replace_impossible">Remplacement impossible : toutes les séries sont déjà validées.</string>
+    <string name="workout_reorder">Changer l\'ordre</string>
+    <string name="workout_reorder_title">Ordre des exercices</string>
+    <string name="workout_reorder_body">Pour cette séance uniquement : l\'entraînement enregistré n\'est pas modifié.</string>
+    <string name="workout_reorder_done">Terminé</string>
+    <string name="workout_menu">Options de la séance</string>
+    <string name="workout_pause">Pause</string>
+    <string name="workout_resume">Reprendre</string>
+    <string name="workout_paused_title">Séance en pause</string>
+    <string name="workout_paused_duration">Durée d\'entraînement : %1$s (pauses exclues).</string>
+    <string name="workout_paused_rest">Repos restant à la reprise : %1$s</string>
+    <string name="workout_finish_title_short">Terminer la séance</string>
+    <string name="workout_chrono_label">Durée de la séance</string>
+    <string name="workout_sound_off">Couper le son du minuteur</string>
+    <string name="workout_sound_on">Activer le son du minuteur</string>
+    <string name="workout_previous_set">Dernière fois : %1$s</string>
+    <string name="workout_objective">Objectif : faire au moins aussi bien que la dernière fois.</string>
+    <string name="workout_objective_progress">Par rapport à la dernière fois : %1$d ↑ · %2$d = · %3$d ↓</string>
+    <string name="trend_up">↑ Progrès</string>
+    <string name="summary_objective_title">Objectif progression ou maintien</string>
+    <plurals name="summary_objective_count">
+        <item quantity="one">Atteint pour %1$d exercice sur %2$d</item>
+        <item quantity="many">Atteint pour %1$d exercices sur %2$d</item>
+        <item quantity="other">Atteint pour %1$d exercices sur %2$d</item>
+    </plurals>
+    <string name="summary_objective_note">Comparaison série par série avec la dernière réalisation de chaque exercice : la charge d\'abord, puis les répétitions ou la durée.</string>
+    <string name="summary_trend_up">↑ Progression par rapport à la dernière fois</string>
+    <string name="summary_trend_same">= Performance maintenue</string>
+    <string name="summary_trend_down">↓ En dessous de la dernière fois</string>
+    <string name="trend_same">= Maintenu</string>
+    <string name="trend_down">↓ En baisse</string>
+    <string name="workout_rest_after_set">Repos après la série</string>
+    <string name="workout_rest_field_seconds">Repos après la série (s)</string>
+    <string name="workout_rest_planned">Adapté pour cette séance (prévu : %1$s)</string>
     <string name="workout_exercise_note">Note sur l\'exercice</string>
     <string name="workout_workout_note">Note sur la séance</string>
     <string name="workout_next_exercise">Exercice suivant</string>
@@ -316,9 +357,9 @@
     <string name="workout_rest_skip">Passer</string>
     <string name="workout_rest_over">Repos terminé !</string>
     <string name="workout_enter_value">Saisir la valeur</string>
-    <string name="workout_rpe">RPE (1–10, optionnel)</string>
+    <string name="workout_rpe">Effort ressenti, RPE 1–10 (optionnel)</string>
     <string name="workout_rpe_value">RPE %1$d</string>
-    <string name="workout_next_set">série %1$d</string>
+    <string name="workout_rpe_short">Effort (RPE)</string>
     <string name="workout_notification_permission">Autorisez les notifications pour être averti à la fin du repos, écran éteint.</string>
 
     <!-- Justifications des suggestions -->
@@ -438,7 +479,7 @@
     <string name="settings_title">Réglages</string>
     <string name="settings_section_rest">Repos par défaut</string>
     <string name="settings_rest_sets">Entre les séries</string>
-    <string name="settings_rest_exercises">Entre les exercices</string>
+    <string name="settings_rest_exercises_note">Entre deux exercices, le repos appliqué est celui de la dernière série de l\'exercice terminé.</string>
     <string name="settings_section_increments">Incréments de charge par défaut</string>
     <string name="settings_increment_barbell">Barre</string>
     <string name="settings_increment_dumbbell">Haltères</string>
@@ -459,13 +500,22 @@
     <string name="settings_section_timer">Minuteur et séance</string>
     <string name="settings_timer_sound">Son à la fin du repos</string>
     <string name="settings_timer_vibration">Vibration à la fin du repos</string>
+    <string name="settings_timer_test">Tester l\'alerte de fin de repos</string>
+    <string name="settings_timer_test_nothing">Son et vibration sont tous deux désactivés.</string>
+    <string name="settings_timer_sound_note">Le son suit le volume des alarmes du téléphone : il reste audible en mode vibreur. Il se coupe aussi pendant la séance (icône haut-parleur du minuteur).</string>
     <string name="settings_keep_screen_on">Garder l\'écran allumé pendant la séance</string>
-    <string name="settings_section_data">Données</string>
-    <string name="settings_export_json">Exporter toutes les données (JSON)</string>
-    <string name="settings_import_json">Importer une sauvegarde (JSON)</string>
+    <string name="settings_section_data">Exports tableur</string>
+    <string name="settings_section_backup">Sauvegarde et changement de téléphone</string>
+    <string name="settings_backup_never">Aucune sauvegarde réalisée pour l\'instant.</string>
+    <string name="settings_backup_last">Dernière sauvegarde : %1$s à %2$s</string>
+    <string name="settings_backup_send">Envoyer une sauvegarde (e-mail, Drive…)</string>
+    <string name="settings_backup_send_chooser">Envoyer la sauvegarde NoulezBody</string>
+    <string name="settings_export_json">Enregistrer une sauvegarde (fichier)</string>
+    <string name="settings_import_json">Restaurer une sauvegarde</string>
+    <string name="settings_backup_help">La sauvegarde contient tout : profil, pesées, exercices, entraînements, historique et réglages. Pour changer de téléphone : envoyez-vous la sauvegarde (par e-mail ou sur Drive), installez NoulezBody sur le nouveau téléphone, puis Réglages → « Restaurer une sauvegarde ». La restauration remplace toutes les données du téléphone sur lequel elle est faite.</string>
     <string name="settings_export_csv_sets">Exporter l\'historique des séries (CSV)</string>
     <string name="settings_export_csv_weights">Exporter les pesées (CSV)</string>
-    <string name="settings_data_note">Les données sont stockées uniquement sur ce téléphone et incluses dans la sauvegarde automatique Android. Exportez régulièrement un fichier JSON pour plus de sécurité.</string>
+    <string name="settings_data_note">Fichiers CSV lisibles dans Excel (séparateur point-virgule, virgule décimale). Les données sont stockées uniquement sur ce téléphone et incluses dans la sauvegarde automatique Android.</string>
     <string name="settings_export_done">Export réussi</string>
     <string name="settings_export_failed">Échec de l\'export</string>
     <string name="settings_import_done">Import réussi : données restaurées</string>
@@ -496,6 +546,8 @@
     <string name="timer_notification_done_title">Repos terminé</string>
     <string name="timer_notification_done_text">C\'est reparti : %1$s</string>
     <string name="timer_notification_done_generic">C\'est reparti !</string>
+    <string name="timer_notification_paused_title">Séance en pause</string>
+    <string name="timer_notification_paused_text">Repos restant : %1$s</string>
 
     <!-- Accessibilité -->
     <string name="cd_logo">Logo NoulezBody (haltère)</string>

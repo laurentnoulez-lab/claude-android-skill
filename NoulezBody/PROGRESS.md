@@ -1,6 +1,6 @@
 # PROGRESS — NoulezBody
 
-État au 12/12/2026 — version **1.1.0** (versionCode 2).
+État au 13/12/2026 — version **1.2.0** (versionCode 3, base de données v2).
 
 ## 1. Avancement par phase (§ 12 du cahier des charges)
 
@@ -20,8 +20,8 @@
 | 12 | Finitions : états vides, accessibilité, mode sombre, lint | ✅ | `lint` : aucun problème |
 | 13 | Release : APK signé, README, CHANGELOG | ✅ | `apksigner verify` |
 
-**Dernière vérification** : `./gradlew test lint assembleRelease`
-- **60 tests réussis sur 60**, dont 2 tests UI de parcours ;
+**Dernière vérification (1.2.0, 13/12/2026)** : `./gradlew test lint assembleRelease`
+- **83 tests réussis sur 83**, dont les tests UI de parcours (séance chronométrée, grande police) ;
 - lint : « No issues found » ;
 - APK release signé (schéma v2) et minifié : 2,6 Mo.
 
@@ -31,7 +31,7 @@
 |---|---|
 | Exercice créé une fois, réutilisé dans plusieurs séances et entraînements | ✅ |
 | Entraînement complet préparé à l'avance, dupliqué, réordonné par glisser-déposer | ✅ |
-| Repos de 60 s par défaut entre séries et entre exercices, modifiables | ✅ |
+| Repos de 60 s par défaut entre séries et entre exercices, modifiables | ✅ (depuis 1.2.0 : repos entre exercices = repos de la dernière série) |
 | Performances précédentes visibles ; validation en un tapotement ; minuteur automatique écran éteint | ✅ (service de premier plan ; voir limites § 4) |
 | Cibles légèrement supérieures, une variable à la fois, avec justification | ✅ |
 | Historique exact après modification ou renommage | ✅ (noms et cibles figés dans la séance réalisée) |
@@ -40,7 +40,7 @@
 | Accueil : date, dernière séance (date et nom), indicateurs clés | ✅ |
 | À propos : version, code de version, date de build | ✅ |
 | Export puis import à l'identique | ✅ (test d'aller-retour) |
-| Mise à jour (nouveau schéma) sans perte de données | ✅ mécanisme en place (schéma exporté, migrations, pas de migration destructive, test). Aucune migration réelle à ce jour (v1). |
+| Mise à jour (nouveau schéma) sans perte de données | ✅ mécanisme en place (schéma exporté, migrations, pas de migration destructive, test). Migration réelle 1 → 2 en 1.2.0, testée sur un jeu de données complet. |
 | APK release installé et fonctionnel sur un smartphone réel | ⚠️ **Non vérifiable ici** : pas d'appareil ni d'émulateur (pas de KVM). À contrôler à l'installation. |
 | Tests et lint au vert | ✅ |
 
@@ -74,6 +74,43 @@ Hypothèses propres à cette évolution :
    `text/plain` dans le sélecteur, car certaines messageries ne transmettent pas le type JSON.
    Le contenu est de toute façon vérifié (format, version, bornes) ; taille limitée à environ
    1 Mo.
+
+### Évolution 1.2.0 — séance chronométrée, repos, ordre libre, progression, sauvegarde
+
+Demandes de l'utilisateur et réalisation :
+
+| Demande | Réalisation | Test |
+|---|---|---|
+| Séance chronométrée : pause, reprise, arrêt | Barre chrono + Pause/Reprendre + Terminer ; colonnes `pausedAt`, `pausedTotalMs` ; durée = fin − début − pauses (historique, accueil, récapitulatif) ; en pause, repos figé et contenu masqué | `WorkoutSessionTest`, `WorkoutFeaturesUiTest` |
+| Sonnerie de fin de repos + muet | `RestAlert` : 3 bips sur le flux **alarme** (le flux « notifications » utilisé avant est coupé en mode vibreur : cause probable du « j'ai juste vibration ») ; bouton muet (panneau du minuteur, menu de la séance) ; « Tester l'alerte » dans les Réglages | `WorkoutFeaturesUiTest` (muet) ; son : à vérifier sur téléphone |
+| Sauvegarde / import des données (changement de téléphone) | Existait (Réglages → Données) mais peu visible : section en tête des Réglages, date de dernière sauvegarde, envoi direct (e-mail, Drive), réglages inclus | `BackupRoundTripTest` (+2 tests) |
+| Repos entre exercices = repos de la dernière série de l'exercice précédent | Règle appliquée ; « Repos après l'exercice » retiré de l'éditeur et des Réglages | `WorkoutFeaturesUiTest` (120 s et non 300 s) |
+| Remplacer un exercice / ordre différent | Puces « Remplacer » et « Changer l'ordre » sur la page de l'exercice ; remplacement possible après des séries validées ; prochain exercice = suivant restant, avec retour au début | `WorkoutSessionTest`, `WorkoutFeaturesUiTest` |
+| Retour sur l'exercice en cours | Colonne `currentExerciseLogId` ; ouverture sur cet exercice (accueil, notification, après pause) ; l'écran suit l'exercice si l'ordre change | idem |
+| Compte à rebours qui continue hors de l'écran de séance (sans pause) | Déjà le cas (service de premier plan) ; l'accueil affiche maintenant le temps restant ; la notification rouvre la séance | `WorkoutFeaturesUiTest` |
+| « Ensuite : … » tenant compte du nom de la série | Même libellé que la carte (« Série 1 », « Échauff. ») ; avant, l'échauffement décalait la numérotation | `WorkoutFeaturesUiTest` |
+| Adapter le repos d'une série en séance sans modifier l'entraînement | Stepper « Repos après la série » ; colonne `restOverrideSec` distincte du repos prévu, donc ignorée par le moteur de progression | `WorkoutSessionTest`, `WorkoutFeaturesUiTest` |
+| Voir la dernière séance pendant l'exercice ; objectif progression ou maintien | « Dernière fois : … » par série, badge ↑ / = / ↓, bilan par exercice et objectif dans le récapitulatif | `WorkoutSessionTest` (comparaison) |
+
+**Mise à jour sans perte** : même `applicationId` et même clé de signature, `versionCode` 3 > 2,
+migration Room 1 → 2 (`Migrations.MIGRATION_1_2`, quatre `ALTER TABLE … ADD COLUMN`, aucune
+donnée modifiée), base toujours construite **sans** migration destructive. Test
+`MigrationTest.migration 1 vers 2 conserve toutes les donnees` : base v1 complète (programme,
+historique, séance en cours, profil, pesée) relue à l'identique après migration.
+
+Hypothèses propres à cette évolution :
+1. **Comparaison avec la dernière séance** : séries de travail validées, appariées dans l'ordre ;
+   la charge prime, puis les répétitions (ou la durée), comme dans la logique de progression.
+   Ex. 82,5 kg × 6 après 80 kg × 12 = progrès. Une série manquante compte comme « en baisse ».
+2. **Pause** : tant que la séance est en pause, on ne peut pas valider de série (contenu masqué) ;
+   le repos en cours est figé puis reprend où il en était. Le repos « réellement pris » exclut la pause.
+3. **Remplacement après des séries validées** : les séries faites restent à l'exercice d'origine,
+   les séries restantes passent au remplaçant, inséré juste après.
+4. **Ordre modifié** : uniquement pour la séance en cours ; l'entraînement enregistré ne change pas.
+5. **Sonnerie** : volume des alarmes du téléphone, donc audible en mode vibreur ; le mode
+   « Ne pas déranger » peut la couper selon le réglage des alarmes du téléphone.
+6. **« Arrêter l'entraînement »** : « Terminer » (enregistré, compte pour la progression) ou
+   « Abandonner » (conservé comme abandonné), comme avant.
 
 ### Retour terrain (premier test sur téléphone réel, grande police système)
 
@@ -160,8 +197,10 @@ des écrans principaux.
   dans l'arbre d'accessibilité observé en test. Le composant `AddFab` fixe donc explicitement
   libellé, rôle et action. À confirmer avec TalkBack sur appareil.
 - **Taille non historisée** : l'IMC passé est recalculé avec la taille actuelle (hypothèse 9).
-- **Réglages hors export JSON** : seules les données sont exportées. Les réglages (repos,
-  incréments, thème…) sont couverts par Auto Backup.
+- **Sonnerie de fin de repos** : non vérifiable ici (pas de haut-parleur sous Robolectric). À
+  contrôler avec Réglages → « Tester l'alerte de fin de repos ».
+- **Sauvegarde 1.2 vers une version plus ancienne** : refusée (base v2 plus récente), sans rien
+  modifier. Restaurer dans la 1.2 ou plus récente.
 - **Très petits écrans en très grande police** (320 dp, ×1,3) : le libellé « Entraînements » de la
   barre inférieure est tronqué, et l'axe des dates des graphiques peut couper le premier
   libellé. Ce cas ne se produit pas sur un écran de 360 dp ou plus.
@@ -174,7 +213,7 @@ des écrans principaux.
 ## 5. Pistes d'amélioration
 
 - Historiser la taille dans les mesures corporelles (IMC passé exact).
-- Inclure les réglages dans l'export JSON (`formatVersion` 2).
+- Rappel automatique de sauvegarde (par exemple tous les 30 jours).
 - Mesures complémentaires : tour de taille, masse grasse.
 - Raccourci d'application ou tuile « Démarrer la prochaine séance ».
 - Test instrumenté sur appareil réel (minuteur écran éteint) dès qu'un appareil est disponible.

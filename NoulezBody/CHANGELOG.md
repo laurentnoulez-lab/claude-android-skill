@@ -2,6 +2,49 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.2.0 — 13/12/2026
+
+Mise à jour à installer par-dessus la 1.1.0 : toutes les données sont conservées (migration de la
+base de données v1 → v2 par ajout de colonnes, testée ; même clé de signature).
+
+### Ajouté
+- **Séance chronométrée** : chrono de séance visible en permanence, boutons **Pause / Reprendre**
+  et **Terminer**. En pause, le chrono et le repos en cours sont figés et le contenu est masqué ;
+  la durée enregistrée exclut les pauses. L'accueil indique « En pause ».
+- **Sonnerie de fin de repos fiable** (trois bips sur le volume des alarmes, audible en mode
+  vibreur) et **bouton muet** dans le panneau du minuteur et dans le menu de la séance.
+  « Tester l'alerte de fin de repos » dans les Réglages.
+- **Repos adaptable en séance**, série par série (−/+ 15 s ou saisie) : l'entraînement enregistré
+  n'est pas modifié et la progression des séances suivantes repart du repos prévu.
+- **Changer l'ordre des exercices** pendant la séance (« Changer l'ordre »), pour cette séance
+  uniquement ; après la dernière série d'un exercice, l'application propose le prochain exercice
+  restant, y compris ceux laissés plus haut.
+- **Remplacer un exercice** directement depuis la page de l'exercice (machine occupée), y compris
+  après quelques séries : les séries faites restent acquises, la suite passe au nouvel exercice.
+- **Progression d'une séance à l'autre** : sur chaque série, rappel « Dernière fois : 80 kg × 8 »
+  et, une fois validée, badge « ↑ Progrès », « = Maintenu » ou « ↓ En baisse ». Bilan par exercice
+  et objectif « progression ou maintien » dans le récapitulatif de fin de séance.
+- **Sauvegarde / changement de téléphone** : section en tête des Réglages, date de la dernière
+  sauvegarde, « Envoyer une sauvegarde (e-mail, Drive…) », « Enregistrer une sauvegarde » et
+  « Restaurer une sauvegarde ». La sauvegarde inclut désormais les réglages. Les sauvegardes des
+  versions 1.0 et 1.1 restent restaurables.
+- La notification du minuteur rouvre directement la séance en cours.
+
+### Modifié
+- **Repos entre deux exercices** = repos de la **dernière série** de l'exercice terminé (le champ
+  « Repos après l'exercice » et le réglage « Entre les exercices » sont retirés).
+- On retombe toujours sur l'**exercice en cours** en revenant dans la séance (accueil, notification,
+  après une pause) ; auparavant la séance rouvrait sur le premier exercice.
+- « Ensuite : … » reprend exactement le libellé de la carte (« Série 1 », « Échauff. ») : les
+  séries d'échauffement ne décalent plus la numérotation.
+- Le minuteur de repos continue de tourner quand on quitte l'écran de séance sans pause ; l'accueil
+  affiche le temps restant.
+- Libellé « Effort (RPE) » au lieu de « RPE (1–10, optionnel) » sur la carte de série.
+
+### Corrigé
+- Écran étroit ou grande police : le bouton « Série réalisée » n'est plus écrasé par le bouton RPE ;
+  les chiffres du minuteur restent sur une ligne.
+
 ## 1.1.0 — 12/12/2026
 
 ### Ajouté

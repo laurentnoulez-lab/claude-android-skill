@@ -1,6 +1,7 @@
 package be.noulez.body.data.db
 
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Migrations de schéma, versionnées. Procédure pour une évolution :
@@ -13,5 +14,18 @@ import androidx.room.migration.Migration
  * échouer l'ouverture plutôt que d'effacer les données.
  */
 object Migrations {
-    val ALL: Array<Migration> = emptyArray()
+    /**
+     * v1 → v2 (1.2.0) : pause de séance, exercice courant, repos adapté en séance.
+     * Ajouts de colonnes uniquement : aucune donnée existante n'est modifiée.
+     */
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE workout_logs ADD COLUMN pausedAt INTEGER")
+            db.execSQL("ALTER TABLE workout_logs ADD COLUMN pausedTotalMs INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE workout_logs ADD COLUMN currentExerciseLogId INTEGER")
+            db.execSQL("ALTER TABLE set_logs ADD COLUMN restOverrideSec INTEGER")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
 }

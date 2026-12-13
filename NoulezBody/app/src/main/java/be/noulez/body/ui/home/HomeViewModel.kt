@@ -19,6 +19,8 @@ import be.noulez.body.domain.calc.WeightDeltas
 import be.noulez.body.domain.calc.WeightPoint
 import be.noulez.body.domain.model.WorkoutStatus
 import be.noulez.body.domain.usecase.StartWorkoutUseCase
+import be.noulez.body.timer.RestTimerManager
+import be.noulez.body.timer.RestTimerState
 import be.noulez.body.ui.components.MessageViewModel
 import be.noulez.body.ui.programs.WorkoutLauncher
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -72,7 +74,10 @@ class HomeViewModel @Inject constructor(
     bodyRepository: BodyRepository,
     settingsRepository: SettingsRepository,
     startWorkout: StartWorkoutUseCase,
+    timer: RestTimerManager,
 ) : MessageViewModel() {
+    /** Minuteur de repos : il continue de tourner quand on quitte l'écran de séance. */
+    val timer: StateFlow<RestTimerState> = timer.state
     val launcher = WorkoutLauncher(startWorkout) { message(it) }
 
     /** Entraînement actif : celui des réglages, sinon le premier non archivé. */

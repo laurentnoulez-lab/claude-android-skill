@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,17 +17,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -35,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,7 +59,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +71,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -62,6 +79,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.noulez.body.R
 import be.noulez.body.data.db.entity.ExerciseEntity
 import be.noulez.body.data.db.entity.ExerciseLogWithSets
+import be.noulez.body.domain.calc.ProgressComparator
+import be.noulez.body.domain.calc.SetPerf
 import be.noulez.body.domain.model.SuggestionMode
 import be.noulez.body.domain.model.WorkoutStatus
 import be.noulez.body.domain.model.allowsAddedLoad
@@ -89,10 +108,13 @@ fun ActiveWorkoutScreen(
     MessageEffect(viewModel)
     val f = rememberFormatter()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val workout = state.workout
     val exercises = workout?.sortedExercises.orEmpty()
+    val currentExercises by rememberUpdatedState(exercises)
     val pager = rememberPagerState { exercises.size.coerceAtLeast(1) }
     val scope = rememberCoroutineScope()
+    val paused = workout?.workout?.isPaused == true
 
     // La navigation suit le statut enregistré : terminé → récapitulatif, abandonné → retour.
     LaunchedEffect(state.loading, workout?.workout?.status) {
@@ -104,9 +126,31 @@ fun ActiveWorkoutScreen(
             else -> Unit
         }
     }
+
+    // Exercice affiché : rouvre la séance sur l'exercice en cours (mémorisé en base) et suit
+    // l'exercice (et non sa position) quand l'ordre change.
+    var shownId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val orderKey = exercises.map { it.exerciseLog.id }
+    LaunchedEffect(orderKey) {
+        if (orderKey.isEmpty()) return@LaunchedEffect
+        val target = shownId ?: workout?.let(::resumeExerciseId)
+        val index = orderKey.indexOf(target)
+        if (index >= 0 && index != pager.currentPage) pager.scrollToPage(index)
+        snapshotFlow { pager.settledPage }.collect { page ->
+            val id = orderKey.getOrNull(page) ?: return@collect
+            if (id != shownId || workout?.workout?.currentExerciseLogId != id) {
+                shownId = id
+                viewModel.onExerciseShown(id)
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         viewModel.eventFlow.collect { e ->
-            if (e is WorkoutEvent.GoToExercise && e.index in 0 until pager.pageCount) pager.animateScrollToPage(e.index)
+            if (e is WorkoutEvent.GoToExercise) {
+                shownId = e.exerciseLogId
+                val index = currentExercises.indexOfFirst { it.exerciseLog.id == e.exerciseLogId }
+                if (index >= 0) pager.animateScrollToPage(index)
+            }
         }
     }
 
@@ -128,25 +172,36 @@ fun ActiveWorkoutScreen(
         ) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    // Durée écoulée depuis le début de la séance.
+    // Chrono de séance (pauses exclues).
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { nowMs = System.currentTimeMillis(); delay(1_000) } }
     var menu by remember { mutableStateOf(false) }
 
+    // « Ensuite : … » reprend exactement le libellé affiché sur la carte de la série.
+    val labeler = remember(resources) {
+        SetLabeler { exercise, set ->
+            val name = exercise.exerciseLog.exerciseNameSnapshot
+            val label = set?.let { setLabels(exercise.sortedSets, resources)[it.id] }
+            if (label == null) name else "$name — $label"
+        }
+    }
+
     Scaffold(
         topBar = {
             NoulezTopBar(
-                title = workout?.let {
-                    it.workout.sessionNameSnapshot + " · " + f.workoutDuration(nowMs - it.workout.startedAt)
-                } ?: stringResource(R.string.workout_title),
+                title = workout?.workout?.sessionNameSnapshot ?: stringResource(R.string.workout_title),
                 onBack = onBack,
             ) {
-                TextButton(onClick = { viewModel.openDialog(WorkoutDialog.Finish) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.workout_finish))
-                }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more)) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.workout_menu)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.workout_reorder)) }, onClick = {
+                            menu = false; viewModel.openDialog(WorkoutDialog.Reorder)
+                        })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (state.settings.timerSound) R.string.workout_sound_off else R.string.workout_sound_on)) },
+                            onClick = { menu = false; viewModel.toggleSound() },
+                        )
                         DropdownMenuItem(text = { Text(stringResource(R.string.workout_workout_note)) }, onClick = {
                             menu = false; viewModel.openDialog(WorkoutDialog.WorkoutNote)
                         })
@@ -158,15 +213,35 @@ fun ActiveWorkoutScreen(
             }
         },
         bottomBar = {
-            RestTimerPanel(
-                state.timer, f, onMinus = { viewModel.adjustRest(-15) }, onPlus = { viewModel.adjustRest(15) },
-                onSkip = viewModel::skipRest, onFinishedShown = viewModel::clearFinished,
-            )
+            if (!paused) {
+                RestTimerPanel(
+                    state.timer, f, soundOn = state.settings.timerSound,
+                    onMinus = { viewModel.adjustRest(-15) }, onPlus = { viewModel.adjustRest(15) },
+                    onSkip = viewModel::skipRest, onFinishedShown = viewModel::clearFinished, onToggleSound = viewModel::toggleSound,
+                )
+            }
         },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         if (workout == null || exercises.isEmpty()) return@Scaffold
         Column(Modifier.padding(padding).fillMaxSize()) {
+            WorkoutControlBar(
+                elapsed = f.elapsed(workout.workout.activeDurationMs(nowMs)),
+                paused = paused,
+                onPause = viewModel::pause,
+                onResume = viewModel::resume,
+                onFinish = { viewModel.openDialog(WorkoutDialog.Finish) },
+            )
+            if (paused) {
+                PausedPanel(
+                    duration = f.workoutDuration(workout.workout.activeDurationMs(nowMs)),
+                    restRemaining = state.timer.takeIf { it.running }?.let { f.clock(it.remainingSec()) },
+                    onResume = viewModel::resume,
+                    onFinish = { viewModel.openDialog(WorkoutDialog.Finish) },
+                    onAbandon = { viewModel.openDialog(WorkoutDialog.Abandon) },
+                )
+                return@Column
+            }
             if (notificationsDenied) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.NotificationsOff, null)
@@ -183,7 +258,7 @@ fun ActiveWorkoutScreen(
                 Text(
                     stringResource(R.string.workout_exercise_of, pager.currentPage + 1, exercises.size),
                     style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = TextAlign.Center,
                 )
                 IconButton(
                     onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
@@ -192,7 +267,7 @@ fun ActiveWorkoutScreen(
             }
             HorizontalPager(state = pager, modifier = Modifier.weight(1f), key = { exercises.getOrNull(it)?.exerciseLog?.id ?: it }) { page ->
                 val log = exercises.getOrNull(page) ?: return@HorizontalPager
-                ExercisePage(log, state, f, viewModel)
+                ExercisePage(log, state, f, viewModel, labeler)
             }
         }
     }
@@ -200,18 +275,95 @@ fun ActiveWorkoutScreen(
     WorkoutDialogs(state, viewModel)
 }
 
+/** Chrono de séance + pause / reprise + fin. */
 @Composable
-private fun ExercisePage(log: ExerciseLogWithSets, state: ActiveWorkoutState, f: Formatter, viewModel: ActiveWorkoutViewModel) {
+private fun WorkoutControlBar(elapsed: String, paused: Boolean, onPause: () -> Unit, onResume: () -> Unit, onFinish: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        // Sur un écran étroit ou en grande police, les boutons passent à la ligne au lieu d'écraser le chrono.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            val chronoLabel = stringResource(R.string.workout_chrono_label)
+            Row(
+                Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Timer, chronoLabel)
+                Spacer(Modifier.width(6.dp))
+                Text(elapsed, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
+            }
+            Spacer(Modifier.weight(1f))
+            val compact = PaddingValues(horizontal = 10.dp)
+            if (paused) {
+                FilledTonalButton(onClick = onResume, contentPadding = compact, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.workout_resume), maxLines = 1)
+                }
+            } else {
+                FilledTonalButton(onClick = onPause, contentPadding = compact, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Filled.Pause, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.workout_pause), maxLines = 1)
+                }
+            }
+            Button(onClick = onFinish, contentPadding = compact, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.Stop, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.workout_finish), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Séance en pause : le contenu est masqué pour éviter toute validation involontaire. */
+@Composable
+private fun PausedPanel(duration: String, restRemaining: String?, onResume: () -> Unit, onFinish: () -> Unit, onAbandon: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Filled.Pause, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(
+            stringResource(R.string.workout_paused_title), style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(stringResource(R.string.workout_paused_duration, duration), textAlign = TextAlign.Center)
+        restRemaining?.let { Text(stringResource(R.string.workout_paused_rest, it), textAlign = TextAlign.Center) }
+        Button(onClick = onResume, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Icon(Icons.Filled.PlayArrow, null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.workout_resume))
+        }
+        OutlinedButton(onClick = onFinish, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.workout_finish_title_short))
+        }
+        TextButton(onClick = onAbandon, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.workout_abandon)) }
+    }
+}
+
+@Composable
+private fun ExercisePage(
+    log: ExerciseLogWithSets,
+    state: ActiveWorkoutState,
+    f: Formatter,
+    viewModel: ActiveWorkoutViewModel,
+    labeler: SetLabeler,
+) {
     val resources = LocalResources.current
     val exercise: ExerciseEntity? = state.exercises[log.exerciseLog.exerciseId]
     val ctx = state.context[log.exerciseLog.exerciseId]
     val bodyweight = exercise?.isBodyweight ?: false
     val loadAllowed = exercise?.let { allowsAddedLoad(it.isBodyweight, it.equipment, it.muscleGroup) } ?: true
     val sets = log.sortedSets
-    val labels = remember(sets, resources) {
-        var n = 0
-        sets.associate { it.id to if (it.isWarmup) resources.getString(R.string.editor_warmup_short) else resources.getString(R.string.editor_set_label, ++n) }
-    }
+    val labels = remember(sets, resources) { setLabels(sets, resources) }
+    // Séries de travail réalisées lors de la dernière séance, appariées dans l'ordre.
+    val previousWorking = ctx?.last?.sortedSets?.filter { it.completed && !it.isWarmup }.orEmpty()
+    val workingIndex = remember(sets) { sets.filter { !it.isWarmup }.mapIndexed { i, s -> s.id to i }.toMap() }
     // Série dépliée : choisie par l'utilisateur, sinon la première non validée.
     val chosen = remember { mutableStateMapOf<Long, Long>() }
     val expandedId = chosen[log.exerciseLog.id]?.takeIf { id -> sets.any { it.id == id } } ?: sets.firstOrNull { !it.completed }?.id
@@ -220,6 +372,8 @@ private fun ExercisePage(log: ExerciseLogWithSets, state: ActiveWorkoutState, f:
         !it.completed && (it.suggestedWeightKg != it.targetWeightKg || it.suggestedReps != it.targetReps ||
             it.suggestedDurationSec != it.targetDurationSec || (it.suggestedRestSec != null && it.suggestedRestSec != it.restAfterSetSec))
     }
+    val canReplace = sets.any { !it.completed }
+    val partlyDone = sets.any { it.completed }
     var menu by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -241,16 +395,28 @@ private fun ExercisePage(log: ExerciseLogWithSets, state: ActiveWorkoutState, f:
                                 text = { Text(stringResource(if (log.exerciseLog.skipped) R.string.workout_unskip_exercise else R.string.workout_skip_exercise)) },
                                 onClick = { menu = false; viewModel.setSkipped(log, !log.exerciseLog.skipped) },
                             )
-                            if (sets.none { it.completed }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.workout_replace_exercise)) }, onClick = {
-                                    menu = false; viewModel.openDialog(WorkoutDialog.Replace(log))
-                                })
-                            }
                             DropdownMenuItem(text = { Text(stringResource(R.string.workout_exercise_note)) }, onClick = {
                                 menu = false; viewModel.openDialog(WorkoutDialog.ExerciseNote(log))
                             })
                         }
                     }
+                }
+                // Adaptation en salle : machine prise → remplacer, ou changer l'ordre des exercices.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (canReplace) {
+                        AssistChip(
+                            onClick = { viewModel.openDialog(WorkoutDialog.Replace(log)) },
+                            label = { Text(stringResource(if (partlyDone) R.string.workout_replace_remaining else R.string.workout_replace_exercise)) },
+                            leadingIcon = { Icon(Icons.Filled.SwapHoriz, null) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                    AssistChip(
+                        onClick = { viewModel.openDialog(WorkoutDialog.Reorder) },
+                        label = { Text(stringResource(R.string.workout_reorder)) },
+                        leadingIcon = { Icon(Icons.Filled.SwapVert, null) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
                 }
                 if (log.exerciseLog.skipped) Badge(stringResource(R.string.workout_skipped))
                 ExerciseContextCard(log, ctx, f, bodyweight, loadAllowed)
@@ -268,8 +434,19 @@ private fun ExercisePage(log: ExerciseLogWithSets, state: ActiveWorkoutState, f:
             }
         }
         items(sets, key = { it.id }) { set ->
+            val previous = workingIndex[set.id]?.let { previousWorking.getOrNull(it) }
             SetCard(
-                ui = SetUi(set, labels[set.id].orEmpty(), log.isDuration, loadAllowed, bodyweight),
+                ui = SetUi(
+                    set, labels[set.id].orEmpty(), log.isDuration, loadAllowed, bodyweight,
+                    previous = previous?.let { f.setText(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec, bodyweight) },
+                    trend = previous?.takeIf { set.completed }?.let {
+                        ProgressComparator.compare(
+                            SetPerf(if (loadAllowed) set.actualWeightKg else null, set.actualReps, set.actualDurationSec),
+                            SetPerf(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec),
+                            log.isDuration,
+                        )
+                    },
+                ),
                 f = f,
                 expanded = set.id == expandedId,
                 showSuggestion = displayOnly,
@@ -279,10 +456,7 @@ private fun ExercisePage(log: ExerciseLogWithSets, state: ActiveWorkoutState, f:
                 onEdit = { field -> viewModel.openDialog(WorkoutDialog.Value(set, field, field == SetValueField.WEIGHT)) },
                 onToggle = {
                     chosen.remove(log.exerciseLog.id)
-                    viewModel.toggleDone(set) { next, index ->
-                        val name = next.exerciseLog.exerciseNameSnapshot
-                        if (index < 0) name else name + " — " + resources.getString(R.string.workout_next_set, index + 1)
-                    }
+                    viewModel.toggleDone(set, labeler)
                 },
                 onChronoStart = { viewModel.startChrono(set) },
                 onChronoStop = viewModel::stopChrono,
@@ -318,6 +492,21 @@ private fun ExerciseContextCard(
                 }.ifBlank { stringResource(R.string.dash) },
                 style = MaterialTheme.typography.bodyMedium,
             )
+            // Objectif de la méthode : progresser, ou au moins maintenir, série par série.
+            val previous = last.sortedSets.filter { it.completed && !it.isWarmup }
+            val done = log.sortedSets.filter { it.completed && !it.isWarmup }
+            val trend = ProgressComparator.exercise(
+                done.map { SetPerf(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec) },
+                previous.map { SetPerf(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec) },
+                log.isDuration,
+            )
+            Text(
+                when {
+                    trend == null || done.isEmpty() -> stringResource(R.string.workout_objective)
+                    else -> stringResource(R.string.workout_objective_progress, trend.up, trend.same, trend.down)
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         val r = ctx?.records
         val recordText = when {
@@ -342,10 +531,11 @@ private fun WorkoutDialogs(state: ActiveWorkoutState, viewModel: ActiveWorkoutVi
                 SetValueField.REPS -> stringResource(R.string.workout_reps) to (s.actualReps?.toString() ?: "")
                 SetValueField.DURATION -> stringResource(R.string.editor_target_duration) to (s.actualDurationSec?.toString() ?: "")
                 SetValueField.RPE -> stringResource(R.string.workout_rpe) to (s.rpe?.toString() ?: "")
+                SetValueField.REST -> stringResource(R.string.workout_rest_field_seconds) to s.effectiveRestSec.toString()
             }
             NumberInputDialog(
                 title = title, initial = initial, decimal = d.decimal, onDismiss = dismiss,
-                allowEmpty = d.field == SetValueField.RPE || d.field == SetValueField.WEIGHT,
+                allowEmpty = d.field == SetValueField.RPE || d.field == SetValueField.WEIGHT || d.field == SetValueField.REST,
                 onConfirm = { viewModel.setValue(s, d.field, it) },
             )
         }
@@ -356,10 +546,15 @@ private fun WorkoutDialogs(state: ActiveWorkoutState, viewModel: ActiveWorkoutVi
             stringResource(R.string.workout_workout_note), state.workout?.workout?.notes.orEmpty(), dismiss, viewModel::saveWorkoutNote,
         )
         is WorkoutDialog.Replace -> ExercisePickerDialog(
-            exercises = state.exercises.values.filter { it.id != d.log.exerciseLog.exerciseId }.sortedBy { it.name.lowercase() },
+            exercises = state.exercises.values.filter { it.id != d.log.exerciseLog.exerciseId && !it.archived }.sortedBy { it.name.lowercase() },
             multiSelect = false, onDismiss = dismiss,
             onConfirm = { ids -> ids.firstOrNull()?.let { viewModel.replace(d.log, it) } ?: dismiss() },
             onCreateRequest = null,
+        )
+        WorkoutDialog.Reorder -> ReorderDialog(
+            exercises = state.workout?.sortedExercises.orEmpty(),
+            onDismiss = dismiss,
+            onConfirm = viewModel::reorder,
         )
         WorkoutDialog.Finish -> ConfirmDialog(
             title = stringResource(R.string.workout_finish_title), body = stringResource(R.string.workout_finish_body),
@@ -375,4 +570,3 @@ private fun WorkoutDialogs(state: ActiveWorkoutState, viewModel: ActiveWorkoutVi
 private fun plain(value: Double?): String = value?.let {
     if (it % 1.0 == 0.0) it.toLong().toString() else it.toString().replace('.', ',')
 }.orEmpty()
-

@@ -64,13 +64,48 @@ class WorkoutRepository @Inject constructor(
         )
     }
 
+    /** Termine la séance ; une pause en cours est clôturée (elle reste exclue de la durée). */
     suspend fun finish(workoutId: Long, status: WorkoutStatus, endedAt: Long = System.currentTimeMillis()) {
-        workoutDao.getWorkout(workoutId)?.let { workoutDao.updateWorkout(it.copy(status = status, endedAt = endedAt)) }
+        workoutDao.getWorkout(workoutId)?.let { workoutDao.updateWorkout(it.closePause(endedAt).copy(status = status, endedAt = endedAt)) }
+    }
+
+    /** Met la séance en pause (sans effet si elle l'est déjà). */
+    suspend fun pause(workoutId: Long, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        workoutDao.getWorkout(workoutId)?.takeIf { it.status == WorkoutStatus.IN_PROGRESS && it.pausedAt == null }
+            ?.let { workoutDao.updateWorkout(it.copy(pausedAt = now)) }
+    }
+
+    /** Reprend la séance : la durée de la pause est ajoutée au cumul des pauses. */
+    suspend fun resume(workoutId: Long, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        workoutDao.getWorkout(workoutId)?.takeIf { it.pausedAt != null }?.let { workoutDao.updateWorkout(it.closePause(now)) }
+    }
+
+    /** Mémorise l'exercice affiché (la séance rouvrira dessus). */
+    suspend fun setCurrentExercise(workoutId: Long, exerciseLogId: Long) = db.withTransaction {
+        workoutDao.getWorkout(workoutId)?.takeIf { it.currentExerciseLogId != exerciseLogId }
+            ?.let { workoutDao.updateWorkout(it.copy(currentExerciseLogId = exerciseLogId)) }
+    }
+
+    /** Nouvel ordre des exercices d'une séance en cours (le programme n'est pas modifié). */
+    suspend fun reorderExercises(workoutId: Long, orderedLogIds: List<Long>) = db.withTransaction {
+        val logs = workoutDao.getWorkoutFull(workoutId)?.exercises?.map { it.exerciseLog } ?: return@withTransaction
+        val byId = logs.associateBy { it.id }
+        // Les exercices absents de la liste (cas théorique) gardent leur rang relatif, à la fin.
+        val order = orderedLogIds.filter { it in byId } + logs.sortedBy { it.position }.map { it.id }.filter { it !in orderedLogIds }
+        order.forEachIndexed { index, id ->
+            val log = byId.getValue(id)
+            if (log.position != index) workoutDao.updateExerciseLog(log.copy(position = index))
+        }
     }
 
     suspend fun deleteWorkout(workoutId: Long) {
         workoutDao.getWorkout(workoutId)?.let { workoutDao.deleteWorkout(it) }
     }
+}
+
+private fun WorkoutLogEntity.closePause(now: Long): WorkoutLogEntity {
+    val started = pausedAt ?: return this
+    return copy(pausedAt = null, pausedTotalMs = pausedTotalMs + (now - started).coerceAtLeast(0))
 }
 
 // --- Conversions vers les modèles de calcul du domaine -------------------------------------------

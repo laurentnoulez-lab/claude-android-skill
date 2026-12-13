@@ -38,6 +38,7 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
         val timerVibration = booleanPreferencesKey("timer_vibration")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
         val activeProgram = longPreferencesKey("active_program_id")
+        val lastBackup = longPreferencesKey("last_backup_at")
     }
 
     val settings: Flow<AppSettings> = dataStore.data.map { it.toSettings() }
@@ -62,6 +63,7 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
             timerVibration = p[Keys.timerVibration] ?: d.timerVibration,
             keepScreenOn = p[Keys.keepScreenOn] ?: d.keepScreenOn,
             activeProgramId = p[Keys.activeProgram],
+            lastBackupAt = p[Keys.lastBackup],
         )
     }
 
@@ -88,6 +90,8 @@ class SettingsRepository @Inject constructor(private val dataStore: DataStore<Pr
             p[Keys.keepScreenOn] = n.keepScreenOn
             val active = n.activeProgramId
             if (active == null) p.remove(Keys.activeProgram) else p[Keys.activeProgram] = active
+            val backup = n.lastBackupAt
+            if (backup == null) p.remove(Keys.lastBackup) else p[Keys.lastBackup] = backup
         }
     }
 }

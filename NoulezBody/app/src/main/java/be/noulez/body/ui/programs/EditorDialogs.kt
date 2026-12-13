@@ -181,12 +181,11 @@ fun ExerciseSettingsDialog(
     val isDuration = item.exercise.measureType == MeasureType.DURATION
     var min by rememberSaveable { mutableStateOf((if (isDuration) se.durationRangeMinSec else se.repRangeMin).toString()) }
     var max by rememberSaveable { mutableStateOf((if (isDuration) se.durationRangeMaxSec else se.repRangeMax).toString()) }
-    var rest by rememberSaveable { mutableStateOf(se.restAfterExerciseSec.toString()) }
     var notes by rememberSaveable { mutableStateOf(se.notes) }
     val minV = min.toIntOrNull()
     val maxV = max.toIntOrNull()
     val rangeInvalid = minV != null && maxV != null && minV > maxV
-    val valid = minV != null && minV > 0 && maxV != null && !rangeInvalid && rest.toIntOrNull() != null
+    val valid = minV != null && minV > 0 && maxV != null && !rangeInvalid
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.editor_exercise_settings)) },
@@ -198,7 +197,11 @@ fun ExerciseSettingsDialog(
                     max, { max = it }, stringResource(if (isDuration) R.string.editor_duration_max else R.string.editor_rep_max), decimal = false,
                     isError = rangeInvalid, supportingText = if (rangeInvalid) stringResource(R.string.editor_range_invalid) else null,
                 )
-                NumberField(rest, { rest = it }, stringResource(R.string.editor_rest_after_exercise_field), decimal = false)
+                // Le repos avant l'exercice suivant est celui de la dernière série (réglé série par série).
+                Text(
+                    stringResource(R.string.editor_rest_between_exercises_hint), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 OutlinedTextField(
                     value = notes, onValueChange = { notes = it }, label = { Text(stringResource(R.string.session_notes)) },
                     minLines = 2, modifier = Modifier.fillMaxWidth(),
@@ -208,8 +211,8 @@ fun ExerciseSettingsDialog(
         confirmButton = {
             TextButton(enabled = valid, onClick = {
                 onSave(
-                    if (isDuration) se.copy(durationRangeMinSec = minV!!, durationRangeMaxSec = maxV!!, restAfterExerciseSec = rest.toInt(), notes = notes.trim())
-                    else se.copy(repRangeMin = minV!!, repRangeMax = maxV!!, restAfterExerciseSec = rest.toInt(), notes = notes.trim()),
+                    if (isDuration) se.copy(durationRangeMinSec = minV!!, durationRangeMaxSec = maxV!!, notes = notes.trim())
+                    else se.copy(repRangeMin = minV!!, repRangeMax = maxV!!, notes = notes.trim()),
                 )
             }) { Text(stringResource(R.string.action_save)) }
         },

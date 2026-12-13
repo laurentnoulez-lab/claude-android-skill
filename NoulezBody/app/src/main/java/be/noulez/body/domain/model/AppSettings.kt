@@ -18,4 +18,6 @@ data class AppSettings(
     val timerVibration: Boolean = true,
     val keepScreenOn: Boolean = true,
     val activeProgramId: Long? = null,
+    /** Date de la dernière sauvegarde complète enregistrée ou envoyée (rappel dans les réglages). */
+    val lastBackupAt: Long? = null,
 )

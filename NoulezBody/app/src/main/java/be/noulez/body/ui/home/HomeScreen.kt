@@ -54,6 +54,8 @@ import be.noulez.body.ui.components.StatTile
 import be.noulez.body.ui.components.StatTileRow
 import be.noulez.body.ui.format.labelRes
 import be.noulez.body.ui.format.rememberFormatter
+import be.noulez.body.ui.components.Badge
+import be.noulez.body.ui.workout.rememberElapsedTicker
 import be.noulez.body.ui.workout.valueText
 import java.time.LocalDate
 import java.time.LocalTime
@@ -116,6 +118,15 @@ fun HomeScreen(
                 SectionCard(title = stringResource(R.string.home_in_progress_title), containerColor = MaterialTheme.colorScheme.primaryContainer) {
                     Text(inProgress.sessionNameSnapshot, style = MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.home_in_progress_since, f.time(inProgress.startedAt)))
+                    val timer by viewModel.timer.collectAsStateWithLifecycle()
+                    val tick = rememberElapsedTicker(timer.running && !timer.paused)
+                    when {
+                        inProgress.isPaused -> Badge(stringResource(R.string.home_in_progress_paused))
+                        timer.running && timer.workoutId == inProgress.id -> Text(
+                            stringResource(R.string.home_in_progress_rest, f.clock(timer.remainingSec(tick))),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                     Button(onClick = { onOpenWorkout(inProgress.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                         Icon(Icons.Filled.PlayArrow, null)
                         Spacer(Modifier.width(8.dp))
@@ -155,7 +166,7 @@ fun HomeScreen(
                 } else {
                     Column(Modifier.fillMaxWidth().clickable { onOpenWorkoutDetail(last.workout.id) }) {
                         Text(last.workout.sessionNameSnapshot, style = MaterialTheme.typography.titleMedium)
-                        val duration = last.workout.endedAt?.let { f.workoutDuration(it - last.workout.startedAt) } ?: stringResource(R.string.dash)
+                        val duration = last.workout.endedAt?.let { f.workoutDuration(last.workout.activeDurationMs()) } ?: stringResource(R.string.dash)
                         Text(f.date(last.workout.startedAt) + " · " + stringResource(R.string.history_workout_with_volume, duration, f.volume(last.volume)))
                     }
                 }

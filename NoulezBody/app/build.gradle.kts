@@ -13,8 +13,8 @@ plugins {
 }
 
 // --- Version de l'application (versionnement sémantique) -------------------------------
-val appVersionName = "1.1.0"
-val appVersionCode = 2
+val appVersionName = "1.2.0"
+val appVersionCode = 3
 
 // Date de build injectée dans BuildConfig (format jj/mm/aaaa) et utilisée pour nommer l'APK.
 val buildDate: LocalDate = LocalDate.now()

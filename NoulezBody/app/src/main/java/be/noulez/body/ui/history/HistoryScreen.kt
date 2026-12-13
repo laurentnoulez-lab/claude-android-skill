@@ -108,7 +108,7 @@ fun HistoryScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, viewModel: History
 @Composable
 fun WorkoutRow(row: WorkoutSummaryRow, f: Formatter, onOpen: (Long) -> Unit) {
     val w = row.workout
-    val duration = w.endedAt?.let { f.workoutDuration(it - w.startedAt) } ?: stringResource(R.string.dash)
+    val duration = w.endedAt?.let { f.workoutDuration(w.activeDurationMs()) } ?: stringResource(R.string.dash)
     ListItem(
         headlineContent = { Text(w.sessionNameSnapshot.ifBlank { w.programNameSnapshot }) },
         overlineContent = { Text(f.dayLong(w.startedAt.toLocalDate()) + " · " + f.time(w.startedAt)) },

@@ -54,8 +54,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.content.res.Resources
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.ui.text.style.TextAlign
 import be.noulez.body.R
+import be.noulez.body.data.db.entity.ExerciseLogWithSets
 import be.noulez.body.data.db.entity.SetLogEntity
+import be.noulez.body.domain.calc.Trend
 import be.noulez.body.timer.RestTimerState
 import be.noulez.body.ui.components.Badge
 import be.noulez.body.ui.components.Stepper
@@ -83,7 +97,29 @@ class SetUi(
     val isDuration: Boolean,
     val loadAllowed: Boolean,
     val bodyweight: Boolean,
+    /** Série correspondante de la dernière séance (« 40 kg × 10 »), si elle existe. */
+    val previous: String? = null,
+    /** Évolution par rapport à cette série (série validée uniquement). */
+    val trend: Trend? = null,
 )
+
+/** Libellés des séries tels qu'affichés sur les cartes : « Échauff. », « Série 1 », « Série 2 »… */
+fun setLabels(sets: List<SetLogEntity>, resources: Resources): Map<Long, String> {
+    var n = 0
+    return sets.associate {
+        it.id to if (it.isWarmup) resources.getString(R.string.editor_warmup_short) else resources.getString(R.string.editor_set_label, ++n)
+    }
+}
+
+@Composable
+private fun TrendBadge(trend: Trend) {
+    val extra = LocalExtraColors.current
+    when (trend) {
+        Trend.UP -> Badge(stringResource(R.string.trend_up), container = extra.successContainer, content = extra.onSuccessContainer)
+        Trend.SAME -> Badge(stringResource(R.string.trend_same), container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer)
+        Trend.DOWN -> Badge(stringResource(R.string.trend_down), container = MaterialTheme.colorScheme.errorContainer, content = MaterialTheme.colorScheme.onErrorContainer)
+    }
+}
 
 @Composable
 fun SetCard(
@@ -122,9 +158,13 @@ fun SetCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (s.isWarmup) Badge(ui.label) else Text(ui.label, style = MaterialTheme.typography.titleSmall)
                     if (s.isProgressed) Badge(stringResource(R.string.workout_suggested_badge), container = extra.successContainer, content = extra.onSuccessContainer)
+                    ui.trend?.let { TrendBadge(it) }
                     s.rpe?.let { Text(stringResource(R.string.workout_rpe_value, it), style = MaterialTheme.typography.labelMedium) }
                 }
                 Text(
@@ -136,6 +176,12 @@ fun SetCard(
                     Text(
                         stringResource(R.string.workout_suggested_value, suggested),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                ui.previous?.let {
+                    Text(
+                        stringResource(R.string.workout_previous_set, it), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 s.restTakenSec?.let {
@@ -177,9 +223,27 @@ fun SetCard(
                         onValueClick = { onEdit(SetValueField.REPS) }, modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Repos après cette série, adaptable pour cette séance seulement (le programme ne change pas).
+                Stepper(
+                    label = stringResource(R.string.workout_rest_after_set),
+                    valueText = f.clock(s.effectiveRestSec),
+                    onMinus = { onStep(SetValueField.REST, -1) }, onPlus = { onStep(SetValueField.REST, 1) },
+                    onValueClick = { onEdit(SetValueField.REST) }, modifier = Modifier.fillMaxWidth(),
+                )
+                if (s.restOverrideSec != null) {
+                    Text(
+                        stringResource(R.string.workout_rest_planned, f.clock(s.restAfterSetSec)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    )
+                }
+                // Sur écran étroit, le bouton de validation passe à la ligne plutôt que d'être écrasé.
+                FlowRow(
+                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     TextButton(onClick = { onEdit(SetValueField.RPE) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.workout_rpe))
+                        Text(stringResource(R.string.workout_rpe_short), maxLines = 1)
                     }
                     Spacer(Modifier.weight(1f))
                     Button(
@@ -189,7 +253,7 @@ fun SetCard(
                     ) {
                         Icon(Icons.Filled.Check, null)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(if (s.completed) R.string.workout_set_undo else R.string.workout_set_done))
+                        Text(stringResource(if (s.completed) R.string.workout_set_undo else R.string.workout_set_done), maxLines = 1)
                     }
                 }
             }
@@ -224,10 +288,12 @@ private fun ChronoButton(start: Long?, f: Formatter, onStart: () -> Unit, onStop
 fun RestTimerPanel(
     timer: RestTimerState,
     f: Formatter,
+    soundOn: Boolean,
     onMinus: () -> Unit,
     onPlus: () -> Unit,
     onSkip: () -> Unit,
     onFinishedShown: () -> Unit,
+    onToggleSound: () -> Unit,
 ) {
     val now = rememberElapsedTicker(timer.running)
     if (timer.justFinished) {
@@ -250,7 +316,7 @@ fun RestTimerPanel(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.workout_rest), style = MaterialTheme.typography.labelLarge)
-                    Text(timerText, style = TimerStyle, modifier = Modifier.semantics { contentDescription = timerText })
+                    Text(timerText, style = TimerStyle, maxLines = 1, softWrap = false, modifier = Modifier.semantics { contentDescription = timerText })
                 }
                 if (timer.nextLabel.isNotBlank()) {
                     Text(
@@ -271,9 +337,57 @@ fun RestTimerPanel(
                 Button(onClick = onSkip, contentPadding = compact, modifier = Modifier.weight(1.2f).heightIn(min = 56.dp)) {
                     Text(stringResource(R.string.workout_rest_skip), maxLines = 1, softWrap = false)
                 }
+                // Muet : coupe la sonnerie de fin de repos (la vibration reste active).
+                IconToggleButton(checked = !soundOn, onCheckedChange = { onToggleSound() }, modifier = Modifier.size(56.dp)) {
+                    Icon(
+                        if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                        stringResource(if (soundOn) R.string.workout_sound_off else R.string.workout_sound_on),
+                    )
+                }
             }
         }
     }
+}
+
+/** Ordre des exercices de la séance en cours (le programme n'est pas modifié). */
+@Composable
+fun ReorderDialog(exercises: List<ExerciseLogWithSets>, onDismiss: () -> Unit, onConfirm: (List<Long>) -> Unit) {
+    var order by rememberSaveable { mutableStateOf(exercises.map { it.exerciseLog.id }) }
+    val byId = exercises.associateBy { it.exerciseLog.id }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.workout_reorder_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.workout_reorder_body), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                order.forEachIndexed { index, id ->
+                    val e = byId[id] ?: return@forEachIndexed
+                    val done = e.sets.isNotEmpty() && e.sets.all { it.completed }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("${index + 1}.", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(28.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(e.exerciseLog.exerciseNameSnapshot, style = MaterialTheme.typography.bodyLarge)
+                            when {
+                                e.exerciseLog.skipped -> Text(stringResource(R.string.workout_skipped), style = MaterialTheme.typography.bodySmall)
+                                done -> Text(stringResource(R.string.workout_reorder_done), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        IconButton(
+                            onClick = { order = order.toMutableList().apply { add(index - 1, removeAt(index)) } },
+                            enabled = index > 0,
+                        ) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.action_move_up) + " " + e.exerciseLog.exerciseNameSnapshot) }
+                        IconButton(
+                            onClick = { order = order.toMutableList().apply { add(index + 1, removeAt(index)) } },
+                            enabled = index < order.lastIndex,
+                        ) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.action_move_down) + " " + e.exerciseLog.exerciseNameSnapshot) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(order) }) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable

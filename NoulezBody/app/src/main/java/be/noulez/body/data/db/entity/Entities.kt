@@ -152,7 +152,23 @@ data class WorkoutLogEntity(
     val endedAt: Long? = null,
     val status: WorkoutStatus = WorkoutStatus.IN_PROGRESS,
     val notes: String = "",
-)
+    /** Début de la pause en cours (horloge murale), null si la séance n'est pas en pause. (v2) */
+    val pausedAt: Long? = null,
+    /** Cumul des pauses terminées, exclu de la durée de la séance. (v2) */
+    @ColumnInfo(defaultValue = "0") val pausedTotalMs: Long = 0,
+    /** Exercice affiché en dernier : la séance rouvre sur cet exercice. (v2) */
+    val currentExerciseLogId: Long? = null,
+) {
+    /** Séance en pause ? */
+    val isPaused: Boolean get() = pausedAt != null
+
+    /** Durée d'entraînement effective (pauses exclues). */
+    fun activeDurationMs(now: Long = System.currentTimeMillis()): Long {
+        val end = endedAt ?: now
+        val runningPause = pausedAt?.let { (end - it).coerceAtLeast(0) } ?: 0
+        return (end - startedAt - pausedTotalMs - runningPause).coerceAtLeast(0)
+    }
+}
 
 @Serializable
 @Entity(
@@ -228,7 +244,15 @@ data class SetLogEntity(
     val suggestedRestSec: Int? = null,
     /** Vrai si la suggestion modifie cette série (badge « ↑ proposé »). */
     val isProgressed: Boolean = false,
-)
+    /**
+     * Repos adapté pendant la séance (prime sur [restAfterSetSec]). Distinct du repos prévu pour que
+     * l'adaptation ponctuelle ne soit pas reprise par le moteur de progression. (v2)
+     */
+    val restOverrideSec: Int? = null,
+) {
+    /** Repos à appliquer après cette série. */
+    val effectiveRestSec: Int get() = restOverrideSec ?: restAfterSetSec
+}
 
 // ---------------------------------------------------------------------------------------------
 // Suivi corporel

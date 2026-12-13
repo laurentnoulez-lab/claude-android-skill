@@ -25,11 +25,13 @@ class BackupManager @Inject constructor(
     private val settingsRepository: SettingsRepository,
 ) {
     suspend fun createBackup(appVersion: String, now: LocalDateTime = LocalDateTime.now()): BackupFile = db.withTransaction {
+        val settings = settingsRepository.current()
         BackupFile(
             databaseVersion = NoulezDatabase.VERSION,
             appVersion = appVersion,
             exportedAt = now.withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
-            activeProgramId = settingsRepository.current().activeProgramId,
+            activeProgramId = settings.activeProgramId,
+            settings = BackupSettings.from(settings),
             profiles = backupDao.profiles(),
             exercises = backupDao.exercises(),
             programs = backupDao.programs(),
@@ -106,6 +108,8 @@ class BackupManager @Inject constructor(
             backupDao.insertProfiles(backup.profiles)
             backupDao.insertWeights(backup.weights)
         }
-        settingsRepository.update { it.copy(activeProgramId = backup.activeProgramId) }
+        settingsRepository.update { current ->
+            (backup.settings?.applyTo(current) ?: current).copy(activeProgramId = backup.activeProgramId)
+        }
     }
 }

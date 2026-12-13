@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +26,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var incomingShare: IncomingShare
 
+    /** Séance à rouvrir (appui sur la notification du minuteur). */
+    private val openWorkout = mutableStateOf<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -38,7 +42,11 @@ class MainActivity : ComponentActivity() {
             val incoming by incomingShare.uri.collectAsStateWithLifecycle()
             val s = settings ?: AppSettings()
             NoulezTheme(themeMode = s.themeMode, dynamicColor = s.dynamicColor) {
-                NoulezApp(hasIncomingFile = incoming != null)
+                NoulezApp(
+                    hasIncomingFile = incoming != null,
+                    openWorkoutId = openWorkout.value,
+                    onWorkoutOpened = { openWorkout.value = null },
+                )
             }
         }
     }
@@ -50,11 +58,20 @@ class MainActivity : ComponentActivity() {
 
     /** Fichier d'entraînement ouvert ou partagé depuis une autre application. */
     private fun handleIncoming(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN_WORKOUT) {
+            intent.getLongExtra(EXTRA_WORKOUT_ID, -1L).takeIf { it > 0 }?.let { openWorkout.value = it }
+            return
+        }
         val uri = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
             else -> null
         } ?: return
         incomingShare.offer(uri)
+    }
+
+    companion object {
+        const val ACTION_OPEN_WORKOUT = "be.noulez.body.OPEN_WORKOUT"
+        const val EXTRA_WORKOUT_ID = "workout_id"
     }
 }

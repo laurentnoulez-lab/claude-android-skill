@@ -45,7 +45,7 @@ import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /** Champ d'une série modifiable en séance. */
-enum class SetValueField { WEIGHT, REPS, DURATION, RPE }
+enum class SetValueField { WEIGHT, REPS, DURATION, RPE, REST }
 
 /** Historique d'un exercice antérieur à la séance en cours. */
 data class ExerciseContext(
@@ -58,6 +58,7 @@ sealed interface WorkoutDialog {
     data class ExerciseNote(val log: ExerciseLogWithSets) : WorkoutDialog
     data object WorkoutNote : WorkoutDialog
     data class Replace(val log: ExerciseLogWithSets) : WorkoutDialog
+    data object Reorder : WorkoutDialog
     data object Finish : WorkoutDialog
     data object Abandon : WorkoutDialog
 }
@@ -77,7 +78,26 @@ data class ActiveWorkoutState(
 )
 
 sealed interface WorkoutEvent {
-    data class GoToExercise(val index: Int) : WorkoutEvent
+    data class GoToExercise(val exerciseLogId: Long) : WorkoutEvent
+}
+
+/** Libellé d'une série tel qu'affiché sur sa carte (« Série 2 », « Échauff. »), pour « Ensuite : … ». */
+fun interface SetLabeler {
+    fun label(exercise: ExerciseLogWithSets, set: SetLogEntity?): String
+}
+
+/** Exercice suivant à réaliser : après [fromIndex], puis en reprenant au début (ordre libre). */
+fun nextExerciseToDo(ordered: List<ExerciseLogWithSets>, fromIndex: Int, justCompletedSetId: Long? = null): ExerciseLogWithSets? {
+    fun hasWork(e: ExerciseLogWithSets) = !e.exerciseLog.skipped && e.sets.any { !it.completed && it.id != justCompletedSetId }
+    val after = ordered.drop(fromIndex + 1) + ordered.take(fromIndex.coerceAtLeast(0))
+    return after.firstOrNull { hasWork(it) }
+}
+
+/** Exercice sur lequel rouvrir la séance : le dernier affiché, sinon le premier qui reste à faire. */
+fun resumeExerciseId(workout: WorkoutWithExercises): Long? {
+    val ordered = workout.sortedExercises
+    workout.workout.currentExerciseLogId?.takeIf { id -> ordered.any { it.exerciseLog.id == id } }?.let { return it }
+    return (ordered.firstOrNull { !it.exerciseLog.skipped && it.sets.any { s -> !s.completed } } ?: ordered.firstOrNull())?.exerciseLog?.id
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -86,9 +106,9 @@ class ActiveWorkoutViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val workoutRepository: WorkoutRepository,
     exerciseRepository: ExerciseRepository,
-    settingsRepository: SettingsRepository,
     private val timer: RestTimerManager,
     private val replaceExercise: ReplaceExerciseUseCase,
+    private val settingsRepository: SettingsRepository,
 ) : MessageViewModel() {
     val workoutId = savedStateHandle.toRoute<ActiveWorkoutRoute>().workoutId
     private val dialog = MutableStateFlow<WorkoutDialog?>(null)
@@ -151,6 +171,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                 SetValueField.REPS -> s.copy(actualReps = ((s.actualReps ?: 0) + direction).coerceAtLeast(0))
                 SetValueField.DURATION -> s.copy(actualDurationSec = ((s.actualDurationSec ?: 0) + direction * DURATION_STEP).coerceAtLeast(0))
                 SetValueField.RPE -> s.copy(rpe = ((s.rpe ?: 7) + direction).coerceIn(1, 10))
+                SetValueField.REST -> s.withRest(s.effectiveRestSec + direction * REST_STEP)
             }
         }
     }
@@ -163,12 +184,13 @@ class ActiveWorkoutViewModel @Inject constructor(
                 SetValueField.REPS -> s.copy(actualReps = value?.toInt())
                 SetValueField.DURATION -> s.copy(actualDurationSec = value?.toInt())
                 SetValueField.RPE -> s.copy(rpe = value?.toInt()?.coerceIn(1, 10))
+                SetValueField.REST -> if (value == null) s.copy(restOverrideSec = null) else s.withRest(value.toInt())
             }
         }
     }
 
     // --- Validation d'une série --------------------------------------------------------------------
-    fun toggleDone(set: SetLogEntity, nextLabel: (ExerciseLogWithSets, Int) -> String) {
+    fun toggleDone(set: SetLogEntity, labeler: SetLabeler) {
         if (set.completed) {
             if (timer.state.value.setLogId == set.id) timer.stop(recordRest = false)
             updateSet(set.id) { it.copy(completed = false, completedAt = null, restTakenSec = null) }
@@ -176,26 +198,30 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
         if (chrono.value?.setId == set.id) chrono.value = null
         val workout = state.value.workout ?: return
+        if (workout.workout.isPaused) return
         val ordered = workout.sortedExercises
         val exIndex = ordered.indexOfFirst { it.exerciseLog.id == set.exerciseLogId }
         val current = ordered.getOrNull(exIndex) ?: return
         val remainingHere = current.sortedSets.filter { !it.completed && it.id != set.id }
-        val nextExercise = ordered.drop(exIndex + 1).firstOrNull { !it.exerciseLog.skipped && it.sets.any { s -> !s.completed } }
+        val nextExercise = nextExerciseToDo(ordered, exIndex, set.id).takeIf { remainingHere.isEmpty() }
 
         write {
             workoutRepository.getSet(set.id)?.let {
                 workoutRepository.updateSet(it.copy(completed = true, completedAt = System.currentTimeMillis()))
             }
         }
-        // Repos : entre séries si l'exercice continue, sinon repos après l'exercice (s'il en reste un).
+        // Repos : celui de la série validée si l'exercice continue ; au changement d'exercice, celui
+        // de la DERNIÈRE série de l'exercice terminé (règle demandée par l'utilisateur).
         when {
             remainingHere.isNotEmpty() -> {
-                val next = remainingHere.first()
-                timer.start(set.restAfterSetSec, set.id, workoutId, nextLabel(current, current.sortedSets.indexOf(next)))
+                val fresh = current.sets.first { it.id == set.id }
+                timer.start(fresh.effectiveRestSec, set.id, workoutId, labeler.label(current, remainingHere.first()))
             }
             nextExercise != null -> {
-                timer.start(current.exerciseLog.restAfterExerciseSec, set.id, workoutId, nextLabel(nextExercise, -1))
-                viewModelScope.launch { events.send(WorkoutEvent.GoToExercise(ordered.indexOf(nextExercise))) }
+                val lastSet = current.sortedSets.last()
+                val nextSet = nextExercise.sortedSets.firstOrNull { !it.completed }
+                timer.start(lastSet.effectiveRestSec, set.id, workoutId, labeler.label(nextExercise, nextSet))
+                viewModelScope.launch { events.send(WorkoutEvent.GoToExercise(nextExercise.exerciseLog.id)) }
             }
             else -> timer.stop(recordRest = true)
         }
@@ -217,20 +243,54 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun skipRest() = timer.skip()
     fun clearFinished() = timer.clearFinishedFlag()
 
+    /** Coupe / rétablit la sonnerie de fin de repos (réglage conservé ; la vibration reste). */
+    fun toggleSound() = viewModelScope.launch { settingsRepository.update { it.copy(timerSound = !it.timerSound) } }
+
+    // --- Pause / reprise de la séance -------------------------------------------------------------
+    /** Pause : le chrono de séance et le repos en cours sont figés jusqu'à la reprise. */
+    fun pause() = write {
+        stopChrono()
+        timer.pause()
+        workoutRepository.pause(workoutId)
+    }
+
+    fun resume() = write {
+        workoutRepository.resume(workoutId)
+        timer.resume()
+    }
+
+    /** Exercice affiché (mémorisé pour rouvrir la séance au même endroit). */
+    fun onExerciseShown(exerciseLogId: Long) = write { workoutRepository.setCurrentExercise(workoutId, exerciseLogId) }
+
+    /** Nouvel ordre des exercices restants (le programme n'est pas modifié). */
+    fun reorder(orderedLogIds: List<Long>) = write {
+        dialog.value = null
+        workoutRepository.reorderExercises(workoutId, orderedLogIds)
+    }
+
     // --- Actions sur l'exercice -------------------------------------------------------------------
     fun addSet(log: ExerciseLogWithSets) = write { workoutRepository.addExtraSet(log.exerciseLog.id) }
 
     fun setSkipped(log: ExerciseLogWithSets, skipped: Boolean) = write {
         workoutRepository.getExerciseLog(log.exerciseLog.id)?.let { workoutRepository.updateExerciseLog(it.copy(skipped = skipped)) }
         if (skipped) {
-            val index = state.value.workout?.sortedExercises?.indexOfFirst { it.exerciseLog.id == log.exerciseLog.id } ?: -1
-            if (index >= 0) events.send(WorkoutEvent.GoToExercise(index + 1))
+            val ordered = state.value.workout?.sortedExercises.orEmpty()
+            val index = ordered.indexOfFirst { it.exerciseLog.id == log.exerciseLog.id }
+            if (index >= 0) nextExerciseToDo(ordered, index)?.let { events.send(WorkoutEvent.GoToExercise(it.exerciseLog.id)) }
         }
     }
 
     fun replace(log: ExerciseLogWithSets, newExerciseId: Long) = write {
         dialog.value = null
-        if (!replaceExercise(log.exerciseLog.id, newExerciseId)) message(R.string.workout_replace_impossible)
+        val partial = log.sets.any { it.completed }
+        if (!replaceExercise(log.exerciseLog.id, newExerciseId)) {
+            message(R.string.workout_replace_impossible)
+        } else if (partial) {
+            // Le remplaçant est inséré juste après : on l'affiche.
+            workoutRepository.getWorkout(workoutId)?.sortedExercises
+                ?.firstOrNull { it.exerciseLog.position == log.exerciseLog.position + 1 }
+                ?.let { events.send(WorkoutEvent.GoToExercise(it.exerciseLog.id)) }
+        }
     }
 
     fun saveExerciseNote(log: ExerciseLogWithSets, note: String) = write {
@@ -260,7 +320,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     // --- Fin de séance ----------------------------------------------------------------------------
     fun finish() = write {
         dialog.value = null
-        chrono.value = null
+        stopChrono()
         timer.stop(recordRest = true)
         // La navigation suit le statut en base (source unique de vérité).
         workoutRepository.finish(workoutId, WorkoutStatus.COMPLETED)
@@ -275,7 +335,15 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     companion object {
         const val DURATION_STEP = 5
+        const val REST_STEP = 15
+        const val MAX_REST_SEC = 900
     }
+}
+
+/** Repos adapté en séance ; revenir à la valeur prévue efface l'adaptation. */
+private fun SetLogEntity.withRest(seconds: Int): SetLogEntity {
+    val v = seconds.coerceIn(0, ActiveWorkoutViewModel.MAX_REST_SEC)
+    return copy(restOverrideSec = v.takeIf { it != restAfterSetSec })
 }
 
 /** Unité de mesure d'un exercice de séance (snapshot, valable même si l'exercice a changé depuis). */

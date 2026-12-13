@@ -22,17 +22,24 @@ Toutes les données restent sur le téléphone : l'application ne demande **pas*
 - **Entraînements → séances → exercices → séries** préparés à l'avance : poids × répétitions ou
   durée, repos (60 s par défaut), duplication, glisser-déposer.
 - **Séance en cours** utilisable d'une main :
+  - chrono de séance, **pause / reprise** et **fin** toujours visibles (les pauses sont exclues de la durée) ;
   - validation d'une série d'un tapotement ;
-  - minuteur de repos automatique qui fonctionne écran éteint (notification, vibration) ;
-  - performances précédentes affichées ;
-  - ajout, saut ou remplacement d'un exercice.
+  - minuteur de repos automatique qui fonctionne écran éteint et hors de l'écran de séance
+    (notification, vibration, **sonnerie** avec bouton **muet**) ;
+  - repos **adaptable série par série** pour la séance du jour ; entre deux exercices, repos de la
+    dernière série de l'exercice terminé ;
+  - « Dernière fois » affiché sur chaque série et badge ↑ / = / ↓ après validation
+    (objectif : progresser ou au moins maintenir) ;
+  - **changement d'ordre** des exercices, **remplacement** (même en cours d'exercice), saut, ajout de série ;
+  - retour automatique sur l'exercice en cours.
 - **Suggestions de progression** (« double progression ») : une seule variable progresse à la
   fois, toujours avec une justification.
 - **Historique** en liste et en calendrier, modifiable après coup.
 - **Suivi corporel** : profil, pesées, IMC et catégorie OMS, écarts depuis la mesure précédente.
 - **Statistiques** : poids, IMC, séances par mois, performances par exercice, 1RM estimé (Epley).
 - **Partage d'entraînements** avec un autre utilisateur de NoulezBody (envoi ou fichier, puis import).
-- **Export / import** JSON complet ; export CSV compatible Excel.
+- **Sauvegarde complète** (données et réglages) à s'envoyer ou à enregistrer, et **restauration**
+  sur un nouveau téléphone ; export CSV compatible Excel.
 
 Le détail figure dans [CHANGELOG.md](CHANGELOG.md). Les choix techniques et les hypothèses sont
 dans [PROGRESS.md](PROGRESS.md).
@@ -41,7 +48,12 @@ dans [PROGRESS.md](PROGRESS.md).
 
 ## Installer l'application sur le téléphone
 
-Fichier à installer : `release/NoulezBody-v1.1.0-2026-12-12.apk` (Android 8.0 ou plus récent).
+Fichier à installer : `release/NoulezBody-v1.2.0-2026-12-13.apk` (Android 8.0 ou plus récent).
+
+**Mise à jour** : installer simplement le nouvel APK par-dessus l'ancien (sans désinstaller).
+Android le propose comme une mise à jour car la clé de signature est la même ; la base de données
+est migrée automatiquement et **toutes les données sont conservées**. Par prudence, faire une
+sauvegarde (Réglages → *Envoyer une sauvegarde*) avant la mise à jour.
 
 1. Copier l'APK sur le téléphone (câble USB, Google Drive, e-mail à soi-même…).
 2. Ouvrir le fichier depuis l'application **Fichiers** (ou depuis l'application qui l'a reçu).
@@ -100,12 +112,21 @@ Règles appliquées à l'import :
 
 | Méthode | Contenu | Quand l'utiliser |
 |---|---|---|
-| **Export JSON** (Réglages → Données) | Toutes les données : exercices, entraînements, historique, pesées, profil | Régulièrement, et **avant tout changement de téléphone** |
+| **Sauvegarde complète** (Réglages → *Sauvegarde et changement de téléphone*) | Toutes les données : exercices, entraînements, historique, pesées, profil, réglages | Régulièrement, et **avant tout changement de téléphone** |
 | **Sauvegarde automatique Android** | Base de données et réglages, via le compte Google du téléphone | Filet de sécurité, sans intervention |
 | **Export CSV** | Historique des séries ou des pesées (Excel : « ; », virgule décimale) | Analyse dans un tableur. **Ne peut pas être réimporté.** |
 
-**Restaurer** : Réglages → Données → *Importer une sauvegarde (JSON)*. L'application affiche le
-contenu du fichier et demande confirmation. **Toutes les données actuelles sont alors remplacées.**
+**Changer de téléphone**
+
+1. Ancien téléphone : Réglages → *Envoyer une sauvegarde (e-mail, Drive…)* et l'envoyer à soi-même
+   (ou *Enregistrer une sauvegarde* pour choisir un dossier).
+2. Nouveau téléphone : installer NoulezBody (même APK), puis récupérer le fichier (e-mail, Drive…).
+3. Réglages → *Restaurer une sauvegarde* → choisir le fichier. L'application affiche le contenu du
+   fichier et demande confirmation. **Toutes les données du nouveau téléphone sont alors remplacées.**
+
+La date de la dernière sauvegarde est affichée en tête des Réglages. Les sauvegardes faites avec
+les versions 1.0 et 1.1 restent restaurables ; une sauvegarde 1.2 ne peut pas être restaurée dans
+une version plus ancienne (message explicite, rien n'est modifié).
 
 Le fichier est d'abord contrôlé (format, version, cohérence des références). En cas d'erreur,
 rien n'est modifié.

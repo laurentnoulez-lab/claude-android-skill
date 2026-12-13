@@ -92,6 +92,15 @@ class Formatter(private val res: Resources) {
         return if (totalMin < 60) res.getString(R.string.value_min, totalMin) else res.getString(R.string.value_h_min, totalMin / 60, totalMin % 60)
     }
 
+    /** Chrono de séance : « 12:05 », « 1:02:05 ». */
+    fun elapsed(ms: Long): String {
+        val total = (ms / 1000).coerceAtLeast(0)
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val sec = total % 60
+        return if (h > 0) "%d:%02d:%02d".format(AppLocale, h, m, sec) else "%d:%02d".format(AppLocale, m, sec)
+    }
+
     /** Minuteur : « 1:05 ». */
     fun clock(sec: Int): String {
         val s = abs(sec)

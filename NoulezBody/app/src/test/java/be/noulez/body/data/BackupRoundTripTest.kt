@@ -12,7 +12,9 @@ import be.noulez.body.data.db.entity.UserProfileEntity
 import be.noulez.body.domain.model.Sex
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import be.noulez.body.domain.model.ThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -55,6 +57,53 @@ class BackupRoundTripTest {
         assertEquals(exported, reExported)
         assertEquals(json, BackupJson.encodeToString(BackupFile.serializer(), reExported))
         assertEquals(1L, targetSettings.current().activeProgramId)
+    }
+
+    @Test fun `la sauvegarde contient les reglages et les restaure sur le nouveau telephone`() = runTest {
+        populate(source)
+        val settings = TestDb.settings()
+        settings.update { it.copy(defaultRestBetweenSetsSec = 105, incrementDumbbellKg = 2.0, timerSound = false, themeMode = ThemeMode.DARK, activeProgramId = 1) }
+        val json = BackupManager(source, source.backupDao(), settings).exportJson("1.2.0")
+        assertTrue(json.contains("\"settings\""))
+
+        val phone = TestDb.settings()
+        val manager = BackupManager(target, target.backupDao(), phone)
+        manager.restore((manager.parse(json) as ParseResult.Valid).backup)
+        val restored = phone.current()
+        assertEquals(105, restored.defaultRestBetweenSetsSec)
+        assertEquals(2.0, restored.incrementDumbbellKg, 1e-9)
+        assertFalse(restored.timerSound)
+        assertEquals(ThemeMode.DARK, restored.themeMode)
+        assertEquals(1L, restored.activeProgramId)
+    }
+
+    /** Une sauvegarde faite avec la 1.0 / 1.1 (base v1, sans réglages) se restaure en 1.2. */
+    @Test fun `sauvegarde d une version precedente restauree sans perte`() = runTest {
+        val legacy = """
+            {"format":"noulezbody-backup","formatVersion":1,"databaseVersion":1,"appVersion":"1.1.0",
+             "exportedAt":"2026-12-12T10:00:00","activeProgramId":1,
+             "exercises":[{"id":1,"name":"Squat","muscleGroup":"QUADRICEPS","equipment":"BARBELL"}],
+             "programs":[{"id":1,"name":"Force"}],
+             "sessions":[{"id":1,"programId":1,"name":"Séance A"}],
+             "workouts":[{"id":1,"programId":1,"sessionId":1,"programNameSnapshot":"Force","sessionNameSnapshot":"Séance A",
+                          "startedAt":1000,"endedAt":601000,"status":"COMPLETED"}],
+             "exerciseLogs":[{"id":1,"workoutLogId":1,"exerciseId":1,"exerciseNameSnapshot":"Squat"}],
+             "setLogs":[{"id":1,"exerciseLogId":1,"actualWeightKg":100.0,"actualReps":5,"restAfterSetSec":90,"completed":true}],
+             "weights":[{"id":1,"date":"2026-12-01","weightKg":82.3}]}
+        """.trimIndent()
+        val phone = TestDb.settings()
+        phone.update { it.copy(defaultRestBetweenSetsSec = 75) }
+        val manager = BackupManager(target, target.backupDao(), phone)
+        val parsed = manager.parse(legacy)
+        assertTrue(parsed is ParseResult.Valid)
+        manager.restore((parsed as ParseResult.Valid).backup)
+        val w = target.workoutDao().getWorkoutFull(1)!!
+        assertEquals(600_000L, w.workout.activeDurationMs())
+        assertEquals(90, w.sortedExercises.single().sortedSets.single().effectiveRestSec)
+        assertEquals(82.3, target.backupDao().weights().single().weightKg, 1e-9)
+        // Pas de réglages dans l'ancienne sauvegarde : ceux du téléphone sont conservés.
+        assertEquals(75, phone.current().defaultRestBetweenSetsSec)
+        assertEquals(1L, phone.current().activeProgramId)
     }
 
     @Test fun `import refuse les fichiers invalides sans toucher aux donnees`() = runTest {

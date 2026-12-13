@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -35,6 +36,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import be.noulez.body.R
+import be.noulez.body.domain.calc.ExerciseTrend
+import be.noulez.body.domain.calc.Trend
+import be.noulez.body.ui.theme.LocalExtraColors
 import be.noulez.body.data.db.entity.WorkoutWithExercises
 import be.noulez.body.domain.calc.RecordEvent
 import be.noulez.body.domain.calc.RecordType
@@ -137,7 +141,19 @@ fun WorkoutSummaryScreen(
                 }
             }
 
-            ExerciseRecap(s.workout, f)
+            if (s.trends.isNotEmpty()) {
+                SectionCard(title = stringResource(R.string.summary_objective_title)) {
+                    Text(
+                        s.trends.values.count { it.objectiveMet }.let { met ->
+                            pluralStringResource(R.plurals.summary_objective_count, met, met, s.trends.size)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(stringResource(R.string.summary_objective_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            ExerciseRecap(s.workout, f, s.trends)
 
             Spacer(Modifier.height(4.dp))
             Button(onClick = onHome, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.summary_back_home)) }
@@ -158,7 +174,7 @@ private fun CompareRow(label: String, previous: String, delta: String, deltaValu
 }
 
 @Composable
-fun ExerciseRecap(workout: WorkoutWithExercises, f: Formatter) {
+fun ExerciseRecap(workout: WorkoutWithExercises, f: Formatter, trends: Map<Long, ExerciseTrend> = emptyMap()) {
     workout.sortedExercises.forEach { ex ->
         SectionCard(title = ex.exerciseLog.exerciseNameSnapshot) {
             if (ex.exerciseLog.skipped) {
@@ -170,6 +186,17 @@ fun ExerciseRecap(workout: WorkoutWithExercises, f: Formatter) {
                         .ifBlank { stringResource(R.string.dash) },
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                trends[ex.exerciseLog.id]?.let { t ->
+                    Text(
+                        when (t.overall) {
+                            Trend.UP -> stringResource(R.string.summary_trend_up)
+                            Trend.SAME -> stringResource(R.string.summary_trend_same)
+                            Trend.DOWN -> stringResource(R.string.summary_trend_down)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (t.objectiveMet) LocalExtraColors.current.success else MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
     }

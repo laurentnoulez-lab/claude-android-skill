@@ -230,7 +230,9 @@ private fun ExerciseHeader(item: SessionExerciseWithDetails, f: Formatter, viewM
                     else stringResource(R.string.editor_rep_range, se.repRangeMin, se.repRangeMax),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Text(stringResource(R.string.editor_rest_after_exercise, f.rest(se.restAfterExerciseSec)), style = MaterialTheme.typography.bodySmall)
+                item.sortedSets.lastOrNull()?.let { last ->
+                    Text(stringResource(R.string.editor_rest_after_exercise, f.rest(last.restAfterSetSec)), style = MaterialTheme.typography.bodySmall)
+                }
                 if (se.notes.isNotBlank()) Text(se.notes, style = MaterialTheme.typography.bodySmall, maxLines = 2)
             }
             Box {

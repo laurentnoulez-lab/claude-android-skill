@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,6 +31,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +92,23 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
     val importJson = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.readImport(it) }
     }
+    val context = LocalContext.current
+    val chooserTitle = stringResource(R.string.settings_backup_send_chooser)
+    LaunchedEffect(viewModel) {
+        viewModel.sendEvents.collect { uri ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = ExportKind.JSON.mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri("", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            try {
+                context.startActivity(Intent.createChooser(send, chooserTitle))
+            } catch (_: ActivityNotFoundException) {
+                // Aucune application de partage : « Enregistrer une sauvegarde » reste disponible.
+            }
+        }
+    }
 
     Scaffold(
         topBar = { NoulezTopBar(stringResource(R.string.settings_title), onBack = onBack) },
@@ -94,15 +118,34 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
+            // Sauvegarde en premier : c'est ce qui protège les données (changement de téléphone).
+            Section(stringResource(R.string.settings_section_backup))
+            Text(
+                s.lastBackupAt?.let { stringResource(R.string.settings_backup_last, f.date(it), f.time(it)) }
+                    ?: stringResource(R.string.settings_backup_never),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (s.lastBackupAt == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            ActionRow(Icons.Filled.Share, stringResource(R.string.settings_backup_send), !busy) { viewModel.sendBackup() }
+            ActionRow(Icons.Filled.FileDownload, stringResource(R.string.settings_export_json), !busy) { exportJson.launch(ExportKind.JSON.fileName()) }
+            ActionRow(Icons.Filled.FileUpload, stringResource(R.string.settings_import_json), !busy) {
+                importJson.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            }
+            Text(
+                stringResource(R.string.settings_backup_help), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+
             Section(stringResource(R.string.settings_section_rest))
             val restSets = stringResource(R.string.settings_rest_sets)
             ValueRow(restSets, f.rest(s.defaultRestBetweenSetsSec)) {
                 editing = NumberSetting(restSets, s.defaultRestBetweenSetsSec.toDouble(), false) { a, v -> a.copy(defaultRestBetweenSetsSec = v.toInt().coerceIn(0, MAX_REST_SEC)) }
             }
-            val restEx = stringResource(R.string.settings_rest_exercises)
-            ValueRow(restEx, f.rest(s.defaultRestBetweenExercisesSec)) {
-                editing = NumberSetting(restEx, s.defaultRestBetweenExercisesSec.toDouble(), false) { a, v -> a.copy(defaultRestBetweenExercisesSec = v.toInt().coerceIn(0, MAX_REST_SEC)) }
-            }
+            Text(
+                stringResource(R.string.settings_rest_exercises_note), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
 
             Section(stringResource(R.string.settings_section_increments))
             val barbell = stringResource(R.string.settings_increment_barbell)
@@ -147,13 +190,14 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
             Section(stringResource(R.string.settings_section_timer))
             SwitchRow(stringResource(R.string.settings_timer_sound), s.timerSound) { v -> viewModel.update { it.copy(timerSound = v) } }
             SwitchRow(stringResource(R.string.settings_timer_vibration), s.timerVibration) { v -> viewModel.update { it.copy(timerVibration = v) } }
+            ActionRow(Icons.Filled.NotificationsActive, stringResource(R.string.settings_timer_test), true) { viewModel.testAlert() }
+            Text(
+                stringResource(R.string.settings_timer_sound_note), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
             SwitchRow(stringResource(R.string.settings_keep_screen_on), s.keepScreenOn) { v -> viewModel.update { it.copy(keepScreenOn = v) } }
 
             Section(stringResource(R.string.settings_section_data))
-            ActionRow(Icons.Filled.FileDownload, stringResource(R.string.settings_export_json), !busy) { exportJson.launch(ExportKind.JSON.fileName()) }
-            ActionRow(Icons.Filled.FileUpload, stringResource(R.string.settings_import_json), !busy) {
-                importJson.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-            }
             ActionRow(Icons.Filled.TableChart, stringResource(R.string.settings_export_csv_sets), !busy) { exportSets.launch(ExportKind.CSV_SETS.fileName()) }
             ActionRow(Icons.Filled.TableChart, stringResource(R.string.settings_export_csv_weights), !busy) { exportWeights.launch(ExportKind.CSV_WEIGHTS.fileName()) }
             Text(

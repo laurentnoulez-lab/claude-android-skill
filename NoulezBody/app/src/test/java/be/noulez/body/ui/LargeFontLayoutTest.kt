@@ -37,6 +37,22 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import be.noulez.body.data.db.entity.ExerciseEntity
+import be.noulez.body.data.db.entity.PlannedSetEntity
+import be.noulez.body.data.db.entity.ProgramEntity
+import be.noulez.body.data.db.entity.SessionEntity
+import be.noulez.body.data.db.entity.SessionExerciseEntity
+import be.noulez.body.domain.model.Equipment
+import be.noulez.body.domain.model.MuscleGroup
+import be.noulez.body.domain.usecase.StartWorkoutUseCase
+import be.noulez.body.timer.RestTimerManager
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
 import java.io.File
 import java.time.LocalDate
 import javax.inject.Inject
@@ -120,5 +136,71 @@ class LargeFontLayoutTest {
         screenshot("police-entrainements")
         tab(R.string.nav_exercises)
         screenshot("police-exercices")
+    }
+
+    @Inject lateinit var startWorkout: StartWorkoutUseCase
+    @Inject lateinit var timer: RestTimerManager
+
+    /** Attente en pompant le fil principal (les ViewModels écrivent via des coroutines). */
+    private fun pumpUntil(condition: () -> Boolean) {
+        repeat(200) {
+            compose.waitForIdle()
+            if (condition()) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Condition non remplie")
+    }
+
+    /** Séance en cours en grande police : chrono, boutons et minuteur restent sur une ligne. */
+    @Test
+    fun workoutScreenStaysReadableWithLargeFont() {
+        runBlocking {
+            val ex = db.exerciseDao().insert(ExerciseEntity(name = "Développé militaire T", muscleGroup = MuscleGroup.SHOULDERS, equipment = Equipment.BARBELL))
+            val pid = db.programDao().insertProgram(ProgramEntity(name = "Force"))
+            val sid = db.programDao().insertSession(SessionEntity(programId = pid, name = "Séance A"))
+            val se = db.programDao().insertSessionExercise(SessionExerciseEntity(sessionId = sid, exerciseId = ex))
+            db.programDao().insertPlannedSets(
+                (0..2).map { PlannedSetEntity(sessionExerciseId = se, position = it, targetWeightKg = 40.0, targetReps = 10, restAfterSetSec = 90) },
+            )
+            startWorkout(sid)
+        }
+        compose.waitUntilAtLeastOneExists(hasText(str(R.string.action_resume)) and hasClickAction(), 10_000)
+        compose.onNode(hasText(str(R.string.action_resume)) and hasClickAction()).performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasText(str(R.string.workout_pause)), 10_000)
+        listOf(R.string.workout_pause, R.string.workout_finish).forEach {
+            assertEquals("« ${str(it)} » sur une ligne", 1, lineCount(str(it)))
+        }
+        screenshot("police-seance")
+        // Liste paresseuse : la carte de série est hors écran en grande police.
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasScrollToNodeAction())
+            .onFirst().performScrollToNode(hasText(str(R.string.workout_set_done)) and hasClickAction())
+        compose.onAllNodes(hasText(str(R.string.workout_set_done)) and hasClickAction()).onFirst().performClick()
+        pumpUntil { timer.state.value.running }
+        compose.waitUntilAtLeastOneExists(hasText(str(R.string.workout_rest_skip)), 10_000)
+        // « 1:30 » : minuteur et repos de la série ; chacun sur une seule ligne.
+        val nodes = compose.onAllNodes(hasText("1:30"), useUnmergedTree = true)
+        val count = nodes.fetchSemanticsNodes().size
+        assertTrue(count >= 1)
+        repeat(count) { i ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            nodes[i].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals("Minuteur sur une ligne", 1, layouts.first().lineCount)
+        }
+        screenshot("police-seance-repos")
+        compose.onNode(hasText(str(R.string.workout_pause)) and hasClickAction()).performClick()
+        compose.waitUntilAtLeastOneExists(hasText(str(R.string.workout_paused_title)), 10_000)
+        screenshot("police-seance-pause")
+        compose.onAllNodes(hasText(str(R.string.workout_resume)) and hasClickAction()).onFirst().performClick()
+        pumpUntil { !timer.state.value.paused }
+        timer.stop(recordRest = false)
+    }
+
+    /** Réglages : la section sauvegarde est en tête et lisible. */
+    @Test
+    fun settingsBackupSectionWithLargeFont() {
+        compose.onNode(hasContentDescription(str(R.string.action_settings))).performClick()
+        compose.waitUntilAtLeastOneExists(hasText(str(R.string.settings_section_backup)), 10_000)
+        compose.onNode(hasText(str(R.string.settings_backup_never))).assertExists()
+        screenshot("police-reglages-sauvegarde")
     }
 }

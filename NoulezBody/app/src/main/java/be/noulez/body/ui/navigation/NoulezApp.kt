@@ -76,8 +76,15 @@ private fun NavHostController.navigateTopLevel(route: Any) = navigate(route) {
 }
 
 @Composable
-fun NoulezApp(hasIncomingFile: Boolean = false) {
+fun NoulezApp(hasIncomingFile: Boolean = false, openWorkoutId: Long? = null, onWorkoutOpened: () -> Unit = {}) {
     val nav = rememberNavController()
+    // Notification du minuteur : retour direct sur la séance en cours (sur l'exercice courant).
+    LaunchedEffect(openWorkoutId) {
+        if (openWorkoutId != null) {
+            nav.navigate(ActiveWorkoutRoute(openWorkoutId)) { launchSingleTop = true }
+            onWorkoutOpened()
+        }
+    }
     // Fichier d'entraînement reçu : l'écran des entraînements le lit et propose l'import.
     LaunchedEffect(hasIncomingFile) { if (hasIncomingFile) nav.navigateTopLevel(ProgramsRoute) }
     val snackbar = remember { SnackbarHostState() }
