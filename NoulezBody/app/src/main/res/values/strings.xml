@@ -577,5 +577,12 @@
     <string name="guide_key_points">Points clés</string>
     <string name="guide_schema_description">Schéma des muscles sollicités. Principaux : %1$s. Secondaires : %2$s.</string>
     <string name="guide_reference">Référence : « Musculation – Anatomie et mouvements » (P. Manocchia, éd. Broquet), p. %1$d du livre.</string>
+    <string name="guide_video">Vidéo de démonstration</string>
+    <string name="guide_video_channel">Chaîne : %1$s</string>
+    <string name="guide_video_english">en anglais</string>
+    <string name="guide_video_close_match">variante proche de l\'exercice</string>
+    <string name="guide_video_open">Voir la vidéo sur YouTube</string>
+    <string name="guide_video_note">S\'ouvre dans YouTube ou le navigateur (connexion Internet nécessaire). Vidéo d\'un auteur tiers, choisie d\'après son titre : vérifiez qu\'elle correspond à la fiche.</string>
+    <string name="guide_video_no_app">Aucune application ne peut ouvrir ce lien vidéo.</string>
     <string name="guide_disclaimer">Explicatif et schéma à titre informatif : adaptez la charge et l\'amplitude à votre niveau et consultez un professionnel en cas de douleur ou de pathologie.</string>
 </resources>

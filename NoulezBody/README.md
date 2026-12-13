@@ -6,7 +6,8 @@ Application Android personnelle, **100 % hors ligne**, pour :
    minuteur de repos, historique, suggestions de progression) ;
 2. **suivre son poids et son IMC** (pesées datées, écarts, catégories OMS, graphiques).
 
-Toutes les données restent sur le téléphone : l'application ne demande **pas** l'accès à Internet.
+Toutes les données restent sur le téléphone : l'application ne demande **pas** l'accès à Internet (les vidéos
+de démonstration des fiches s'ouvrent dans YouTube ou le navigateur).
 
 | Éditeur de séance | Séance en cours | Minuteur de repos | Récapitulatif | Historique |
 |---|---|---|---|---|
@@ -21,8 +22,9 @@ Toutes les données restent sur le téléphone : l'application ne demande **pas*
 - **Registre d'exercices** réutilisables (84 fournis sur une nouvelle installation) : recherche
   sans tenir compte des accents, filtres, archivage.
 - **77 fiches d'exercices** : schéma des muscles sollicités, muscles principaux et secondaires,
-  matériel, position de départ, exécution, points clés. Consultables depuis le détail d'un
-  exercice et pendant la séance ; chaque exercice peut recevoir, changer ou perdre sa fiche.
+  matériel, position de départ, exécution, points clés, et **vidéo de démonstration YouTube**
+  (bouton « Voir la vidéo sur YouTube »). Consultables depuis le détail d'un exercice et pendant
+  la séance ; chaque exercice peut recevoir, changer ou perdre sa fiche.
 - **Entraînements → séances → exercices → séries** préparés à l'avance : poids × répétitions ou
   durée, repos (60 s par défaut), duplication, glisser-déposer.
 - **Séance en cours** utilisable d'une main :
@@ -52,7 +54,7 @@ dans [PROGRESS.md](PROGRESS.md).
 
 ## Installer l'application sur le téléphone
 
-Fichier à installer : `release/NoulezBody-v1.3.0-2026-12-13.apk` (Android 8.0 ou plus récent).
+Fichier à installer : `release/NoulezBody-v1.4.0-2026-12-13.apk` (Android 8.0 ou plus récent).
 
 **Mise à jour** : installer simplement le nouvel APK par-dessus l'ancien (sans désinstaller).
 Android le propose comme une mise à jour car la clé de signature est la même ; la base de données

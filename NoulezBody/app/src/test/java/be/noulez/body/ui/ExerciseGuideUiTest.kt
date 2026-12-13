@@ -1,5 +1,6 @@
 package be.noulez.body.ui
 
+import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -38,6 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -45,7 +47,8 @@ import javax.inject.Inject
 
 /**
  * Fiches d'exercices (1.3.0) : fiche d'un exercice du jeu initial, fiche complète, association
- * d'une fiche à un exercice qui n'en a pas, fiche ouverte depuis la séance en cours.
+ * d'une fiche à un exercice qui n'en a pas, fiche ouverte depuis la séance en cours ;
+ * vidéo de démonstration ouverte dans YouTube (1.4.0).
  */
 @OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
@@ -124,6 +127,16 @@ class ExerciseGuideUiTest {
         screenshot("23-fiche-complete")
         compose.onNode(hasText(str(R.string.guide_key_points)) and hasAnyAncestor(isDialog())).performScrollTo()
         screenshot("24-fiche-points-cles")
+
+        // Vidéo de démonstration (1.4.0) : le bouton ouvre le lien YouTube hors de l'application.
+        val video = compose.onNode(hasText(str(R.string.guide_video_open)) and hasClickAction() and hasAnyAncestor(isDialog()))
+        video.performScrollTo()
+        waitFor(hasText("Développé couché à la barre", substring = true) and hasAnyAncestor(isDialog()), "video-titre")
+        screenshot("28-fiche-video")
+        video.performClick()
+        val intent = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://www.youtube.com/watch?v=3SYtuwH_eqQ", intent.dataString)
         compose.onAllNodes(hasContentDescription(str(R.string.action_close)) and hasAnyAncestor(isDialog())).onLast().performClick()
 
         // « Hip thrust » n'a pas de fiche équivalente : rien n'est associé, l'utilisateur peut choisir.

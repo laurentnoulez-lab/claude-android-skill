@@ -2,6 +2,23 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.4.0 — 13/12/2026
+
+Mise à jour à installer par-dessus la 1.3.0 : toutes les données sont conservées (aucune
+modification de la base de données ; même clé de signature).
+
+### Ajouté
+- **Vidéo de démonstration pour chacune des 77 fiches** : bloc « Vidéo de démonstration » en bas
+  de la fiche (titre, chaîne), bouton **« Voir la vidéo sur YouTube »** qui ouvre la vidéo dans
+  l'application YouTube ou le navigateur. Mention « en anglais » (7 vidéos) ou « variante
+  proche de l'exercice » (12 vidéos) le cas échéant.
+- Liens vérifiés le 13/12/2026 (vidéo en ligne, titre et chaîne) ; liste et méthode dans
+  PROGRESS.md.
+
+### Inchangé
+- L'application ne demande toujours **pas** l'accès à Internet : la vidéo est lue par YouTube ou
+  le navigateur (connexion nécessaire à ce moment-là).
+
 ## 1.3.0 — 13/12/2026
 
 Mise à jour à installer par-dessus la 1.2.0 : toutes les données sont conservées (migration de la

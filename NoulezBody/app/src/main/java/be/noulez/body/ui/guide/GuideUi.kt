@@ -1,5 +1,11 @@
 package be.noulez.body.ui.guide
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import be.noulez.body.R
@@ -61,6 +69,7 @@ import be.noulez.body.core.matchesSearch
 import be.noulez.body.data.guide.ExerciseGuide
 import be.noulez.body.data.guide.ExerciseGuides
 import be.noulez.body.data.guide.GuideCatalog
+import be.noulez.body.data.guide.GuideVideo
 import be.noulez.body.ui.components.SectionCard
 
 /** Catalogue des fiches (null pendant le premier chargement, en arrière-plan). */
@@ -119,6 +128,7 @@ fun ExerciseGuideContent(guide: ExerciseGuide, modifier: Modifier = Modifier) {
         if (guide.explanation.keyPoints.isNotEmpty()) {
             GuideBlock(stringResource(R.string.guide_key_points), guide.explanation.keyPoints.joinToString("\n") { "• $it" })
         }
+        rememberGuideCatalog()?.video(guide.id)?.let { GuideVideoBlock(it) }
         guide.reference?.bookPage?.let {
             Text(stringResource(R.string.guide_reference, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -133,6 +143,51 @@ private fun GuideBlock(title: String, body: String) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         Text(body, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+/**
+ * Vidéo de démonstration : titre, chaîne, et bouton qui ouvre le lien dans l'application YouTube
+ * ou le navigateur (l'application elle-même n'accède pas à Internet).
+ */
+@Composable
+private fun GuideVideoBlock(video: GuideVideo) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.guide_video), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        Text("« ${video.title} »", style = MaterialTheme.typography.bodyMedium)
+        val notes = buildList {
+            add(stringResource(R.string.guide_video_channel, video.channel))
+            if (!video.isFrench) add(stringResource(R.string.guide_video_english))
+            if (!video.isExactMatch) add(stringResource(R.string.guide_video_close_match))
+        }
+        Text(notes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledTonalButton(
+            onClick = { openVideo(context, video.url) },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
+        ) {
+            Icon(Icons.Filled.PlayCircle, contentDescription = null)
+            Text(stringResource(R.string.guide_video_open), modifier = Modifier.padding(start = 8.dp))
+        }
+        Text(stringResource(R.string.guide_video_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Ouvre [url] (YouTube) dans l'application adaptée ; message si aucune ne peut l'ouvrir. */
+internal fun openVideo(context: Context, url: String) {
+    if (!ExerciseGuides.isYoutubeWatchUrl(url)) return
+    val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+    if (context.findActivity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.guide_video_no_app, Toast.LENGTH_LONG).show()
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 /** Fiche en plein écran (depuis le détail d'un exercice, la séance ou le choix de fiche). */

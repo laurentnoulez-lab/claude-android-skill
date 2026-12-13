@@ -171,6 +171,112 @@ Hypothèses propres à cette évolution :
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
 
+### Évolution 1.4.0 — vidéo YouTube par fiche
+
+Demande : « Pour chaque fiche, cherche un lien youtube d'une vidéo descriptive de l'exercice et
+ajoute la à la fiche. Quand l'utilisateur clique sur le lien, il visualise alors la vidéo youtube. »
+
+| Demande | Réalisation | Test |
+|---|---|---|
+| Un lien par fiche | `assets/guides/videos.json` (77 entrées, `exercices.json` inchangé) : URL `https://www.youtube.com/watch?v=…`, titre, chaîne, langue, correspondance | `ExerciseGuideTest` (77 vidéos, URL au bon format, pas de doublon ; liens non YouTube écartés) |
+| Clic → vidéo | Bloc « Vidéo de démonstration » en bas de chaque fiche, bouton « Voir la vidéo sur YouTube » : ouverture dans l'application YouTube ou le navigateur (`Intent.ACTION_VIEW`) | `ExerciseGuideUiTest` (clic → intention `VIEW` vers l'URL de la fiche « Développé couché ») |
+| Mise à jour sans perte | Aucune modification de la base (données en assets) ; même clé de signature, versionCode 5 | Suite complète (migrations et sauvegardes inchangées) |
+
+**Méthode de sélection (13/12/2026)** :
+1. recherche web limitée à youtube.com, par nom d'exercice (en français d'abord) ;
+2. vérification de **chaque** lien candidat (284 candidats pour 77 fiches) par l'API publique oEmbed de YouTube
+   (`https://www.youtube.com/oembed?url=…`) : vidéo en ligne et intégrable (réponse 200), titre et
+   chaîne relevés depuis cette réponse — 7 candidats écartés (404 : vidéo supprimée ; 403 :
+   vidéo non intégrable) ;
+3. choix d'une vidéo par fiche **d'après son titre et sa chaîne**, sans visionnage : de préférence
+   en français, titre nommant l'exercice, démonstration plutôt que séance complète, pas de
+   playlist ni de Shorts.
+
+Explicite (relevé par oEmbed) : existence de la vidéo au 13/12/2026, titre exact, nom de la chaîne.
+Interprétation : la correspondance entre le contenu de la vidéo et la fiche (« exacte » si le titre
+nomme le même exercice, « proche » s'il s'agit d'une variante — 12 cas, signalés dans la fiche).
+7 vidéos sont en anglais faute d'équivalent français trouvé (signalé dans la fiche).
+
+| Fiche | Vidéo | Chaîne | Langue | Correspondance |
+|---|---|---|---|---|
+| Footing | [Apprendre les bases d'une bonne foulée \| Running](https://www.youtube.com/watch?v=sCWCrDwCCVo) | SIKANA Français | fr | exacte |
+| Saut à la corde | [TUTO - Comment faire de la corde à sauter ? 👟 \| Decathlon](https://www.youtube.com/watch?v=ahEedkfcsv8) | Decathlon FR | fr | exacte |
+| Vélo | [Régler sa POSTURE VÉLO 🚴‍♂️ en 5 ÉTAPES faciles! (6 minutes)](https://www.youtube.com/watch?v=K1QiMfD4p0o) | Physiovélo | fr | proche |
+| Rameur | [TECHNIQUE RAMEUR : Les 4 POSITIONS de BASE ! - COMMENT RAMER EFFICACEMENT](https://www.youtube.com/watch?v=GG_z7CnOWMI) | Jack Vanbergen | fr | exacte |
+| Étirement du psoas et des ischio-jambiers | [Etirements passifs du psoas et des ischio-jambiers](https://www.youtube.com/watch?v=LxGOjSqBbUM) | Dr chaduteau philippe | fr | exacte |
+| Étirement des adducteurs en fente latérale | [ETIREMENT DES ADDUCTEURS](https://www.youtube.com/watch?v=KxmrFdW7kYE) | OSTEO ENTREPRISE | fr | proche |
+| Étirement des fessiers, cheville sur le genou | [Etirement des muscles fessiers (debout) \| NEO FORMA](https://www.youtube.com/watch?v=BLwQKIO1npE) | NEO FORMA | fr | proche |
+| Étirement des abdominaux | [Apprendre la posture du cobra - Bhujangasana \| Apprendre le Yoga](https://www.youtube.com/watch?v=RGYgiC9319o) | SIKANA Français | fr | exacte |
+| Étirement de la hanche et du bas du dos | [ETIREMENT DU DOS : assis, une jambe tendue, une jambe pliée](https://www.youtube.com/watch?v=X7jUfvdm0kA) | KAYOSHI THERAPEUTIQUE | fr | exacte |
+| Étirement du quadriceps | [Etirements quadriceps allongé sur le côté](https://www.youtube.com/watch?v=-OolRms3cGE) | Fitbody33 | fr | exacte |
+| Étirement de la bandelette ilio-tibiale | [EX075 - Exercice : Etirement de la bandelette ilio-tibiale](https://www.youtube.com/watch?v=wvZoQ45eDFc) | Logiciel d'aide à la rééducation des patients par la vidéo - 19€/mois | fr | exacte |
+| Étirement du dos et de l'épaule | [ÉTIREMENT ÉPAULE : Technique Bras Croisé Devant la Poitrine \| Libère les Tensions](https://www.youtube.com/watch?v=mlUh1XQikKM) | Gabriel Augusto | fr | exacte |
+| Étirement actif des ischio-jambiers | [FITNESS : ETIREMENT - Ischio Jambier allongé](https://www.youtube.com/watch?v=voGeTLSxhl0) | clement \| Call ton Coach | fr | proche |
+| Squat classique | [Comment faire des SQUATS : Technique de base et erreurs à éviter (squat barre haute et barre basse)](https://www.youtube.com/watch?v=Dr41gZwfTfM) | Olymp'Fit | fr | exacte |
+| Squat barre devant | [Front Squat Barre : Démonstration du Mouvement (Squat Avant)](https://www.youtube.com/watch?v=RcriFedPIJs) | Your House Fitness | fr | exacte |
+| Fente avant | [Comment Faire des Fente Avant](https://www.youtube.com/watch?v=ngQwoow31KY) | Your House Fitness | fr | exacte |
+| Fente latérale | [Musculation des cuisses - Fentes latérales](https://www.youtube.com/watch?v=3EvkUQHvFkI) | Toute la musculation ! | fr | exacte |
+| Montée sur banc | [Démonstration du mouvement : Le Step Up Exercise (Montée sur banc)](https://www.youtube.com/watch?v=sSOz4NMosWA) | Your House Fitness | fr | exacte |
+| Squat sur une jambe | [Exercise Tutorial: Single Leg Box Squat](https://www.youtube.com/watch?v=3HCztPN3aSk) | Travis Tarrant | en | exacte |
+| Extension des pieds | [Extension Mollet : Execution, technique, conseils et progression](https://www.youtube.com/watch?v=jevKoGaDpLQ) | 15-Minute Challenge | fr | exacte |
+| Abduction de la hanche à la poulie basse | [FESSIERS : Abducteurs à la poulie](https://www.youtube.com/watch?v=pGJkF0147fU) | TeamSuperPhysique | fr | exacte |
+| Élévation latérale de la cuisse au sol | [Side-Lying Clamshell](https://www.youtube.com/watch?v=3L0eWjVC7M0) | The BeFit Physio Method | en | exacte |
+| Soulevé de terre sur une jambe | [Soulevé de terre à une jambe](https://www.youtube.com/watch?v=ImAxzZvn9y0) | ActionSportPhysio | fr | exacte |
+| Développé des jambes pointes extérieures | [Press cuisses Panatta :  Pieds larges](https://www.youtube.com/watch?v=3jaschnF1Zw) | Éric Favre Gym Casablanca | fr | proche |
+| Extension des jambes | [Comment bien réaliser le leg extension pour les quadriceps ](https://www.youtube.com/watch?v=axCZk-__AdM) | Nicolas Loi - Personal Trainer | fr | exacte |
+| Flexion des jambes à la machine | [SÉANCE - Leg curl : musclez vos ischio-jambiers ! 🏋🏽 I Decathlon](https://www.youtube.com/watch?v=jVyjWSIsv9s) | Decathlon FR | fr | exacte |
+| Chaise | [TONIFIER SES CUISSES AVEC LA CHAISE AU MUR](https://www.youtube.com/watch?v=Zy7EdzA2lQ0) | A-moov | fr | exacte |
+| Pas de patineur | [Extension de la hanche à la poulie - fessiers](https://www.youtube.com/watch?v=hv_ClyCNr4Q) | Janic Lessard Forcier, naturopathe et kinésiologue | fr | proche |
+| Flexion des hanches sur un ballon | [SUPER exercice ABDOS   GAINAGE genoux poitrine avec swiss ball by Bodytime](https://www.youtube.com/watch?v=Hzgjpr6hHhg) | Exercices pour obtenir abs 6 zone française | fr | exacte |
+| Extension du buste | [Extension du buste (hyperextension)](https://www.youtube.com/watch?v=Z8kI6kRAlpg) | P4P Français | fr | exacte |
+| Soulevé de terre roumain | [Soulevé de terre roumain](https://www.youtube.com/watch?v=yNuBPfE_44E) | Fédération Française Haltérophilie - Musculation | fr | exacte |
+| Tirage horizontal avec haltère | [Musculation du dos : Le rowing haltère à 1 bras](https://www.youtube.com/watch?v=VLzDhlGdpS0) | Enzo TV | fr | exacte |
+| Tirage horizontal à la barre | [Tutoriel rowing / tirage à la barre buste penché](https://www.youtube.com/watch?v=ogca9EFIOes) | Debo hardtrainer | fr | exacte |
+| Soulevé de terre | [Soulevé de terre : préparation et technique](https://www.youtube.com/watch?v=edX0l92SHZA) | Bodyssime Fitness | fr | exacte |
+| Traction à la barre fixe | [Comment bien faire des tractions ? Technique, erreurs et variantes](https://www.youtube.com/watch?v=zvPlgGeeeN0) | FizzUp | fr | exacte |
+| Traction couché | [Comment Faire une Traction Australienne (Row Inversé au Poids du Corps)](https://www.youtube.com/watch?v=SoQJra2hpMg) | Your House Fitness | fr | exacte |
+| Pull-over | [Le pull-over avec haltère](https://www.youtube.com/watch?v=W9iOS5zK-Ag) | Bébé Musclé | fr | exacte |
+| Tirage-poitrine à la poulie haute | [Tirage vertical à la poulie 101](https://www.youtube.com/watch?v=KRBVQD6VXfs) | Centre sportif de l'UQAM | fr | exacte |
+| Tirage à la poulie basse | [Tirage Poulie Basse : TECHNIQUE + variantes (faire du tirage dos horizontal correctement)](https://www.youtube.com/watch?v=w2Q7LbkhtLI) | Olymp'Fit | fr | exacte |
+| Tirage bras tendus à la poulie haute | [TUTORIEL - Pull over à la poulie haute](https://www.youtube.com/watch?v=a82yaj_i9XI) | RBC WORKOUT | fr | exacte |
+| Abduction des bras à la poulie haute | [Double Cable Lat Pulldown - An Exercise to Help Grow Lagging Lats](https://www.youtube.com/watch?v=oOico76Y70o) | Jess Howland | en | proche |
+| Pompes | [TUTO - Comment bien faire des pompes ? 💪 \| Decathlon](https://www.youtube.com/watch?v=50Yr6Mm78u0) | Decathlon FR | fr | exacte |
+| Écarté en appui sur les bras | [How To Do A SLIDER PUSH UP FLY \| Exercise Demonstration Video and Guide](https://www.youtube.com/watch?v=pxKvc2Lc2lc) | Live Lean TV Daily Exercises | en | exacte |
+| Écarté incliné | [Ecartés inclinés avec haltères sur banc (pectoraux)](https://www.youtube.com/watch?v=tu3OANQlv9s) | Corse Coaching | fr | exacte |
+| Développé couché | [Développé couché à la barre - prise classique](https://www.youtube.com/watch?v=3SYtuwH_eqQ) | frmusqle | fr | exacte |
+| Développé incliné | [Musculation des pectoraux - Développé couché incliné barre](https://www.youtube.com/watch?v=4u_cmy1ijDA) | Toute la musculation ! | fr | exacte |
+| Répulsion à la machine | [Triceps/Pecs : Machine à Dips assistée](https://www.youtube.com/watch?v=O3cZDwi4dj0) | Heracles Gym XXL Musculation & Coaching | fr | exacte |
+| Développé à la machine spécifique | [Pectoraux : Développé assis à la machine convergente](https://www.youtube.com/watch?v=tYC_oyQPgbo) | Olivier_ Zylka.Coaching | fr | exacte |
+| Rotation latérale du bras | [Rotateur externe aux haltères allongé  sur le côté](https://www.youtube.com/watch?v=6Wzrj6v8s8U) | JEF SPORT | fr | exacte |
+| Élévation latérale buste penché en avant | [Oiseau buste penché avec haltères](https://www.youtube.com/watch?v=mzbY2Vd0Mts) | Maxime Clergeau - Coach transformations physiques | fr | exacte |
+| Tirage vertical avec haltères | [Exercice Musculation de Épaules Tirages Menton Haltères](https://www.youtube.com/watch?v=1Sw84D0GAHQ) | GanamaxTV | fr | exacte |
+| Haussement d'épaules avec haltères | [Comment Faire le Shrug Haltere](https://www.youtube.com/watch?v=l7ZiJzPRPZY) | Your House Fitness | fr | exacte |
+| Développé assis avec haltères | [Exercice de musculation développé épaules haltères](https://www.youtube.com/watch?v=BrS6u7P21EU) | GanamaxTV | fr | exacte |
+| Élévation frontale avec haltères | [Élévations frontales haltères - Debout prise pronation](https://www.youtube.com/watch?v=ovzZOV3qw8o) | GooFiit | fr | exacte |
+| Élévation antéro-latérale pouce vers le bas | [Scapular Plane Elevation (Scaption) \| UPMC Sports Medicine](https://www.youtube.com/watch?v=JU8FTE-iHmU) | UPMC | en | proche |
+| Élévation latérale | [Élévations latérales aux haltères - Épaules](https://www.youtube.com/watch?v=Ch3qSipJtIM) | Cyril-Coach | fr | exacte |
+| Extension triceps couché à la barre | [Exercice de musculation des triceps : Extension couché à la barre](https://www.youtube.com/watch?v=AR6T_tlAEBc) | Fitadium | fr | exacte |
+| Répulsion en appui sur un banc | [TRICEPS : Dips entre deux bancs](https://www.youtube.com/watch?v=hNAeXXb5IqU) | TeamSuperPhysique | fr | exacte |
+| Biceps avec haltères | [Curl biceps avec haltères : la bonne technique](https://www.youtube.com/watch?v=u9gpe8CHfjU) | FizzUp | fr | exacte |
+| Biceps « prise marteau » | [Comment faire un Curl Marteau : Technique Correcte pour les Biceps](https://www.youtube.com/watch?v=CsZSbMuqDYw) | Your House Fitness | fr | exacte |
+| Flexion des poignets à la barre | [Musculation avant-bras: Flexion poignets avec barre](https://www.youtube.com/watch?v=LiTd7bBBBRc) | P4P Français | fr | exacte |
+| Triceps buste penché en avant | [Kickback haltère  - En appui sur banc](https://www.youtube.com/watch?v=16MfFMRp_xE) | GooFiit | fr | exacte |
+| Triceps à la poulie haute | [Explication : Extension triceps à poulie haute - MUSCULATION](https://www.youtube.com/watch?v=chga5H9EPe0) | BmD \| Train With Me | fr | exacte |
+| Biceps à la barre | [Curl barre debout](https://www.youtube.com/watch?v=Jn-EkoW1djI) | Maxime Clergeau - Coach transformations physiques | fr | exacte |
+| Transverses de l'abdomen | [Exercice de réadaptation: Lombaire / tronc / dos (Renforcement transverse de l'abdomen)](https://www.youtube.com/watch?v=yUVL_scHalc) | Physio Atlas | fr | proche |
+| Enroulement vertébral | [TUTO - Travailler ses abdos avec le crunch ! 🏋🏽 \| Decathlon](https://www.youtube.com/watch?v=CdDGyI9l0R0) | Decathlon FR | fr | exacte |
+| Obliques en rotation | [La minute Exercice : Le coude genou opposé](https://www.youtube.com/watch?v=OR2ZjWen0Vw) | Mon défi sport | fr | proche |
+| Flexion latérale du buste sur ballon | [Flexion latérales sur ballon suisse - Guide Musculation](https://www.youtube.com/watch?v=MXQ2TaQLmG4) | GuideMusculation | fr | exacte |
+| Abdominaux à la roue | [Roue Abdominale : exercices de progression pour bien faire la roulette pour abdominaux (musculation)](https://www.youtube.com/watch?v=yJ2Or6zX3LM) | Olymp'Fit | fr | exacte |
+| Relevé de jambes suspendu | [Relevé de genoux suspendu](https://www.youtube.com/watch?v=pdWxwnby7_0) | Maxime Clergeau - Coach transformations physiques | fr | exacte |
+| Relevé de bassin | [Relevé de Bassin](https://www.youtube.com/watch?v=M-xyRI1Q6M8) | FizzUp | fr | exacte |
+| Extension jambe et bras opposés | [Superman croisés](https://www.youtube.com/watch?v=ImHR7OJbpUY) | Specifik Performance Gatineau | fr | exacte |
+| Planche | [Comment faire le Gainage frontal / planche](https://www.youtube.com/watch?v=QHcdvc1WO2g) | Coach Me App | fr | exacte |
+| Planche latérale | [Planche latérale en appui sur le coude](https://www.youtube.com/watch?v=vUBiKWBnjq0) | P4P Français | fr | exacte |
+| Planche latérale bras tendus avec haltères | [Pompe en T (3 variantes) : épaules, pectoraux, triceps, gainage et mobilité sans matériel](https://www.youtube.com/watch?v=Qc9wwmz7Vzg) | TeamSuperPhysique | fr | proche |
+| Élévation proprioceptive | [How to do a Single Leg Lift and Chop](https://www.youtube.com/watch?v=YGU8ONAmjIE) | National Academy of Sports Medicine (NASM) | en | proche |
+| Bûcheron à la poulie haute | [Cable Machine Wood Chop High to Low](https://www.youtube.com/watch?v=3dnnX-KiK3w) | Anthony Mayatt | en | exacte |
+
 ### Retour terrain (premier test sur téléphone réel, grande police système)
 
 | Défaut | Cause | Correction | Test de non-régression |
@@ -259,6 +365,10 @@ des écrans principaux.
 - **Fiches d'exercices** : affichage contrôlé par captures Robolectric (320 dp, police normale et
   ×1,3), pas encore sur téléphone réel. Le chargement en version minifiée (R8) n'est pas couvert
   par les tests (sérialiseurs conservés d'après `mapping.txt`, comme pour le partage).
+- **Vidéos des fiches** : contenus de tiers hébergés par YouTube, **non visionnés** (choix d'après
+  le titre). Un lien peut cesser de fonctionner (vidéo supprimée ou rendue privée) : la liste est
+  figée dans l'APK et sera revérifiée à chaque version. Lecture impossible sans connexion
+  Internet ; l'application elle-même ne demande toujours pas l'accès à Internet.
 - **Sonnerie de fin de repos** : non vérifiable ici (pas de haut-parleur sous Robolectric). À
   contrôler avec Réglages → « Tester l'alerte de fin de repos ».
 - **Sauvegarde 1.2 vers une version plus ancienne** : refusée (base v2 plus récente), sans rien

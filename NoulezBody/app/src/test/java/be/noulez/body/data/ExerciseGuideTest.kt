@@ -39,6 +39,38 @@ class ExerciseGuideTest {
         }
     }
 
+    @Test fun `chaque fiche a une video YouTube valide`() = runTest {
+        val catalog = ExerciseGuides.catalog(context)
+        assertEquals(77, catalog.videos.size)
+        val watch = Regex("^https://www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}$")
+        catalog.guides.forEach { g ->
+            val v = catalog.video(g.id)
+            assertNotNull(g.id, v)
+            v!!
+            assertTrue(g.id, watch.matches(v.url))
+            assertTrue(g.id, v.title.isNotBlank() && v.channel.isNotBlank())
+            assertTrue(g.id, v.language in setOf("fr", "en") && v.match in setOf("exacte", "proche"))
+        }
+        // Une même vidéo ne sert pas à deux fiches.
+        assertEquals(77, catalog.videos.values.map { it.url }.toSet().size)
+        assertNull(catalog.video(null))
+        assertNull(catalog.video("99-inconnu"))
+    }
+
+    @Test fun `les liens qui ne sont pas des videos YouTube sont ecartes`() {
+        val videos = ExerciseGuides.parseVideos(
+            """{"verifie_le":"2026-12-13","videos":[
+              {"id":"a","url":"https://www.youtube.com/watch?v=abcdefghijk","titre":"A","chaine":"C"},
+              {"id":"b","url":"http://www.youtube.com/watch?v=abcdefghijk"},
+              {"id":"c","url":"https://evil.example/watch?v=abcdefghijk"},
+              {"id":"d","url":"https://www.youtube.com/watch?v=abc&list=x"},
+              {"id":"e","url":"javascript:alert(1)"}
+            ]}""",
+        )
+        assertEquals(setOf("a"), videos.keys)
+        assertTrue(videos.getValue("a").isFrench && videos.getValue("a").isExactMatch)
+    }
+
     @Test fun `correspondances du jeu initial`() {
         val seedNames = SeedData.exercises.map { it.name }.toSet()
         GuideSeedData.seedAliases.forEach { (name, id) ->
