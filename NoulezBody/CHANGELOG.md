@@ -2,6 +2,29 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.6.0 — 19/12/2026
+
+Mise à jour à installer par-dessus la 1.5.0 : toutes les données sont conservées (aucune
+modification de la structure de la base de données ; même clé de signature).
+
+### Ajouté
+- **Séance libre** : bouton « Séance libre » sur l'accueil. La séance démarre **sans
+  entraînement** et sans exercice ; « Ajouter un exercice » ouvre le registre (recherche, filtres).
+  Chaque exercice choisi démarre avec une série (dernière série réalisée sur cet exercice, sinon 10
+  répétitions ou 30 s, charge à saisir, repos par défaut des réglages), puis on ajoute les séries
+  et on règle charge, répétitions, durée et **repos de chaque série** au fil de la séance.
+- Toutes les fonctions de la séance s'appliquent : chrono, pause, minuteur de repos, ordre,
+  remplacement, notes, retrait d'un exercice non commencé, suppression d'une série non validée.
+- La séance libre terminée apparaît dans l'historique (« Séance libre »), les statistiques et les
+  records. **Aucun entraînement n'est créé ni modifié.**
+- Une séance libre terminée ou abandonnée **sans aucun exercice** n'est pas enregistrée.
+
+### Corrigé
+- **Statistiques** : passer de « Par semaine » à « Par mois » (ou changer de période) faisait
+  planter l'application. Les libellés de l'histogramme étaient remplacés avant ses barres ; une
+  barre sans libellé provoquait une erreur de la bibliothèque de graphiques. Libellés et barres
+  sont désormais mis à jour ensemble.
+
 ## 1.5.0 — 19/12/2026
 
 Mise à jour à installer par-dessus la 1.4.0 : toutes les données sont conservées (aucune

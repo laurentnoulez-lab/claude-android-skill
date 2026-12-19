@@ -119,4 +119,7 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
     fun start(sessionId: Long) = viewModelScope.launch { launcher.start(sessionId) }
+
+    /** Démarre une séance libre (exercices choisis en cours de séance). */
+    fun startFree(name: String) = viewModelScope.launch { launcher.startFree(name) }
 }

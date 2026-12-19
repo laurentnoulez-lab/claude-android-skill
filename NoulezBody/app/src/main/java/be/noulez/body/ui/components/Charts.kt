@@ -45,6 +45,7 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.Insets
 import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
+import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 import com.patrykandpatrick.vico.compose.common.component.ShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
@@ -146,6 +147,13 @@ fun TimeLineChart(
     }
 }
 
+/** Libellés des barres, enregistrés dans le modèle du graphique avec les valeurs. */
+private val BarLabelsKey = ExtraStore.Key<List<String>>()
+
+/** Libellé d'une barre ; jamais vide (Vico refuse un libellé vide et lève une exception). */
+internal fun barLabel(labels: List<String>?, x: Double): String =
+    labels?.getOrNull(x.toInt())?.takeIf { it.isNotBlank() } ?: "–"
+
 /** Histogramme (catégories textuelles en abscisse). */
 @Composable
 fun BarChart(
@@ -161,7 +169,16 @@ fun BarChart(
     }
     ProvideVicoTheme(rememberM3VicoTheme()) {
         val producer = remember { CartesianChartModelProducer() }
-        LaunchedEffect(values) { producer.runTransaction { columnModel { series(values) } } }
+        // Les libellés voyagent AVEC les valeurs dans le modèle du graphique. Auparavant, au passage
+        // « Par semaine » → « Par mois », les nouveaux libellés (moins nombreux) étaient lus alors que
+        // le graphique contenait encore les barres hebdomadaires : libellé vide → exception Vico
+        // (« CartesianValueFormatter.format returned a blank string ») et arrêt de l'application.
+        LaunchedEffect(values, labels) {
+            producer.runTransaction {
+                columnModel { series(values) }
+                extras { it[BarLabelsKey] = labels }
+            }
+        }
         val primary = MaterialTheme.colorScheme.primary
         val labelSpacing = ceil(labels.size / 6.0).toInt().coerceAtLeast(1)
         val chart = rememberCartesianChart(
@@ -176,7 +193,7 @@ fun BarChart(
                 itemPlacer = remember { VerticalAxis.ItemPlacer.step(step = { 1.0 }) },
             ),
             bottomAxis = HorizontalAxis.rememberBottom(
-                valueFormatter = remember(labels) { CartesianValueFormatter { _, v, _ -> labels.getOrElse(v.toInt()) { "" } } },
+                valueFormatter = remember { CartesianValueFormatter { context, v, _ -> barLabel(context.model.extraStore.getOrNull(BarLabelsKey), v) } },
                 itemPlacer = remember(labelSpacing) { HorizontalAxis.ItemPlacer.aligned(spacing = { labelSpacing }) },
             ),
             marker = rememberMarker { targets ->

@@ -107,6 +107,21 @@ class StartWorkoutUseCase @Inject constructor(
         return StartWorkoutResult.Started(workoutId)
     }
 
+    /**
+     * Séance libre (1.6.0) : non liée à un entraînement, sans exercice au départ. L'utilisateur
+     * ajoute ses exercices, séries et repos en cours de séance (voir [AddExerciseToWorkoutUseCase]).
+     */
+    suspend fun startFree(name: String, now: Long = System.currentTimeMillis()): StartWorkoutResult {
+        workoutDao.getInProgress()?.let { return StartWorkoutResult.AlreadyInProgress(it.id) }
+        val id = workoutDao.insertWorkout(
+            WorkoutLogEntity(
+                programId = null, sessionId = null, programNameSnapshot = "", sessionNameSnapshot = name,
+                startedAt = now, status = WorkoutStatus.IN_PROGRESS,
+            ),
+        )
+        return StartWorkoutResult.Started(id)
+    }
+
     companion object {
         /** Construit les séries du jour : cibles = suggestions (mode auto) ou plan (affichage seul). */
         fun buildSetLogs(

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
@@ -26,6 +27,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -152,6 +154,16 @@ fun HomeScreen(
                             Text(stringResource(R.string.home_create_program))
                         }
                     }
+                }
+                // Séance libre (1.6.0) : sans entraînement, exercices choisis en cours de séance.
+                val freeName = stringResource(R.string.free_workout_name)
+                OutlinedButton(
+                    onClick = { viewModel.startFree(freeName) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.home_free_workout))
                 }
             }
 

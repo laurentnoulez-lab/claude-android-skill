@@ -164,6 +164,12 @@ data class WorkoutLogEntity(
     /** Séance en pause ? */
     val isPaused: Boolean get() = pausedAt != null
 
+    /**
+     * Séance non rattachée à un entraînement : séance libre (1.6.0), ou séance dont l'entraînement
+     * a été supprimé depuis (liens remis à null par la base).
+     */
+    val isFree: Boolean get() = programId == null && sessionId == null
+
     /** Durée d'entraînement effective (pauses exclues). */
     fun activeDurationMs(now: Long = System.currentTimeMillis()): Long {
         val end = endedAt ?: now

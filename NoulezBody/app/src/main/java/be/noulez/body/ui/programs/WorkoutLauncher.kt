@@ -15,8 +15,13 @@ class WorkoutLauncher(private val startWorkout: StartWorkoutUseCase, private val
     private val channel = Channel<Long>(Channel.BUFFERED)
     val openWorkout: Flow<Long> = channel.receiveAsFlow()
 
-    suspend fun start(sessionId: Long) {
-        when (val r = startWorkout(sessionId)) {
+    suspend fun start(sessionId: Long) = handle(startWorkout(sessionId))
+
+    /** Séance libre, non liée à un entraînement (1.6.0). */
+    suspend fun startFree(name: String) = handle(startWorkout.startFree(name))
+
+    private suspend fun handle(result: StartWorkoutResult) {
+        when (val r = result) {
             is StartWorkoutResult.Started -> channel.send(r.workoutId)
             is StartWorkoutResult.AlreadyInProgress -> {
                 onMessage(R.string.workout_already_running)

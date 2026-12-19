@@ -39,6 +39,8 @@ de démonstration des fiches s'ouvrent dans YouTube ou le navigateur).
   - **changement d'ordre** des exercices, **remplacement** (même en cours d'exercice), saut, ajout de série ;
   - **ajout d'un exercice** en cours de séance (temps ou motivation en plus), sans modifier
     l'entraînement : séries, charge, répétitions et repos réglés à la main ;
+  - **séance libre** (bouton sur l'accueil) : sans entraînement, exercices, séries et repos
+    choisis au fil de la séance ;
   - retour automatique sur l'exercice en cours.
 - **Suggestions de progression** (« double progression ») : une seule variable progresse à la
   fois, toujours avec une justification.
@@ -56,7 +58,7 @@ dans [PROGRESS.md](PROGRESS.md).
 
 ## Installer l'application sur le téléphone
 
-Fichier à installer : `release/NoulezBody-v1.5.0-2026-12-19.apk` (Android 8.0 ou plus récent).
+Fichier à installer : `release/NoulezBody-v1.6.0-2026-12-19.apk` (Android 8.0 ou plus récent).
 
 **Mise à jour** : installer simplement le nouvel APK par-dessus l'ancien (sans désinstaller).
 Android le propose comme une mise à jour car la clé de signature est la même ; la base de données

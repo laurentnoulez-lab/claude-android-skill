@@ -340,10 +340,8 @@ class WorkoutFeaturesUiTest {
 
         // Repos de la première série réglé à la main : 60 s → 75 s, utilisé après validation.
         val increase = str(R.string.action_increase) + " " + str(R.string.workout_rest_after_set)
-        scrollExerciseTo(hasContentDescription(increase))
-        compose.onAllNodes(hasContentDescription(increase)).onFirst().performScrollTo().performClick()
         val firstId = workout().sortedExercises.last().sortedSets.first().id
-        waitUntil("repos-ajoute") { runBlocking { db.workoutDao().getSetLog(firstId)!!.effectiveRestSec } == 75 }
+        increaseRest(increase, firstId, 75, "repos-ajoute")
         screenshot("30-exercice-ajoute-series")
         click(str(R.string.workout_set_done))
         waitUntil("repos-75-ajoute") { timer.state.value.running && timer.state.value.totalSec == 75 }
@@ -359,5 +357,108 @@ class WorkoutFeaturesUiTest {
         waitText(str(R.string.summary_well_done))
         assertEquals(WorkoutStatus.COMPLETED, workout().workout.status)
         assertTrue(workout().sortedExercises.last().sets.any { it.completed })
+    }
+
+    /**
+     * Repos d'une série augmenté de 15 s via son bouton « + ». La liste se recompose pendant les
+     * écritures en base : le défilement et le clic sont refaits tant que la valeur n'a pas changé.
+     */
+    private fun increaseRest(increase: String, setId: Long, expected: Int, name: String) {
+        fun rest() = runBlocking { db.workoutDao().getSetLog(setId)!!.effectiveRestSec }
+        repeat(3) {
+            if (rest() == expected) return
+            compose.waitForIdle()
+            scrollExerciseTo(hasContentDescription(increase))
+            compose.onAllNodes(hasContentDescription(increase)).onFirst().performScrollTo().performClick()
+            repeat(40) { if (rest() == expected) return; compose.waitForIdle(); Thread.sleep(50) }
+        }
+        waitUntil(name) { rest() == expected }
+    }
+
+    private fun countPlan(): Int = runBlocking {
+        db.openHelper.readableDatabase.query("SELECT (SELECT COUNT(*) FROM programs) + (SELECT COUNT(*) FROM training_sessions) + " +
+            "(SELECT COUNT(*) FROM session_exercises) + (SELECT COUNT(*) FROM planned_sets)").use { it.moveToFirst(); it.getInt(0) }
+    }
+
+    private fun startFreeFromHome(): Long {
+        // « Séance libre » est aussi le titre de la séance, et l'accueil se recompose au retour
+        // d'une séance : on attend le bouton de l'accueil et on refait le clic s'il a disparu.
+        var id: Long? = null
+        for (attempt in 1..5) {
+            waitFor(label(str(R.string.home_free_workout)) and hasClickAction(), "bouton-seance-libre", timeoutMs = 20_000)
+            try {
+                click(str(R.string.home_free_workout))
+            } catch (e: AssertionError) {
+                if (attempt == 5) { screenshot("echec-clic-seance-libre"); throw e }
+                compose.waitForIdle(); continue
+            }
+            break
+        }
+        waitUntil("seance-libre-demarree") { id = runBlocking { db.workoutDao().getInProgress()?.id }; id != null }
+        workoutId = id!!
+        waitText(str(R.string.free_workout_empty_body))
+        return workoutId
+    }
+
+    private fun pickExercise(search: String, name: String) {
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput(search)
+        waitFor(hasText(name) and hasAnyAncestor(isDialog()), "picker-$search")
+        dialogNode(hasText(name)).performClick()
+    }
+
+    /** Séance libre (1.6.0) : sans entraînement, exercices, séries et repos choisis en séance. */
+    @Test
+    fun seanceLibre() {
+        // La séance programmée démarrée par setUp est retirée : aucune séance en cours.
+        runBlocking { db.workoutDao().deleteWorkout(db.workoutDao().getWorkout(workoutId)!!) }
+        val planBefore = countPlan()
+
+        // 1) Séance libre terminée sans exercice : rien n'est enregistré.
+        val empty = startFreeFromHome()
+        assertTrue(workout().workout.isFree)
+        screenshot("31-seance-libre-vide")
+        click(str(R.string.workout_finish))
+        waitFor(hasText(str(R.string.free_workout_finish_empty_body)) and hasAnyAncestor(isDialog()), "fin-vide")
+        dialogNode(hasText(str(R.string.workout_finish))).performClick()
+        waitUntil("seance-vide-supprimee") { runBlocking { db.workoutDao().getWorkout(empty) } == null }
+
+        // 2) Séance libre avec deux exercices choisis en séance.
+        startFreeFromHome()
+        assertEquals(str(R.string.free_workout_name), workout().workout.sessionNameSnapshot)
+        click(str(R.string.workout_add_exercise))
+        pickExercise("Fentes", EX_C)
+        waitUntil("libre-1") { workout().sortedExercises.map { it.exerciseLog.exerciseNameSnapshot } == listOf(EX_C) }
+        waitText(str(R.string.workout_exercise_of, 1, 1))
+        // Tous les exercices sont « ajoutés » : pas de badge en séance libre.
+        assertTrue(compose.onAllNodes(hasText(str(R.string.workout_added_badge))).fetchSemanticsNodes().isEmpty())
+
+        click(str(R.string.workout_add_exercise))
+        pickExercise("Tirage", EX_B)
+        waitUntil("libre-2") { workout().sortedExercises.map { it.exerciseLog.exerciseNameSnapshot } == listOf(EX_C, EX_B) }
+        waitText(str(R.string.workout_exercise_of, 2, 2))
+
+        // Séries ajoutées et repos réglé à la main sur l'exercice affiché.
+        scrollExerciseTo(hasText(str(R.string.workout_add_set)))
+        click(str(R.string.workout_add_set))
+        waitUntil("libre-serie-2") { workout().sortedExercises.last().sets.size == 2 }
+        val increase = str(R.string.action_increase) + " " + str(R.string.workout_rest_after_set)
+        val firstId = workout().sortedExercises.last().sortedSets.first().id
+        val restBefore = runBlocking { db.workoutDao().getSetLog(firstId)!!.effectiveRestSec }
+        increaseRest(increase, firstId, restBefore + 15, "libre-repos")
+        screenshot("32-seance-libre")
+        click(str(R.string.workout_set_done))
+        waitUntil("libre-repos-lance") { timer.state.value.running && timer.state.value.totalSec == restBefore + 15 }
+        click(str(R.string.workout_rest_skip))
+        waitUntil("libre-repos-passe") { !timer.state.value.running }
+
+        click(str(R.string.workout_finish))
+        dialogNode(hasText(str(R.string.workout_finish))).performClick()
+        waitText(str(R.string.summary_well_done))
+        val done = workout()
+        assertEquals(WorkoutStatus.COMPLETED, done.workout.status)
+        assertTrue(done.workout.isFree)
+        assertEquals(1, done.exercises.sumOf { e -> e.sets.count { it.completed } })
+        // Aucun entraînement créé ni modifié.
+        assertEquals(planBefore, countPlan())
     }
 }

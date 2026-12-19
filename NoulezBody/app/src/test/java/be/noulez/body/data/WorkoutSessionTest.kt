@@ -280,4 +280,52 @@ class WorkoutSessionTest {
         repo.finish(id, WorkoutStatus.COMPLETED)
         assertNull(adder()(id, p.row))
     }
+
+    private fun count(table: String): Int =
+        db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use { it.moveToFirst(); it.getInt(0) }
+
+    private val planTables = listOf("programs", "training_sessions", "session_exercises", "planned_sets")
+
+    @Test fun `seance libre sans entrainement avec exercices series et repos ajoutes en seance`() = runTest {
+        val p = plan()
+        val before = planTables.associateWith(::count)
+        val starter = StartWorkoutUseCase(db, db.programDao(), db.workoutDao(), TestDb.settings())
+        val id = (starter.startFree("Séance libre", now = 1_000_000L) as StartWorkoutResult.Started).workoutId
+        val w = repo.getWorkout(id)!!
+        assertTrue(w.workout.isFree)
+        assertNull(w.workout.programId)
+        assertEquals("Séance libre", w.workout.sessionNameSnapshot)
+        assertEquals(WorkoutStatus.IN_PROGRESS, w.workout.status)
+        assertTrue(w.exercises.isEmpty())
+        // Une seule séance en cours à la fois : la séance libre est reprise.
+        assertEquals(StartWorkoutResult.AlreadyInProgress(id), starter.startFree("Séance libre"))
+        assertEquals(StartWorkoutResult.AlreadyInProgress(id), StartWorkoutUseCase(db, db.programDao(), db.workoutDao(), TestDb.settings())(p.sessionId))
+
+        // Exercices choisis en séance, séries et repos réglés à la main.
+        val squat = adder()(id, p.squat)!!
+        val row = adder()(id, p.row)!!
+        val first = repo.getWorkout(id)!!.exercises.first { it.exerciseLog.id == squat }.sortedSets.single()
+        repo.updateSet(first.copy(actualWeightKg = 70.0, actualReps = 10, restOverrideSec = 150))
+        repo.addExtraSet(squat)
+        val squatSets = repo.getWorkout(id)!!.exercises.first { it.exerciseLog.id == squat }.sortedSets
+        assertEquals(2, squatSets.size)
+        assertTrue(squatSets.all { it.actualWeightKg == 70.0 && it.effectiveRestSec == 150 })
+        assertEquals(listOf("Squat", "Rowing"), repo.getWorkout(id)!!.sortedExercises.map { it.exerciseLog.exerciseNameSnapshot })
+        // Un exercice pas encore commencé se retire.
+        assertTrue(repo.removeAddedExercise(row))
+        squatSets.forEach { repo.updateSet(it.copy(completed = true, completedAt = 2_000_000L)) }
+        repo.finish(id, WorkoutStatus.COMPLETED, endedAt = 3_000_000L)
+
+        val done = repo.getWorkout(id)!!
+        assertEquals(WorkoutStatus.COMPLETED, done.workout.status)
+        assertEquals(2, done.exercises.single().sets.count { it.completed })
+        // Aucun entraînement créé ni modifié.
+        assertEquals(before, planTables.associateWith(::count))
+        // La séance libre compte dans l'historique de l'exercice (valeurs de départ suivantes).
+        val next = start(p.sessionId, now = 10_000_000L)
+        val again = adder()(next, p.squat)
+        assertNotNull(again)
+        val prefill = repo.getWorkout(next)!!.exercises.first { it.exerciseLog.id == again }.sortedSets.single()
+        assertEquals(70.0, prefill.actualWeightKg!!, 0.0)
+    }
 }

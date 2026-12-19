@@ -160,7 +160,9 @@ fun NoulezApp(hasIncomingFile: Boolean = false, openWorkoutId: Long? = null, onW
                 composable<ExerciseDetailRoute> { ExerciseDetailScreen(onBack = { nav.popBackStack() }) }
                 composable<ActiveWorkoutRoute> { entry ->
                     ActiveWorkoutScreen(
-                        onBack = { nav.popBackStack() },
+                        // Retire cet écran précisément (et non « le dernier écran ») : un double appel,
+                        // p. ex. séance libre vide supprimée, ne peut pas fermer l'accueil.
+                        onBack = { nav.popBackStack(entry.destination.id, inclusive = true) },
                         onFinished = { id ->
                             nav.navigate(WorkoutSummaryRoute(id)) { popUpTo(entry.destination.id) { inclusive = true } }
                         },

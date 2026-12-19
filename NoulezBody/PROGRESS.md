@@ -171,6 +171,32 @@ Hypothèses propres à cette évolution :
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
 
+### Évolution 1.6.0 — séance libre ; correction du plantage des statistiques
+
+Demandes : « démarrer une séance libre, c'est-à-dire non liée à un entraînement. L'utilisateur
+choisit ses exercices, encode ses séries, repos… en cours de séance » ; « dans statistiques quand
+je sélectionne par semaine puis par mois, ça fait planter l'application ».
+
+| Demande | Réalisation | Test |
+|---|---|---|
+| Démarrer une séance libre | Bouton « Séance libre » sur l'accueil ; `StartWorkoutUseCase.startFree` crée une séance sans entraînement (`programId` et `sessionId` vides) et sans exercice ; une seule séance en cours à la fois (reprise sinon) | `WorkoutFeaturesUiTest.seanceLibre`, `WorkoutSessionTest` |
+| Choisir ses exercices en séance | Écran d'accueil de la séance vide avec « Ajouter un exercice » ; ensuite mêmes outils qu'en 1.5.0 (puce et menu ⋮) | Test UI (2 exercices choisis) |
+| Encoder séries et repos en séance | « Ajouter une série », steppers, repos par série, suppression d'une série en trop, retrait d'un exercice non commencé | Test UI (série ajoutée, repos +15 s appliqué au minuteur) ; `WorkoutSessionTest` |
+| Non liée à un entraînement | Aucune écriture dans `programs`, `training_sessions`, `session_exercises`, `planned_sets` | Comptage des tables avant / après (test UI et test de données) |
+| Plantage Statistiques semaine → mois | Cause reproduite : exception Vico « `CartesianValueFormatter.format` returned a blank string » (libellés mensuels lus alors que le graphique contenait encore les barres hebdomadaires). Correctif : libellés stockés dans le modèle du graphique avec les valeurs (`ExtraStore`) ; libellé jamais vide | `StatsUiTest` (échouait avant correctif, passe après) : semaine ↔ mois sur les 5 périodes |
+| Sans perte de données | Aucune migration (colonnes déjà nullables) ; versionCode 7, même clé | Suite complète |
+
+Hypothèses propres à cette évolution :
+1. **Nom** de la séance : « Séance libre » (historique, accueil, notification).
+2. **Point de départ** : bouton sur l'accueil, visible quand aucune séance n'est en cours (avec ou
+   sans entraînement actif).
+3. **Séance vide** : terminée ou abandonnée sans aucun exercice, elle est supprimée au lieu d'être
+   enregistrée (rien à conserver). Avec au moins un exercice, comportement normal.
+4. En séance libre, le badge « Ajouté pendant la séance » n'est pas affiché (tous les exercices le
+   sont).
+5. Pas de suggestion de progression ni de comparaison « séance précédente » au niveau de la séance
+   (aucun plan de référence) ; la comparaison par exercice (« Dernière fois ») reste affichée.
+
 ### Évolution 1.5.0 — ajout d'un exercice en cours de séance
 
 Demande : « possible d'ajouter un exercice en cours de séance (cela ne modifie pas l'entraînement
@@ -198,7 +224,8 @@ Hypothèses propres à cette évolution :
 4. Un même exercice peut être ajouté plusieurs fois, y compris s'il figure déjà dans la séance.
 5. Repère « exercice ajouté » : `sessionExerciseId` vide. Les séances démarrées depuis un
    entraînement ont toujours ce champ rempli (vérifié dans `StartWorkoutUseCase`) ; il n'existe pas
-   d'autre mode de démarrage.
+   d'autre mode de démarrage (en 1.6.0, la séance libre n'a aucun exercice prévu : tous ses
+   exercices ont ce champ vide).
 
 ### Évolution 1.4.0 — vidéo YouTube par fiche
 

@@ -117,6 +117,11 @@
     <string name="home_no_records">Vos records apparaîtront ici.</string>
     <string name="home_since_previous">depuis la mesure précédente</string>
     <string name="home_see_history">Voir l\'historique</string>
+    <string name="home_free_workout">Séance libre</string>
+    <string name="free_workout_name">Séance libre</string>
+    <string name="free_workout_empty_title">Séance libre</string>
+    <string name="free_workout_empty_body">Choisissez un premier exercice, puis ajoutez vos séries et réglez charge, répétitions et repos au fil de la séance. Aucun entraînement n\'est créé ni modifié.</string>
+    <string name="free_workout_finish_empty_body">Aucun exercice n\'a été ajouté : la séance ne sera pas enregistrée.</string>
     <string name="home_streak">Semaines d\'affilée</string>
 
     <!-- Entraînements -->

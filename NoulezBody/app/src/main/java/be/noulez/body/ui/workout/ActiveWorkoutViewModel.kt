@@ -352,6 +352,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun finish() = write {
         dialog.value = null
         stopChrono()
+        if (discardIfEmpty()) return@write
         timer.stop(recordRest = true)
         // La navigation suit le statut en base (source unique de vérité).
         workoutRepository.finish(workoutId, WorkoutStatus.COMPLETED)
@@ -360,8 +361,21 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun abandon() = write {
         dialog.value = null
         chrono.value = null
+        if (discardIfEmpty()) return@write
         timer.stop(recordRest = false)
         workoutRepository.finish(workoutId, WorkoutStatus.ABANDONED)
+    }
+
+    /**
+     * Séance sans aucun exercice (séance libre à laquelle rien n'a été ajouté) : rien à enregistrer,
+     * elle est supprimée au lieu d'apparaître dans l'historique. L'écran se ferme (séance introuvable).
+     */
+    private suspend fun discardIfEmpty(): Boolean {
+        val w = workoutRepository.getWorkout(workoutId) ?: return false
+        if (w.exercises.isNotEmpty()) return false
+        timer.stop(recordRest = false)
+        workoutRepository.deleteWorkout(workoutId)
+        return true
     }
 
     companion object {

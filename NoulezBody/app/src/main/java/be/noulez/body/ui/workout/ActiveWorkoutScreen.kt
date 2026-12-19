@@ -89,6 +89,7 @@ import be.noulez.body.domain.model.allowsAddedLoad
 import be.noulez.body.domain.progression.ReasonCodec
 import be.noulez.body.ui.components.Badge
 import be.noulez.body.ui.components.ConfirmDialog
+import be.noulez.body.ui.components.EmptyState
 import be.noulez.body.ui.components.MessageEffect
 import be.noulez.body.ui.components.NoulezTopBar
 import be.noulez.body.ui.components.NumberInputDialog
@@ -233,7 +234,7 @@ fun ActiveWorkoutScreen(
         },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
-        if (workout == null || exercises.isEmpty()) return@Scaffold
+        if (workout == null) return@Scaffold
         Column(Modifier.padding(padding).fillMaxSize()) {
             WorkoutControlBar(
                 elapsed = f.elapsed(workout.workout.activeDurationMs(nowMs)),
@@ -249,6 +250,18 @@ fun ActiveWorkoutScreen(
                     onResume = viewModel::resume,
                     onFinish = { viewModel.openDialog(WorkoutDialog.Finish) },
                     onAbandon = { viewModel.openDialog(WorkoutDialog.Abandon) },
+                )
+                return@Column
+            }
+            if (exercises.isEmpty()) {
+                // Séance libre qui démarre (1.6.0) : l'utilisateur choisit son premier exercice.
+                EmptyState(
+                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    title = stringResource(R.string.free_workout_empty_title),
+                    body = stringResource(R.string.free_workout_empty_body),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    actionLabel = stringResource(R.string.workout_add_exercise),
+                    onAction = { viewModel.openDialog(WorkoutDialog.AddExercise) },
                 )
                 return@Column
             }
@@ -453,7 +466,8 @@ private fun ExercisePage(
                     )
                 }
                 if (log.exerciseLog.skipped) Badge(stringResource(R.string.workout_skipped))
-                if (added) {
+                // En séance libre, tous les exercices sont ajoutés : le badge n'apporte rien.
+                if (added && state.workout?.workout?.isFree != true) {
                     Badge(stringResource(R.string.workout_added_badge))
                     Text(
                         stringResource(R.string.workout_added_hint), style = MaterialTheme.typography.bodySmall,
@@ -610,7 +624,10 @@ private fun WorkoutDialogs(state: ActiveWorkoutState, viewModel: ActiveWorkoutVi
             onConfirm = viewModel::reorder,
         )
         WorkoutDialog.Finish -> ConfirmDialog(
-            title = stringResource(R.string.workout_finish_title), body = stringResource(R.string.workout_finish_body),
+            title = stringResource(R.string.workout_finish_title),
+            body = stringResource(
+                if (state.workout?.exercises.isNullOrEmpty()) R.string.free_workout_finish_empty_body else R.string.workout_finish_body,
+            ),
             confirmLabel = stringResource(R.string.workout_finish), onConfirm = viewModel::finish, onDismiss = dismiss,
         )
         WorkoutDialog.Abandon -> ConfirmDialog(
