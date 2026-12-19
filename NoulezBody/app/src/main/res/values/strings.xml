@@ -306,7 +306,6 @@
     <string name="workout_target_line">Cible %1$s</string>
     <string name="workout_add_set">Ajouter une série</string>
     <string name="workout_add_exercise">Ajouter un exercice</string>
-    <string name="workout_exercise_added">Exercice ajouté à cette séance. Ajoutez vos séries et réglez le repos.</string>
     <string name="workout_add_exercise_impossible">Impossible d\'ajouter l\'exercice : la séance n\'est plus en cours.</string>
     <string name="workout_added_badge">Ajouté pendant la séance</string>
     <string name="workout_added_hint">Pour cette séance seulement : l\'entraînement n\'est pas modifié. Ajoutez les séries avec « Ajouter une série » et réglez charge, répétitions et repos sur chaque série.</string>

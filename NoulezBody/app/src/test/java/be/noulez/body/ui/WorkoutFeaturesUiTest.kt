@@ -328,13 +328,19 @@ class WorkoutFeaturesUiTest {
         screenshot("29-exercice-ajoute")
 
         // Séries ajoutées à la main, puis une en trop supprimée.
-        repeat(2) { click(str(R.string.workout_add_set)) }
-        waitUntil("3-series") { workout().sortedExercises.last().sets.size == 3 }
+        // Liste paresseuse : on fait défiler jusqu'au bouton avant de cliquer.
+        repeat(2) { i ->
+            scrollExerciseTo(hasText(str(R.string.workout_add_set)))
+            click(str(R.string.workout_add_set))
+            waitUntil("serie-${i + 2}") { workout().sortedExercises.last().sets.size == i + 2 }
+        }
+        scrollExerciseTo(hasText(str(R.string.workout_delete_set)))
         click(str(R.string.workout_delete_set))
         waitUntil("2-series") { workout().sortedExercises.last().sets.size == 2 }
 
         // Repos de la première série réglé à la main : 60 s → 75 s, utilisé après validation.
         val increase = str(R.string.action_increase) + " " + str(R.string.workout_rest_after_set)
+        scrollExerciseTo(hasContentDescription(increase))
         compose.onAllNodes(hasContentDescription(increase)).onFirst().performScrollTo().performClick()
         val firstId = workout().sortedExercises.last().sortedSets.first().id
         waitUntil("repos-ajoute") { runBlocking { db.workoutDao().getSetLog(firstId)!!.effectiveRestSec } == 75 }

@@ -290,11 +290,10 @@ class ActiveWorkoutViewModel @Inject constructor(
     fun addExercise(exerciseId: Long) = write {
         dialog.value = null
         val logId = addExerciseToWorkout(workoutId, exerciseId)
+        // Pas de message de confirmation : il masquerait « Ajouter une série » ; l'exercice affiché
+        // porte le badge « Ajouté pendant la séance ».
         if (logId == null) message(R.string.workout_add_exercise_impossible)
-        else {
-            message(R.string.workout_exercise_added)
-            events.send(WorkoutEvent.GoToExercise(logId))
-        }
+        else events.send(WorkoutEvent.GoToExercise(logId))
     }
 
     /** Retire un exercice ajouté pendant la séance (aucune série validée). */
