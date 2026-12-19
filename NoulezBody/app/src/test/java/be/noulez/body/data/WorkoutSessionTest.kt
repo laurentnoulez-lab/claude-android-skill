@@ -16,10 +16,12 @@ import be.noulez.body.domain.calc.Trend
 import be.noulez.body.domain.model.Equipment
 import be.noulez.body.domain.model.MuscleGroup
 import be.noulez.body.domain.model.WorkoutStatus
+import be.noulez.body.domain.usecase.AddExerciseToWorkoutUseCase
 import be.noulez.body.domain.usecase.ReplaceExerciseUseCase
 import be.noulez.body.domain.usecase.StartWorkoutResult
 import be.noulez.body.domain.usecase.StartWorkoutUseCase
 import be.noulez.body.timer.RestTimerManager
+import be.noulez.body.ui.workout.isAddedDuringWorkout
 import be.noulez.body.ui.workout.nextExerciseToDo
 import be.noulez.body.ui.workout.resumeExerciseId
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +31,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -201,5 +204,80 @@ class WorkoutSessionTest {
         assertFalse("Série manquante : objectif non atteint", t.objectiveMet)
         assertTrue(ProgressComparator.exercise(listOf(r(80.0, 8)), listOf(r(80.0, 8)), false)!!.objectiveMet)
         assertNull(ProgressComparator.exercise(listOf(r(80.0, 8)), emptyList(), false))
+    }
+
+    // --- 1.5.0 : exercice ajouté pendant la séance ---------------------------------------------
+
+    private fun adder() = AddExerciseToWorkoutUseCase(db, db.exerciseDao(), db.workoutDao(), TestDb.settings())
+
+    @Test fun `ajout d'un exercice en seance sans modifier l'entrainement`() = runTest {
+        val p = plan()
+        val plannedBefore = db.programDao().getSessionExercises(p.sessionId).map { it.sessionExercise to it.sortedSets }
+        val id = start(p.sessionId)
+        val logId = adder()(id, p.row)
+        assertNotNull(logId)
+        val w = repo.getWorkout(id)!!
+        // À la fin de la séance, marqué comme ajouté, une seule série à compléter.
+        assertEquals(listOf("Squat", "Développé couché", "Rowing"), w.sortedExercises.map { it.exerciseLog.exerciseNameSnapshot })
+        val added = w.sortedExercises.last()
+        assertEquals(logId, added.exerciseLog.id)
+        assertTrue(added.isAddedDuringWorkout)
+        assertFalse(w.sortedExercises.first().isAddedDuringWorkout)
+        val first = added.sortedSets.single()
+        assertNull(first.actualWeightKg) // jamais réalisé : charge à saisir
+        assertEquals(AddExerciseToWorkoutUseCase.DEFAULT_REPS, first.actualReps)
+        assertEquals(60, first.effectiveRestSec)
+        assertFalse(first.isProgressed || first.completed)
+        // L'entraînement est strictement inchangé.
+        assertEquals(plannedBefore, db.programDao().getSessionExercises(p.sessionId).map { it.sessionExercise to it.sortedSets })
+
+        // Séries et repos ajoutés à la main.
+        repo.updateSet(first.copy(actualWeightKg = 50.0, actualReps = 12, restOverrideSec = 90))
+        repo.addExtraSet(logId!!)
+        repo.addExtraSet(logId)
+        val sets = repo.getWorkout(id)!!.exercises.first { it.exerciseLog.id == logId }.sortedSets
+        assertEquals(3, sets.size)
+        assertTrue(sets.all { it.actualWeightKg == 50.0 && it.actualReps == 12 && it.effectiveRestSec == 90 })
+        // Une série en trop se supprime ; la dernière restante, jamais.
+        assertTrue(repo.deletePendingSet(sets[2].id))
+        assertTrue(repo.deletePendingSet(sets[1].id))
+        assertFalse(repo.deletePendingSet(sets[0].id))
+        // L'exercice ajouté fait partie de la suite de la séance.
+        val ordered = repo.getWorkout(id)!!.sortedExercises
+        assertEquals(logId, nextExerciseToDo(ordered, 1)?.exerciseLog?.id)
+
+        // Séance terminée : la séance suivante du même entraînement ne contient pas l'exercice ajouté.
+        repo.updateSet(repo.getSet(sets[0].id)!!.copy(completed = true, completedAt = 2_000_000L))
+        repo.finish(id, WorkoutStatus.COMPLETED, endedAt = 3_000_000L)
+        val next = start(p.sessionId, now = 10_000_000L)
+        assertEquals(listOf("Squat", "Développé couché"), repo.getWorkout(next)!!.sortedExercises.map { it.exerciseLog.exerciseNameSnapshot })
+
+        // Ajouté à nouveau : départ sur la dernière série réalisée (50 kg × 12).
+        val again = adder()(next, p.row)!!
+        val prefilled = repo.getWorkout(next)!!.exercises.first { it.exerciseLog.id == again }.sortedSets.single()
+        assertEquals(50.0, prefilled.actualWeightKg!!, 0.0)
+        assertEquals(12, prefilled.actualReps)
+    }
+
+    @Test fun `seul un exercice ajoute et non commence peut etre retire`() = runTest {
+        val p = plan()
+        val id = start(p.sessionId)
+        val planned = repo.getWorkout(id)!!.sortedExercises.first()
+        assertFalse(repo.removeAddedExercise(planned.exerciseLog.id)) // exercice du plan : jamais retiré
+        val logId = adder()(id, p.row)!!
+        repo.setCurrentExercise(id, logId)
+        val set = repo.getWorkout(id)!!.exercises.first { it.exerciseLog.id == logId }.sortedSets.single()
+        repo.updateSet(set.copy(completed = true, completedAt = 1L))
+        assertFalse(repo.removeAddedExercise(logId)) // série validée : conservé
+        repo.updateSet(set.copy(completed = false, completedAt = null))
+        assertTrue(repo.removeAddedExercise(logId))
+        val w = repo.getWorkout(id)!!
+        assertEquals(listOf(0, 1), w.sortedExercises.map { it.exerciseLog.position })
+        assertNull(w.workout.currentExerciseLogId)
+        assertNull(db.workoutDao().getSetLog(set.id)) // séries supprimées avec l'exercice
+
+        // Séance terminée : plus d'ajout possible.
+        repo.finish(id, WorkoutStatus.COMPLETED)
+        assertNull(adder()(id, p.row))
     }
 }

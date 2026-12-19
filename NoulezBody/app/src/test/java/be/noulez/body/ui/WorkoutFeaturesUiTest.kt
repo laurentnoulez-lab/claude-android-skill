@@ -60,7 +60,8 @@ import javax.inject.Inject
 /**
  * Séance en cours, de bout en bout (1.2.0) : libellé « Ensuite », dernière séance par série, repos
  * adapté, repos entre exercices = dernière série, minuteur qui continue hors de l'écran, pause /
- * reprise, retour sur l'exercice courant, muet, changement d'ordre, remplacement, objectif.
+ * reprise, retour sur l'exercice courant, muet, changement d'ordre, remplacement, objectif ;
+ * ajout d'un exercice en cours de séance (1.5.0).
  */
 @OptIn(ExperimentalTestApi::class)
 @HiltAndroidTest
@@ -303,5 +304,54 @@ class WorkoutFeaturesUiTest {
         assertEquals(WorkoutStatus.COMPLETED, done.status)
         assertNull(done.pausedAt)
         assertFalse(timer.state.value.running)
+    }
+
+    /**
+     * 1.5.0 : ajout d'un exercice en cours de séance (l'entraînement n'est pas modifié), puis
+     * séries et repos ajoutés à la main.
+     */
+    @Test
+    fun ajoutExerciceEnSeance() {
+        openWorkoutFromHome()
+        waitText(str(R.string.workout_exercise_of, 1, 2))
+        click(str(R.string.workout_add_exercise))
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("Fentes")
+        waitFor(hasText(EX_C) and hasAnyAncestor(isDialog()), "picker-ajout")
+        dialogNode(hasText(EX_C)).performClick()
+        waitUntil("ajout") { workout().sortedExercises.map { it.exerciseLog.exerciseNameSnapshot } == listOf(EX_A, EX_B, EX_C) }
+        // L'écran passe sur l'exercice ajouté, signalé comme tel, avec une série à compléter.
+        waitText(str(R.string.workout_exercise_of, 3, 3))
+        waitText(str(R.string.workout_added_badge))
+        val added = workout().sortedExercises.last()
+        assertNull(added.exerciseLog.sessionExerciseId)
+        assertEquals(1, added.sets.size)
+        screenshot("29-exercice-ajoute")
+
+        // Séries ajoutées à la main, puis une en trop supprimée.
+        repeat(2) { click(str(R.string.workout_add_set)) }
+        waitUntil("3-series") { workout().sortedExercises.last().sets.size == 3 }
+        click(str(R.string.workout_delete_set))
+        waitUntil("2-series") { workout().sortedExercises.last().sets.size == 2 }
+
+        // Repos de la première série réglé à la main : 60 s → 75 s, utilisé après validation.
+        val increase = str(R.string.action_increase) + " " + str(R.string.workout_rest_after_set)
+        compose.onAllNodes(hasContentDescription(increase)).onFirst().performScrollTo().performClick()
+        val firstId = workout().sortedExercises.last().sortedSets.first().id
+        waitUntil("repos-ajoute") { runBlocking { db.workoutDao().getSetLog(firstId)!!.effectiveRestSec } == 75 }
+        screenshot("30-exercice-ajoute-series")
+        click(str(R.string.workout_set_done))
+        waitUntil("repos-75-ajoute") { timer.state.value.running && timer.state.value.totalSec == 75 }
+
+        // L'entraînement n'a pas changé : toujours deux exercices prévus.
+        val plan = runBlocking { db.programDao().getSessionExercises(workout().workout.sessionId!!) }
+        assertEquals(listOf(EX_A, EX_B), plan.sortedBy { it.sessionExercise.position }.map { it.exercise.name })
+
+        click(str(R.string.workout_rest_skip))
+        waitUntil("repos-passe-ajout") { !timer.state.value.running }
+        click(str(R.string.workout_finish))
+        dialogNode(hasText(str(R.string.workout_finish))).performClick()
+        waitText(str(R.string.summary_well_done))
+        assertEquals(WorkoutStatus.COMPLETED, workout().workout.status)
+        assertTrue(workout().sortedExercises.last().sets.any { it.completed })
     }
 }

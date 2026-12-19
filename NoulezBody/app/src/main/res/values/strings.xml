@@ -305,6 +305,16 @@
     <string name="workout_duration">Durée</string>
     <string name="workout_target_line">Cible %1$s</string>
     <string name="workout_add_set">Ajouter une série</string>
+    <string name="workout_add_exercise">Ajouter un exercice</string>
+    <string name="workout_exercise_added">Exercice ajouté à cette séance. Ajoutez vos séries et réglez le repos.</string>
+    <string name="workout_add_exercise_impossible">Impossible d\'ajouter l\'exercice : la séance n\'est plus en cours.</string>
+    <string name="workout_added_badge">Ajouté pendant la séance</string>
+    <string name="workout_added_hint">Pour cette séance seulement : l\'entraînement n\'est pas modifié. Ajoutez les séries avec « Ajouter une série » et réglez charge, répétitions et repos sur chaque série.</string>
+    <string name="workout_delete_set">Supprimer</string>
+    <string name="workout_remove_exercise">Retirer de la séance</string>
+    <string name="workout_remove_exercise_title">Retirer l\'exercice ?</string>
+    <string name="workout_remove_exercise_body">« %1$s » a été ajouté pendant la séance et aucune série n\'est validée : il sera retiré de cette séance. L\'entraînement n\'est pas concerné.</string>
+    <string name="workout_remove_exercise_impossible">Seul un exercice ajouté pendant la séance, sans série validée, peut être retiré.</string>
     <string name="workout_skip_exercise">Sauter l\'exercice</string>
     <string name="workout_unskip_exercise">Ne plus sauter</string>
     <string name="workout_skipped">Exercice sauté</string>

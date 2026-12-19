@@ -134,6 +134,8 @@ fun SetCard(
     onToggle: () -> Unit,
     onChronoStart: () -> Unit,
     onChronoStop: () -> Unit,
+    /** Suppression d'une série non validée (null : non proposée). */
+    onDelete: (() -> Unit)? = null,
 ) {
     val s = ui.set
     val extra = LocalExtraColors.current
@@ -244,6 +246,11 @@ fun SetCard(
                 ) {
                     TextButton(onClick = { onEdit(SetValueField.RPE) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.workout_rpe_short), maxLines = 1)
+                    }
+                    if (onDelete != null) {
+                        TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.workout_delete_set), maxLines = 1)
+                        }
                     }
                     Spacer(Modifier.weight(1f))
                     Button(

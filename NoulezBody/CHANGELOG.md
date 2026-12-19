@@ -2,6 +2,31 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.5.0 — 19/12/2026
+
+Mise à jour à installer par-dessus la 1.4.0 : toutes les données sont conservées (aucune
+modification de la structure de la base de données ; même clé de signature).
+
+### Ajouté
+- **Ajouter un exercice pendant la séance** : bouton « Ajouter un exercice » sur la page de
+  chaque exercice (et dans le menu ⋮ de la séance), choix dans le registre (recherche, filtres).
+  L'exercice est placé **à la fin de la séance** et affiché aussitôt, marqué « Ajouté pendant la
+  séance ». **L'entraînement n'est pas modifié** : la prochaine séance du même entraînement ne le
+  contient pas.
+- L'exercice ajouté démarre avec **une série** : charge et répétitions (ou durée) de la dernière
+  série réalisée sur cet exercice, sinon 10 répétitions (30 s pour un exercice en durée) et charge à
+  saisir ; repos par défaut des réglages. On complète ensuite à la main : « Ajouter une série »
+  (copie de la précédente), steppers de charge / répétitions / durée et **repos de chaque série**.
+- **Supprimer une série non validée** d'un exercice ajouté (une série en trop) ; il en reste
+  toujours au moins une.
+- **Retirer de la séance** (menu ⋮ de l'exercice) un exercice ajouté par erreur, tant qu'aucune de
+  ses séries n'est validée. Les exercices prévus par l'entraînement ne peuvent pas être retirés
+  (« Passer l'exercice » reste disponible).
+
+### Inchangé
+- Les séries validées d'un exercice ajouté comptent comme les autres : historique, statistiques,
+  records, et « Dernière fois » lors du prochain ajout ou de la prochaine séance qui le prévoit.
+
 ## 1.4.0 — 13/12/2026
 
 Mise à jour à installer par-dessus la 1.3.0 : toutes les données sont conservées (aucune

@@ -171,6 +171,35 @@ Hypothèses propres à cette évolution :
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
 
+### Évolution 1.5.0 — ajout d'un exercice en cours de séance
+
+Demande : « possible d'ajouter un exercice en cours de séance (cela ne modifie pas l'entraînement
+en tant que tel) […] il sait ajouter un exercice en cours de séance et ajoute alors ensuite les
+séries et repos manuellement en cours de séance ».
+
+| Demande | Réalisation | Test |
+|---|---|---|
+| Ajouter un exercice en séance | Bouton « Ajouter un exercice » sur chaque page d'exercice + menu ⋮ ; choix dans le registre ; exercice placé en fin de séance et affiché | `WorkoutFeaturesUiTest.ajoutExerciceEnSeance`, `WorkoutSessionTest` |
+| Sans modifier l'entraînement | `AddExerciseToWorkoutUseCase` : n'écrit que dans la séance (`exercise_logs`, `set_logs`), `sessionExerciseId` vide ; aucune écriture dans `session_exercises` / `planned_sets` | `WorkoutSessionTest` (plan identique avant / après, séance suivante sans l'exercice) ; test UI (plan relu) |
+| Séries ajoutées manuellement | Une série de départ ; « Ajouter une série » (existant) ; suppression d'une série non validée en trop | `WorkoutSessionTest`, test UI (3 séries → 2) |
+| Repos réglés manuellement | Stepper « Repos après la série » existant, par série ; repos utilisé par le minuteur | Test UI (75 s réglés → minuteur 75 s) |
+| Sans perte de données | Aucune migration : réutilise la colonne `sessionExerciseId` (déjà nullable) ; versionCode 6, même clé | Suite complète |
+
+Hypothèses propres à cette évolution :
+1. **Position** : l'exercice est ajouté **à la fin** de la séance (cas « du temps en plus ») et
+   affiché aussitôt ; « Changer l'ordre » permet de le placer ailleurs.
+2. **Valeurs de départ** de la série : dernière série de travail réalisée sur cet exercice (charge,
+   répétitions ou durée) ; à défaut 10 répétitions ou 30 s, charge vide ; repos = « repos entre
+   séries » des réglages (60 s par défaut). Pas de suggestion de progression (aucun plan de
+   référence).
+3. **Retrait** possible seulement pour un exercice ajouté sans série validée ; suppression d'une
+   série possible seulement si elle n'est pas validée et qu'il en reste une autre. Les exercices du
+   plan se « passent » mais ne se retirent pas (comportement antérieur inchangé).
+4. Un même exercice peut être ajouté plusieurs fois, y compris s'il figure déjà dans la séance.
+5. Repère « exercice ajouté » : `sessionExerciseId` vide. Les séances démarrées depuis un
+   entraînement ont toujours ce champ rempli (vérifié dans `StartWorkoutUseCase`) ; il n'existe pas
+   d'autre mode de démarrage.
+
 ### Évolution 1.4.0 — vidéo YouTube par fiche
 
 Demande : « Pour chaque fiche, cherche un lien youtube d'une vidéo descriptive de l'exercice et

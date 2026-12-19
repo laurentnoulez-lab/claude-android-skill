@@ -64,6 +64,34 @@ class WorkoutRepository @Inject constructor(
         )
     }
 
+    /**
+     * Supprime une série non validée, à condition qu'il en reste au moins une (sinon rien).
+     * @return vrai si la série a été supprimée.
+     */
+    suspend fun deletePendingSet(setId: Long): Boolean = db.withTransaction {
+        val set = workoutDao.getSetLog(setId)?.takeIf { !it.completed } ?: return@withTransaction false
+        if (workoutDao.getSetLogs(set.exerciseLogId).size <= 1) return@withTransaction false
+        workoutDao.deleteSetLog(set)
+        true
+    }
+
+    /**
+     * Retire de la séance un exercice **ajouté pendant la séance** (sans exercice d'entraînement
+     * d'origine) et dont aucune série n'est validée. Les exercices du plan ne sont jamais retirés.
+     * @return vrai si l'exercice a été retiré.
+     */
+    suspend fun removeAddedExercise(exerciseLogId: Long): Boolean = db.withTransaction {
+        val log = workoutDao.getExerciseLog(exerciseLogId)?.takeIf { it.sessionExerciseId == null } ?: return@withTransaction false
+        if (workoutDao.getSetLogs(log.id).any { it.completed }) return@withTransaction false
+        workoutDao.deleteExerciseLog(log)
+        workoutDao.getWorkoutFull(log.workoutLogId)?.sortedExercises?.forEachIndexed { index, e ->
+            if (e.exerciseLog.position != index) workoutDao.updateExerciseLog(e.exerciseLog.copy(position = index))
+        }
+        workoutDao.getWorkout(log.workoutLogId)?.takeIf { it.currentExerciseLogId == log.id }
+            ?.let { workoutDao.updateWorkout(it.copy(currentExerciseLogId = null)) }
+        true
+    }
+
     /** Termine la séance ; une pause en cours est clôturée (elle reste exclue de la durée). */
     suspend fun finish(workoutId: Long, status: WorkoutStatus, endedAt: Long = System.currentTimeMillis()) {
         workoutDao.getWorkout(workoutId)?.let { workoutDao.updateWorkout(it.closePause(endedAt).copy(status = status, endedAt = endedAt)) }

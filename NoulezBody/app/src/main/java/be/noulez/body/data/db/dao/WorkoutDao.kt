@@ -28,6 +28,9 @@ interface WorkoutDao {
     @Insert
     suspend fun insertExerciseLog(log: ExerciseLogEntity): Long
 
+    @Delete
+    suspend fun deleteExerciseLog(log: ExerciseLogEntity)
+
     @Update
     suspend fun updateExerciseLog(log: ExerciseLogEntity)
 

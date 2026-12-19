@@ -20,6 +20,7 @@ import be.noulez.body.domain.calc.roundTo
 import be.noulez.body.domain.model.AppSettings
 import be.noulez.body.domain.model.MeasureType
 import be.noulez.body.domain.model.WorkoutStatus
+import be.noulez.body.domain.usecase.AddExerciseToWorkoutUseCase
 import be.noulez.body.domain.usecase.ReplaceExerciseUseCase
 import be.noulez.body.timer.RestTimerManager
 import be.noulez.body.timer.RestTimerState
@@ -58,6 +59,10 @@ sealed interface WorkoutDialog {
     data class ExerciseNote(val log: ExerciseLogWithSets) : WorkoutDialog
     data object WorkoutNote : WorkoutDialog
     data class Replace(val log: ExerciseLogWithSets) : WorkoutDialog
+    /** Choix d'un exercice à ajouter à la séance (1.5.0). */
+    data object AddExercise : WorkoutDialog
+    /** Confirmation du retrait d'un exercice ajouté pendant la séance. */
+    data class RemoveExercise(val log: ExerciseLogWithSets) : WorkoutDialog
     data object Reorder : WorkoutDialog
     data object Finish : WorkoutDialog
     data object Abandon : WorkoutDialog
@@ -108,6 +113,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     exerciseRepository: ExerciseRepository,
     private val timer: RestTimerManager,
     private val replaceExercise: ReplaceExerciseUseCase,
+    private val addExerciseToWorkout: AddExerciseToWorkoutUseCase,
     private val settingsRepository: SettingsRepository,
 ) : MessageViewModel() {
     val workoutId = savedStateHandle.toRoute<ActiveWorkoutRoute>().workoutId
@@ -271,6 +277,32 @@ class ActiveWorkoutViewModel @Inject constructor(
     // --- Actions sur l'exercice -------------------------------------------------------------------
     fun addSet(log: ExerciseLogWithSets) = write { workoutRepository.addExtraSet(log.exerciseLog.id) }
 
+    /** Supprime une série non validée (il en reste toujours au moins une). */
+    fun deleteSet(set: SetLogEntity) = write {
+        if (chrono.value?.setId == set.id) chrono.value = null
+        workoutRepository.deletePendingSet(set.id)
+    }
+
+    /**
+     * Ajoute un exercice à la fin de la séance, avec une série à compléter, et l'affiche.
+     * L'entraînement (le plan) n'est pas modifié.
+     */
+    fun addExercise(exerciseId: Long) = write {
+        dialog.value = null
+        val logId = addExerciseToWorkout(workoutId, exerciseId)
+        if (logId == null) message(R.string.workout_add_exercise_impossible)
+        else {
+            message(R.string.workout_exercise_added)
+            events.send(WorkoutEvent.GoToExercise(logId))
+        }
+    }
+
+    /** Retire un exercice ajouté pendant la séance (aucune série validée). */
+    fun removeExercise(log: ExerciseLogWithSets) = write {
+        dialog.value = null
+        if (!workoutRepository.removeAddedExercise(log.exerciseLog.id)) message(R.string.workout_remove_exercise_impossible)
+    }
+
     fun setSkipped(log: ExerciseLogWithSets, skipped: Boolean) = write {
         workoutRepository.getExerciseLog(log.exerciseLog.id)?.let { workoutRepository.updateExerciseLog(it.copy(skipped = skipped)) }
         if (skipped) {
@@ -345,6 +377,9 @@ private fun SetLogEntity.withRest(seconds: Int): SetLogEntity {
     val v = seconds.coerceIn(0, ActiveWorkoutViewModel.MAX_REST_SEC)
     return copy(restOverrideSec = v.takeIf { it != restAfterSetSec })
 }
+
+/** Exercice ajouté pendant la séance (absent de l'entraînement d'origine), 1.5.0. */
+val ExerciseLogWithSets.isAddedDuringWorkout get() = exerciseLog.sessionExerciseId == null
 
 /** Unité de mesure d'un exercice de séance (snapshot, valable même si l'exercice a changé depuis). */
 val ExerciseLogWithSets.isDuration get() = exerciseLog.measureTypeSnapshot == MeasureType.DURATION

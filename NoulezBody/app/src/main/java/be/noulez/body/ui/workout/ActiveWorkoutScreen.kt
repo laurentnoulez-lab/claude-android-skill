@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -198,6 +199,12 @@ fun ActiveWorkoutScreen(
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.workout_menu)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.workout_add_exercise)) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                            enabled = !paused,
+                            onClick = { menu = false; viewModel.openDialog(WorkoutDialog.AddExercise) },
+                        )
                         DropdownMenuItem(text = { Text(stringResource(R.string.workout_reorder)) }, onClick = {
                             menu = false; viewModel.openDialog(WorkoutDialog.Reorder)
                         })
@@ -379,6 +386,7 @@ private fun ExercisePage(
     }
     val canReplace = sets.any { !it.completed }
     val partlyDone = sets.any { it.completed }
+    val added = log.isAddedDuringWorkout
     var menu by remember { mutableStateOf(false) }
 
     if (showGuide && guide != null) ExerciseGuideDialog(guide) { showGuide = false }
@@ -404,6 +412,11 @@ private fun ExercisePage(
                             DropdownMenuItem(text = { Text(stringResource(R.string.workout_exercise_note)) }, onClick = {
                                 menu = false; viewModel.openDialog(WorkoutDialog.ExerciseNote(log))
                             })
+                            if (added && !partlyDone) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.workout_remove_exercise)) }, onClick = {
+                                    menu = false; viewModel.openDialog(WorkoutDialog.RemoveExercise(log))
+                                })
+                            }
                         }
                     }
                 }
@@ -431,8 +444,22 @@ private fun ExercisePage(
                         leadingIcon = { Icon(Icons.Filled.SwapVert, null) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
+                    // Temps ou motivation en plus : exercice ajouté pour cette séance seulement.
+                    AssistChip(
+                        onClick = { viewModel.openDialog(WorkoutDialog.AddExercise) },
+                        label = { Text(stringResource(R.string.workout_add_exercise)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
                 }
                 if (log.exerciseLog.skipped) Badge(stringResource(R.string.workout_skipped))
+                if (added) {
+                    Badge(stringResource(R.string.workout_added_badge))
+                    Text(
+                        stringResource(R.string.workout_added_hint), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 ExerciseContextCard(log, ctx, f, bodyweight, loadAllowed)
                 ReasonCodec.decode(log.exerciseLog.suggestionCode, log.exerciseLog.suggestionSetNumber, log.exerciseLog.suggestionValue)?.let { reason ->
                     Text("→ " + f.reason(reason), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
@@ -474,6 +501,7 @@ private fun ExercisePage(
                 },
                 onChronoStart = { viewModel.startChrono(set) },
                 onChronoStop = viewModel::stopChrono,
+                onDelete = if (added && !set.completed && sets.size > 1) ({ viewModel.deleteSet(set) }) else null,
             )
         }
         item(key = "footer") {
@@ -564,6 +592,17 @@ private fun WorkoutDialogs(state: ActiveWorkoutState, viewModel: ActiveWorkoutVi
             multiSelect = false, onDismiss = dismiss,
             onConfirm = { ids -> ids.firstOrNull()?.let { viewModel.replace(d.log, it) } ?: dismiss() },
             onCreateRequest = null,
+        )
+        WorkoutDialog.AddExercise -> ExercisePickerDialog(
+            exercises = state.exercises.values.filter { !it.archived }.sortedBy { it.name.lowercase() },
+            multiSelect = false, onDismiss = dismiss,
+            onConfirm = { ids -> ids.firstOrNull()?.let { viewModel.addExercise(it) } ?: dismiss() },
+            onCreateRequest = null,
+        )
+        is WorkoutDialog.RemoveExercise -> ConfirmDialog(
+            title = stringResource(R.string.workout_remove_exercise_title),
+            body = stringResource(R.string.workout_remove_exercise_body, d.log.exerciseLog.exerciseNameSnapshot),
+            confirmLabel = stringResource(R.string.workout_remove_exercise), onConfirm = { viewModel.removeExercise(d.log) }, onDismiss = dismiss,
         )
         WorkoutDialog.Reorder -> ReorderDialog(
             exercises = state.workout?.sortedExercises.orEmpty(),
