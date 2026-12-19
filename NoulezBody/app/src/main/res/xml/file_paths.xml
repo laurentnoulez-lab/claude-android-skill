@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seul le dossier temporaire des fichiers d'entraînement partagés est exposé (lecture seule, à la demande). -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

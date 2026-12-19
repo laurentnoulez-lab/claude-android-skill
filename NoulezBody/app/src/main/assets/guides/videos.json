@@ -1,0 +1,700 @@
+{
+  "version": 1,
+  "verifie_le": "2026-12-13",
+  "methode": "Recherche YouTube par nom d'exercice, puis vérification de chaque lien via l'API oEmbed publique de YouTube (vidéo en ligne et intégrable, titre et chaîne relevés). Vidéos non visionnées : choix fondé sur le titre. « exacte » = le titre nomme le même exercice ; « proche » = variante ou exercice voisin.",
+  "videos": [
+    {
+      "id": "01-footing",
+      "url": "https://www.youtube.com/watch?v=sCWCrDwCCVo",
+      "titre": "Apprendre les bases d'une bonne foulée | Running",
+      "chaine": "SIKANA Français",
+      "chaine_url": "https://www.youtube.com/@SikanaFrancais",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "02-saut-a-la-corde",
+      "url": "https://www.youtube.com/watch?v=ahEedkfcsv8",
+      "titre": "TUTO - Comment faire de la corde à sauter ? 👟 | Decathlon",
+      "chaine": "Decathlon FR",
+      "chaine_url": "https://www.youtube.com/@decathlonfrance",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "03-velo",
+      "url": "https://www.youtube.com/watch?v=K1QiMfD4p0o",
+      "titre": "Régler sa POSTURE VÉLO 🚴‍♂️ en 5 ÉTAPES faciles! (6 minutes)",
+      "chaine": "Physiovélo",
+      "chaine_url": "https://www.youtube.com/@physiovelo",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "04-rameur",
+      "url": "https://www.youtube.com/watch?v=GG_z7CnOWMI",
+      "titre": "TECHNIQUE RAMEUR : Les 4 POSITIONS de BASE ! - COMMENT RAMER EFFICACEMENT",
+      "chaine": "Jack Vanbergen",
+      "chaine_url": "https://www.youtube.com/@JacksTeam",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "05-etirement-du-psoas-et-des-ischio-jambiers",
+      "url": "https://www.youtube.com/watch?v=LxGOjSqBbUM",
+      "titre": "Etirements passifs du psoas et des ischio-jambiers",
+      "chaine": "Dr chaduteau philippe",
+      "chaine_url": "https://www.youtube.com/@chaduteauphilippe",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "06-etirement-des-adducteurs-en-fente-laterale",
+      "url": "https://www.youtube.com/watch?v=KxmrFdW7kYE",
+      "titre": "ETIREMENT DES ADDUCTEURS",
+      "chaine": "OSTEO ENTREPRISE",
+      "chaine_url": "https://www.youtube.com/@Osteoentreprise",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "07-etirement-des-fessiers-cheville-sur-le-genou",
+      "url": "https://www.youtube.com/watch?v=BLwQKIO1npE",
+      "titre": "Etirement des muscles fessiers (debout) | NEO FORMA",
+      "chaine": "NEO FORMA",
+      "chaine_url": "https://www.youtube.com/@neoforma480",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "08-etirement-des-abdominaux",
+      "url": "https://www.youtube.com/watch?v=RGYgiC9319o",
+      "titre": "Apprendre la posture du cobra - Bhujangasana | Apprendre le Yoga",
+      "chaine": "SIKANA Français",
+      "chaine_url": "https://www.youtube.com/@SikanaFrancais",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "09-etirement-de-la-hanche-et-du-bas-du-dos",
+      "url": "https://www.youtube.com/watch?v=X7jUfvdm0kA",
+      "titre": "ETIREMENT DU DOS : assis, une jambe tendue, une jambe pliée",
+      "chaine": "KAYOSHI THERAPEUTIQUE",
+      "chaine_url": "https://www.youtube.com/@kayoshitherapeutique1515",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "10-etirement-du-quadriceps",
+      "url": "https://www.youtube.com/watch?v=-OolRms3cGE",
+      "titre": "Etirements quadriceps allongé sur le côté",
+      "chaine": "Fitbody33",
+      "chaine_url": "https://www.youtube.com/@Fitbody33fit",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "11-etirement-de-la-bandelette-ilio-tibiale",
+      "url": "https://www.youtube.com/watch?v=wvZoQ45eDFc",
+      "titre": "EX075 - Exercice : Etirement de la bandelette ilio-tibiale",
+      "chaine": "Logiciel d'aide à la rééducation des patients par la vidéo - 19€/mois",
+      "chaine_url": "https://www.youtube.com/@Foxof-Rehab",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "12-etirement-du-dos-et-de-l-epaule",
+      "url": "https://www.youtube.com/watch?v=mlUh1XQikKM",
+      "titre": "ÉTIREMENT ÉPAULE : Technique Bras Croisé Devant la Poitrine | Libère les Tensions",
+      "chaine": "Gabriel Augusto",
+      "chaine_url": "https://www.youtube.com/@gabriel.augusto21",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "13-etirement-actif-des-ischio-jambiers",
+      "url": "https://www.youtube.com/watch?v=voGeTLSxhl0",
+      "titre": "FITNESS : ETIREMENT - Ischio Jambier allongé",
+      "chaine": "clement | Call ton Coach",
+      "chaine_url": "https://www.youtube.com/@clementbrabant",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "14-squat-classique",
+      "url": "https://www.youtube.com/watch?v=Dr41gZwfTfM",
+      "titre": "Comment faire des SQUATS : Technique de base et erreurs à éviter (squat barre haute et barre basse)",
+      "chaine": "Olymp'Fit",
+      "chaine_url": "https://www.youtube.com/@OlympFit",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "15-squat-barre-devant",
+      "url": "https://www.youtube.com/watch?v=RcriFedPIJs",
+      "titre": "Front Squat Barre : Démonstration du Mouvement (Squat Avant)",
+      "chaine": "Your House Fitness",
+      "chaine_url": "https://www.youtube.com/@Yourhousefitness",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "16-fente-avant",
+      "url": "https://www.youtube.com/watch?v=ngQwoow31KY",
+      "titre": "Comment Faire des Fente Avant",
+      "chaine": "Your House Fitness",
+      "chaine_url": "https://www.youtube.com/@Yourhousefitness",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "17-fente-laterale",
+      "url": "https://www.youtube.com/watch?v=3EvkUQHvFkI",
+      "titre": "Musculation des cuisses - Fentes latérales",
+      "chaine": "Toute la musculation !",
+      "chaine_url": "https://www.youtube.com/@Toutelamusculation",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "18-montee-sur-banc",
+      "url": "https://www.youtube.com/watch?v=sSOz4NMosWA",
+      "titre": "Démonstration du mouvement : Le Step Up Exercise (Montée sur banc)",
+      "chaine": "Your House Fitness",
+      "chaine_url": "https://www.youtube.com/@Yourhousefitness",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "19-squat-sur-une-jambe",
+      "url": "https://www.youtube.com/watch?v=3HCztPN3aSk",
+      "titre": "Exercise Tutorial: Single Leg Box Squat",
+      "chaine": "Travis Tarrant",
+      "chaine_url": "https://www.youtube.com/@UKFH",
+      "langue": "en",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "20-extension-des-pieds",
+      "url": "https://www.youtube.com/watch?v=jevKoGaDpLQ",
+      "titre": "Extension Mollet : Execution, technique, conseils et progression",
+      "chaine": "15-Minute Challenge",
+      "chaine_url": "https://www.youtube.com/@15MinuteChallenge-app",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "21-abduction-de-la-hanche-a-la-poulie-basse",
+      "url": "https://www.youtube.com/watch?v=pGJkF0147fU",
+      "titre": "FESSIERS : Abducteurs à la poulie",
+      "chaine": "TeamSuperPhysique",
+      "chaine_url": "https://www.youtube.com/@teamsuperphysique",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "22-elevation-laterale-de-la-cuisse-au-sol",
+      "url": "https://www.youtube.com/watch?v=3L0eWjVC7M0",
+      "titre": "Side-Lying Clamshell",
+      "chaine": "The BeFit Physio Method",
+      "chaine_url": "https://www.youtube.com/@befittrainingphysiotherapy7978",
+      "langue": "en",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "23-souleve-de-terre-sur-une-jambe",
+      "url": "https://www.youtube.com/watch?v=ImAxzZvn9y0",
+      "titre": "Soulevé de terre à une jambe",
+      "chaine": "ActionSportPhysio",
+      "chaine_url": "https://www.youtube.com/@ActionSportPhysio",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "24-developpe-des-jambes-pointes-exterieures",
+      "url": "https://www.youtube.com/watch?v=3jaschnF1Zw",
+      "titre": "Press cuisses Panatta :  Pieds larges",
+      "chaine": "Éric Favre Gym Casablanca",
+      "chaine_url": "https://www.youtube.com/@ericfavregymcasablanca313",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "25-extension-des-jambes",
+      "url": "https://www.youtube.com/watch?v=axCZk-__AdM",
+      "titre": "Comment bien réaliser le leg extension pour les quadriceps ",
+      "chaine": "Nicolas Loi - Personal Trainer",
+      "chaine_url": "https://www.youtube.com/@Nicolasloibaldi",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "26-flexion-des-jambes-a-la-machine",
+      "url": "https://www.youtube.com/watch?v=jVyjWSIsv9s",
+      "titre": "SÉANCE - Leg curl : musclez vos ischio-jambiers ! 🏋🏽 I Decathlon",
+      "chaine": "Decathlon FR",
+      "chaine_url": "https://www.youtube.com/@decathlonfrance",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "27-chaise",
+      "url": "https://www.youtube.com/watch?v=Zy7EdzA2lQ0",
+      "titre": "TONIFIER SES CUISSES AVEC LA CHAISE AU MUR",
+      "chaine": "A-moov",
+      "chaine_url": "https://www.youtube.com/@Amoovfitness",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "28-pas-de-patineur",
+      "url": "https://www.youtube.com/watch?v=hv_ClyCNr4Q",
+      "titre": "Extension de la hanche à la poulie - fessiers",
+      "chaine": "Janic Lessard Forcier, naturopathe et kinésiologue",
+      "chaine_url": "https://www.youtube.com/@janic.naturopathe.kinesiologue",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "29-flexion-des-hanches-sur-un-ballon",
+      "url": "https://www.youtube.com/watch?v=Hzgjpr6hHhg",
+      "titre": "SUPER exercice ABDOS   GAINAGE genoux poitrine avec swiss ball by Bodytime",
+      "chaine": "Exercices pour obtenir abs 6 zone française",
+      "chaine_url": "https://www.youtube.com/@exercicespourobtenirabs6zo181",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "30-extension-du-buste",
+      "url": "https://www.youtube.com/watch?v=Z8kI6kRAlpg",
+      "titre": "Extension du buste (hyperextension)",
+      "chaine": "P4P Français",
+      "chaine_url": "https://www.youtube.com/@P4Pfrancais",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "31-souleve-de-terre-roumain",
+      "url": "https://www.youtube.com/watch?v=yNuBPfE_44E",
+      "titre": "Soulevé de terre roumain",
+      "chaine": "Fédération Française Haltérophilie - Musculation",
+      "chaine_url": "https://www.youtube.com/@ffhaltero.musculation",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "32-tirage-horizontal-avec-haltere",
+      "url": "https://www.youtube.com/watch?v=VLzDhlGdpS0",
+      "titre": "Musculation du dos : Le rowing haltère à 1 bras",
+      "chaine": "Enzo TV",
+      "chaine_url": "https://www.youtube.com/@EnzoFoukraTV",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "33-tirage-horizontal-a-la-barre",
+      "url": "https://www.youtube.com/watch?v=ogca9EFIOes",
+      "titre": "Tutoriel rowing / tirage à la barre buste penché",
+      "chaine": "Debo hardtrainer",
+      "chaine_url": "https://www.youtube.com/@debohardtrainer4393",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "34-souleve-de-terre",
+      "url": "https://www.youtube.com/watch?v=edX0l92SHZA",
+      "titre": "Soulevé de terre : préparation et technique",
+      "chaine": "Bodyssime Fitness",
+      "chaine_url": "https://www.youtube.com/@BodyssimeFitness",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "35-traction-a-la-barre-fixe",
+      "url": "https://www.youtube.com/watch?v=zvPlgGeeeN0",
+      "titre": "Comment bien faire des tractions ? Technique, erreurs et variantes",
+      "chaine": "FizzUp",
+      "chaine_url": "https://www.youtube.com/@FizzUpCoaching",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "36-traction-couche",
+      "url": "https://www.youtube.com/watch?v=SoQJra2hpMg",
+      "titre": "Comment Faire une Traction Australienne (Row Inversé au Poids du Corps)",
+      "chaine": "Your House Fitness",
+      "chaine_url": "https://www.youtube.com/@Yourhousefitness",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "37-pull-over",
+      "url": "https://www.youtube.com/watch?v=W9iOS5zK-Ag",
+      "titre": "Le pull-over avec haltère",
+      "chaine": "Bébé Musclé",
+      "chaine_url": "https://www.youtube.com/@B%C3%A9b%C3%A9Muscl%C3%A9",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "38-tirage-poitrine-a-la-poulie-haute",
+      "url": "https://www.youtube.com/watch?v=KRBVQD6VXfs",
+      "titre": "Tirage vertical à la poulie 101",
+      "chaine": "Centre sportif de l'UQAM",
+      "chaine_url": "https://www.youtube.com/@LeCentresportifUQAM",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "39-tirage-a-la-poulie-basse",
+      "url": "https://www.youtube.com/watch?v=w2Q7LbkhtLI",
+      "titre": "Tirage Poulie Basse : TECHNIQUE + variantes (faire du tirage dos horizontal correctement)",
+      "chaine": "Olymp'Fit",
+      "chaine_url": "https://www.youtube.com/@OlympFit",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "40-tirage-bras-tendus-a-la-poulie-haute",
+      "url": "https://www.youtube.com/watch?v=a82yaj_i9XI",
+      "titre": "TUTORIEL - Pull over à la poulie haute",
+      "chaine": "RBC WORKOUT",
+      "chaine_url": "https://www.youtube.com/@rbcworkout1567",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "41-abduction-des-bras-a-la-poulie-haute",
+      "url": "https://www.youtube.com/watch?v=oOico76Y70o",
+      "titre": "Double Cable Lat Pulldown - An Exercise to Help Grow Lagging Lats",
+      "chaine": "Jess Howland",
+      "chaine_url": "https://www.youtube.com/@CPTSMASH",
+      "langue": "en",
+      "correspondance": "proche"
+    },
+    {
+      "id": "42-pompes",
+      "url": "https://www.youtube.com/watch?v=50Yr6Mm78u0",
+      "titre": "TUTO - Comment bien faire des pompes ? 💪 | Decathlon",
+      "chaine": "Decathlon FR",
+      "chaine_url": "https://www.youtube.com/@decathlonfrance",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "43-ecarte-en-appui-sur-les-bras",
+      "url": "https://www.youtube.com/watch?v=pxKvc2Lc2lc",
+      "titre": "How To Do A SLIDER PUSH UP FLY | Exercise Demonstration Video and Guide",
+      "chaine": "Live Lean TV Daily Exercises",
+      "chaine_url": "https://www.youtube.com/@LiveLean",
+      "langue": "en",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "44-ecarte-incline",
+      "url": "https://www.youtube.com/watch?v=tu3OANQlv9s",
+      "titre": "Ecartés inclinés avec haltères sur banc (pectoraux)",
+      "chaine": "Corse Coaching",
+      "chaine_url": "https://www.youtube.com/@corsecoaching5102",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "45-developpe-couche",
+      "url": "https://www.youtube.com/watch?v=3SYtuwH_eqQ",
+      "titre": "Développé couché à la barre - prise classique",
+      "chaine": "frmusqle",
+      "chaine_url": "https://www.youtube.com/@frmusqle",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "46-developpe-incline",
+      "url": "https://www.youtube.com/watch?v=4u_cmy1ijDA",
+      "titre": "Musculation des pectoraux - Développé couché incliné barre",
+      "chaine": "Toute la musculation !",
+      "chaine_url": "https://www.youtube.com/@Toutelamusculation",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "47-repulsion-a-la-machine",
+      "url": "https://www.youtube.com/watch?v=O3cZDwi4dj0",
+      "titre": "Triceps/Pecs : Machine à Dips assistée",
+      "chaine": "Heracles Gym XXL Musculation & Coaching",
+      "chaine_url": "https://www.youtube.com/@heraclesgymxxlmusculationc4458",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "48-developpe-a-la-machine-specifique",
+      "url": "https://www.youtube.com/watch?v=tYC_oyQPgbo",
+      "titre": "Pectoraux : Développé assis à la machine convergente",
+      "chaine": "Olivier_ Zylka.Coaching",
+      "chaine_url": "https://www.youtube.com/@ZouzMX",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "49-rotation-laterale-du-bras",
+      "url": "https://www.youtube.com/watch?v=6Wzrj6v8s8U",
+      "titre": "Rotateur externe aux haltères allongé  sur le côté",
+      "chaine": "JEF SPORT",
+      "chaine_url": "https://www.youtube.com/@jefsport7175",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "50-elevation-laterale-buste-penche-en-avant",
+      "url": "https://www.youtube.com/watch?v=mzbY2Vd0Mts",
+      "titre": "Oiseau buste penché avec haltères",
+      "chaine": "Maxime Clergeau - Coach transformations physiques",
+      "chaine_url": "https://www.youtube.com/@maximeclergeau",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "51-tirage-vertical-avec-halteres",
+      "url": "https://www.youtube.com/watch?v=1Sw84D0GAHQ",
+      "titre": "Exercice Musculation de Épaules Tirages Menton Haltères",
+      "chaine": "GanamaxTV",
+      "chaine_url": "https://www.youtube.com/@ganamaxtv",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "52-haussement-d-epaules-avec-halteres",
+      "url": "https://www.youtube.com/watch?v=l7ZiJzPRPZY",
+      "titre": "Comment Faire le Shrug Haltere",
+      "chaine": "Your House Fitness",
+      "chaine_url": "https://www.youtube.com/@Yourhousefitness",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "53-developpe-assis-avec-halteres",
+      "url": "https://www.youtube.com/watch?v=BrS6u7P21EU",
+      "titre": "Exercice de musculation développé épaules haltères",
+      "chaine": "GanamaxTV",
+      "chaine_url": "https://www.youtube.com/@ganamaxtv",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "54-elevation-frontale-avec-halteres",
+      "url": "https://www.youtube.com/watch?v=ovzZOV3qw8o",
+      "titre": "Élévations frontales haltères - Debout prise pronation",
+      "chaine": "GooFiit",
+      "chaine_url": "https://www.youtube.com/@GooFiit",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "55-elevation-antero-laterale-pouce-vers-le-bas",
+      "url": "https://www.youtube.com/watch?v=JU8FTE-iHmU",
+      "titre": "Scapular Plane Elevation (Scaption) | UPMC Sports Medicine",
+      "chaine": "UPMC",
+      "chaine_url": "https://www.youtube.com/@upmc",
+      "langue": "en",
+      "correspondance": "proche"
+    },
+    {
+      "id": "56-elevation-laterale",
+      "url": "https://www.youtube.com/watch?v=Ch3qSipJtIM",
+      "titre": "Élévations latérales aux haltères - Épaules",
+      "chaine": "Cyril-Coach",
+      "chaine_url": "https://www.youtube.com/@cyril-coach6016",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "57-extension-triceps-couche-a-la-barre",
+      "url": "https://www.youtube.com/watch?v=AR6T_tlAEBc",
+      "titre": "Exercice de musculation des triceps : Extension couché à la barre",
+      "chaine": "Fitadium",
+      "chaine_url": "https://www.youtube.com/@fitadium",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "58-repulsion-en-appui-sur-un-banc",
+      "url": "https://www.youtube.com/watch?v=hNAeXXb5IqU",
+      "titre": "TRICEPS : Dips entre deux bancs",
+      "chaine": "TeamSuperPhysique",
+      "chaine_url": "https://www.youtube.com/@teamsuperphysique",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "59-biceps-avec-halteres",
+      "url": "https://www.youtube.com/watch?v=u9gpe8CHfjU",
+      "titre": "Curl biceps avec haltères : la bonne technique",
+      "chaine": "FizzUp",
+      "chaine_url": "https://www.youtube.com/@FizzUpCoaching",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "60-biceps-prise-marteau",
+      "url": "https://www.youtube.com/watch?v=CsZSbMuqDYw",
+      "titre": "Comment faire un Curl Marteau : Technique Correcte pour les Biceps",
+      "chaine": "Your House Fitness",
+      "chaine_url": "https://www.youtube.com/@Yourhousefitness",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "61-flexion-des-poignets-a-la-barre",
+      "url": "https://www.youtube.com/watch?v=LiTd7bBBBRc",
+      "titre": "Musculation avant-bras: Flexion poignets avec barre",
+      "chaine": "P4P Français",
+      "chaine_url": "https://www.youtube.com/@P4Pfrancais",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "62-triceps-buste-penche-en-avant",
+      "url": "https://www.youtube.com/watch?v=16MfFMRp_xE",
+      "titre": "Kickback haltère  - En appui sur banc",
+      "chaine": "GooFiit",
+      "chaine_url": "https://www.youtube.com/@GooFiit",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "63-triceps-a-la-poulie-haute",
+      "url": "https://www.youtube.com/watch?v=chga5H9EPe0",
+      "titre": "Explication : Extension triceps à poulie haute - MUSCULATION",
+      "chaine": "BmD | Train With Me",
+      "chaine_url": "https://www.youtube.com/@bmdcoaching7352",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "64-biceps-a-la-barre",
+      "url": "https://www.youtube.com/watch?v=Jn-EkoW1djI",
+      "titre": "Curl barre debout",
+      "chaine": "Maxime Clergeau - Coach transformations physiques",
+      "chaine_url": "https://www.youtube.com/@maximeclergeau",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "65-transverses-de-l-abdomen",
+      "url": "https://www.youtube.com/watch?v=yUVL_scHalc",
+      "titre": "Exercice de réadaptation: Lombaire / tronc / dos (Renforcement transverse de l'abdomen)",
+      "chaine": "Physio Atlas",
+      "chaine_url": "https://www.youtube.com/@PhysioAtlas",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "66-enroulement-vertebral",
+      "url": "https://www.youtube.com/watch?v=CdDGyI9l0R0",
+      "titre": "TUTO - Travailler ses abdos avec le crunch ! 🏋🏽 | Decathlon",
+      "chaine": "Decathlon FR",
+      "chaine_url": "https://www.youtube.com/@decathlonfrance",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "67-obliques-en-rotation",
+      "url": "https://www.youtube.com/watch?v=OR2ZjWen0Vw",
+      "titre": "La minute Exercice : Le coude genou opposé",
+      "chaine": "Mon défi sport",
+      "chaine_url": "https://www.youtube.com/@mondefisport2593",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "68-flexion-laterale-du-buste-sur-ballon",
+      "url": "https://www.youtube.com/watch?v=MXQ2TaQLmG4",
+      "titre": "Flexion latérales sur ballon suisse - Guide Musculation",
+      "chaine": "GuideMusculation",
+      "chaine_url": "https://www.youtube.com/@GuideMusculation",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "69-abdominaux-a-la-roue",
+      "url": "https://www.youtube.com/watch?v=yJ2Or6zX3LM",
+      "titre": "Roue Abdominale : exercices de progression pour bien faire la roulette pour abdominaux (musculation)",
+      "chaine": "Olymp'Fit",
+      "chaine_url": "https://www.youtube.com/@OlympFit",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "70-releve-de-jambes-suspendu",
+      "url": "https://www.youtube.com/watch?v=pdWxwnby7_0",
+      "titre": "Relevé de genoux suspendu",
+      "chaine": "Maxime Clergeau - Coach transformations physiques",
+      "chaine_url": "https://www.youtube.com/@maximeclergeau",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "71-releve-de-bassin",
+      "url": "https://www.youtube.com/watch?v=M-xyRI1Q6M8",
+      "titre": "Relevé de Bassin",
+      "chaine": "FizzUp",
+      "chaine_url": "https://www.youtube.com/@FizzUpCoaching",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "72-extension-jambe-et-bras-opposes",
+      "url": "https://www.youtube.com/watch?v=ImHR7OJbpUY",
+      "titre": "Superman croisés",
+      "chaine": "Specifik Performance Gatineau",
+      "chaine_url": "https://www.youtube.com/@specifikperformancegatinea3205",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "73-planche",
+      "url": "https://www.youtube.com/watch?v=QHcdvc1WO2g",
+      "titre": "Comment faire le Gainage frontal / planche",
+      "chaine": "Coach Me App",
+      "chaine_url": "https://www.youtube.com/@coachmeapp6734",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "74-planche-laterale",
+      "url": "https://www.youtube.com/watch?v=vUBiKWBnjq0",
+      "titre": "Planche latérale en appui sur le coude",
+      "chaine": "P4P Français",
+      "chaine_url": "https://www.youtube.com/@P4Pfrancais",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "75-planche-laterale-bras-tendus-avec-halteres",
+      "url": "https://www.youtube.com/watch?v=Qc9wwmz7Vzg",
+      "titre": "Pompe en T (3 variantes) : épaules, pectoraux, triceps, gainage et mobilité sans matériel",
+      "chaine": "TeamSuperPhysique",
+      "chaine_url": "https://www.youtube.com/@teamsuperphysique",
+      "langue": "fr",
+      "correspondance": "proche"
+    },
+    {
+      "id": "76-elevation-proprioceptive",
+      "url": "https://www.youtube.com/watch?v=YGU8ONAmjIE",
+      "titre": "How to do a Single Leg Lift and Chop",
+      "chaine": "National Academy of Sports Medicine (NASM)",
+      "chaine_url": "https://www.youtube.com/@NasmOrgPersonalTrainer",
+      "langue": "en",
+      "correspondance": "proche"
+    },
+    {
+      "id": "77-bucheron-a-la-poulie-haute",
+      "url": "https://www.youtube.com/watch?v=3dnnX-KiK3w",
+      "titre": "Cable Machine Wood Chop High to Low",
+      "chaine": "Anthony Mayatt",
+      "chaine_url": "https://www.youtube.com/@breathefitness",
+      "langue": "en",
+      "correspondance": "exacte"
+    }
+  ]
+}
