@@ -39,9 +39,14 @@ de démonstration des fiches s'ouvrent dans YouTube ou le navigateur).
   - **changement d'ordre** des exercices, **remplacement** (même en cours d'exercice), saut, ajout de série ;
   - **ajout d'un exercice** en cours de séance (temps ou motivation en plus), sans modifier
     l'entraînement : séries, charge, répétitions et repos réglés à la main ;
-  - **séance libre** (bouton sur l'accueil) : sans entraînement, exercices, séries et repos
-    choisis au fil de la séance ;
+  - **séance libre** (bouton sur l'accueil ou sur le widget) : sans entraînement, exercices,
+    séries et repos choisis au fil de la séance ;
   - retour automatique sur l'exercice en cours.
+- **Widgets d'écran d'accueil** : « Entraînement » (séances de l'entraînement actif, un appui
+  démarre la séance ; bouton « Séance libre ») et « Statistiques » (mois, semaines d'affilée,
+  total, dernier poids). Ajout : appui long sur l'écran d'accueil du téléphone → Widgets → NoulezBody.
+- **Historique modifiable** : corriger une série, en ajouter une, ajouter ou retirer un exercice,
+  modifier nom, date, heure et durée, supprimer la séance.
 - **Suggestions de progression** (« double progression ») : une seule variable progresse à la
   fois, toujours avec une justification.
 - **Historique** en liste et en calendrier, modifiable après coup.

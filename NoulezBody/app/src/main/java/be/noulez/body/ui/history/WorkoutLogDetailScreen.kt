@@ -3,26 +3,33 @@ package be.noulez.body.ui.history
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,15 +50,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import be.noulez.body.R
+import be.noulez.body.data.db.entity.ExerciseEntity
 import be.noulez.body.data.db.entity.ExerciseLogWithSets
 import be.noulez.body.data.db.entity.SetLogEntity
+import be.noulez.body.data.db.entity.WorkoutLogEntity
 import be.noulez.body.data.db.entity.WorkoutWithExercises
+import be.noulez.body.data.repository.ExerciseRepository
 import be.noulez.body.data.repository.WorkoutRepository
 import be.noulez.body.domain.model.MeasureType
 import be.noulez.body.domain.model.WorkoutStatus
+import be.noulez.body.domain.usecase.AddExerciseToWorkoutUseCase
 import be.noulez.body.domain.usecase.WorkoutSummaryUseCase
 import be.noulez.body.ui.components.Badge
 import be.noulez.body.ui.components.ConfirmDialog
+import be.noulez.body.ui.components.DateField
 import be.noulez.body.ui.components.MessageEffect
 import be.noulez.body.ui.components.MessageViewModel
 import be.noulez.body.ui.components.NoulezTopBar
@@ -58,6 +71,7 @@ import be.noulez.body.ui.components.NumberField
 import be.noulez.body.ui.components.SectionCard
 import be.noulez.body.ui.components.StatTile
 import be.noulez.body.ui.components.StatTileRow
+import be.noulez.body.ui.exercises.ExercisePickerDialog
 import be.noulez.body.ui.format.Formatter
 import be.noulez.body.ui.format.parseDecimal
 import be.noulez.body.ui.format.rememberFormatter
@@ -65,18 +79,31 @@ import be.noulez.body.ui.navigation.WorkoutLogDetailRoute
 import be.noulez.body.ui.programs.CheckRow
 import be.noulez.body.ui.workout.NoteDialog
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+import kotlinx.coroutines.withContext
 
 sealed interface DetailDialog {
     data class EditSet(val set: SetLogEntity, val measure: MeasureType) : DetailDialog
     data object Note : DetailDialog
     data object Delete : DetailDialog
+    /** Nom, date, heure et durée de la séance (1.6.0). */
+    data object EditInfo : DetailDialog
+    /** Exercice oublié à ajouter (1.6.0). */
+    data object AddExercise : DetailDialog
+    /** Confirmation du retrait d'un exercice (1.6.0). */
+    data class DeleteExercise(val log: ExerciseLogWithSets) : DetailDialog
 }
 
 data class WorkoutDetailState(
@@ -84,19 +111,24 @@ data class WorkoutDetailState(
     val workout: WorkoutWithExercises? = null,
     val dialog: DetailDialog? = null,
     val deleted: Boolean = false,
+    val exercises: List<ExerciseEntity> = emptyList(),
 )
 
 @HiltViewModel
 class WorkoutLogDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: WorkoutRepository,
+    exerciseRepository: ExerciseRepository,
+    private val addExerciseToWorkout: AddExerciseToWorkoutUseCase,
 ) : MessageViewModel() {
     private val workoutId = savedStateHandle.toRoute<WorkoutLogDetailRoute>().workoutId
     private val dialog = MutableStateFlow<DetailDialog?>(null)
     private val deleted = MutableStateFlow(false)
 
-    val state: StateFlow<WorkoutDetailState> = combine(repository.observeWorkout(workoutId), dialog, deleted) { w, d, del ->
-        WorkoutDetailState(false, w, d, del)
+    val state: StateFlow<WorkoutDetailState> = combine(
+        repository.observeWorkout(workoutId), dialog, deleted, exerciseRepository.observeExercises(),
+    ) { w, d, del, ex ->
+        WorkoutDetailState(false, w, d, del, ex.filter { !it.archived }.sortedBy { it.name.lowercase() })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutDetailState())
 
     fun openDialog(d: DetailDialog?) { dialog.value = d }
@@ -117,10 +149,34 @@ class WorkoutLogDetailViewModel @Inject constructor(
         state.value.workout?.workout?.let { repository.updateWorkout(it.copy(notes = text.trim())) }
     }
 
+    /** Nom, début (date + heure locales) et durée effective corrigés. */
+    fun saveInfo(name: String, date: LocalDate, hour: Int, minute: Int, durationMin: Int) = viewModelScope.launch {
+        dialog.value = null
+        val start = LocalDateTime.of(date, LocalTime.of(hour, minute)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (repository.updateWorkoutInfo(workoutId, name, start, durationMin * 60_000L)) message(R.string.history_info_saved)
+    }
+
+    /** Série oubliée : copie réalisée de la dernière série, à corriger ensuite. */
+    fun addSet(log: ExerciseLogWithSets) = viewModelScope.launch { repository.addHistorySet(log.exerciseLog.id) }
+
+    fun addExercise(exerciseId: Long) = viewModelScope.launch {
+        dialog.value = null
+        if (addExerciseToWorkout(workoutId, exerciseId, forHistory = true) != null) message(R.string.history_exercise_added)
+    }
+
+    fun deleteExercise(log: ExerciseLogWithSets) = viewModelScope.launch {
+        dialog.value = null
+        if (repository.deleteExerciseFromWorkout(log.exerciseLog.id)) message(R.string.history_exercise_deleted)
+    }
+
+    /**
+     * Supprime la séance PUIS ferme l'écran. Auparavant l'écran se fermait d'abord : la fermeture
+     * annulait le traitement du ViewModel et la suppression pouvait ne jamais être écrite.
+     */
     fun deleteWorkout() = viewModelScope.launch {
         dialog.value = null
+        withContext(NonCancellable) { repository.deleteWorkout(workoutId) }
         deleted.value = true
-        repository.deleteWorkout(workoutId)
     }
 }
 
@@ -135,6 +191,7 @@ fun WorkoutLogDetailScreen(onBack: () -> Unit, viewModel: WorkoutLogDetailViewMo
     Scaffold(
         topBar = {
             NoulezTopBar(state.workout?.workout?.sessionNameSnapshot.orEmpty(), onBack = onBack) {
+                IconButton(onClick = { viewModel.openDialog(DetailDialog.EditInfo) }) { Icon(Icons.Filled.Edit, stringResource(R.string.history_edit_info)) }
                 IconButton(onClick = { viewModel.openDialog(DetailDialog.Note) }) { Icon(Icons.AutoMirrored.Filled.Notes, stringResource(R.string.workout_workout_note)) }
                 IconButton(onClick = { viewModel.openDialog(DetailDialog.Delete) }) { Icon(Icons.Filled.Delete, stringResource(R.string.action_delete)) }
             }
@@ -163,6 +220,16 @@ fun WorkoutLogDetailScreen(onBack: () -> Unit, viewModel: WorkoutLogDetailViewMo
                 }
             }
             items(w.sortedExercises, key = { it.exerciseLog.id }) { ex -> ExerciseBlock(ex, f, viewModel) }
+            item(key = "add-exercise") {
+                OutlinedButton(
+                    onClick = { viewModel.openDialog(DetailDialog.AddExercise) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.workout_add_exercise))
+                }
+            }
         }
     }
 
@@ -173,6 +240,20 @@ fun WorkoutLogDetailScreen(onBack: () -> Unit, viewModel: WorkoutLogDetailViewMo
         DetailDialog.Delete -> ConfirmDialog(
             title = stringResource(R.string.history_delete_title), body = stringResource(R.string.history_delete_body),
             confirmLabel = stringResource(R.string.action_delete), onConfirm = viewModel::deleteWorkout, onDismiss = { viewModel.openDialog(null) },
+        )
+        DetailDialog.EditInfo -> state.workout?.workout?.let { w ->
+            EditWorkoutInfoDialog(w, onDismiss = { viewModel.openDialog(null) }, onSave = viewModel::saveInfo)
+        }
+        DetailDialog.AddExercise -> ExercisePickerDialog(
+            exercises = state.exercises, multiSelect = false, onDismiss = { viewModel.openDialog(null) },
+            onConfirm = { ids -> ids.firstOrNull()?.let { viewModel.addExercise(it) } ?: viewModel.openDialog(null) },
+            onCreateRequest = null,
+        )
+        is DetailDialog.DeleteExercise -> ConfirmDialog(
+            title = stringResource(R.string.history_delete_exercise_title),
+            body = stringResource(R.string.history_delete_exercise_body, d.log.exerciseLog.exerciseNameSnapshot),
+            confirmLabel = stringResource(R.string.action_delete), onConfirm = { viewModel.deleteExercise(d.log) },
+            onDismiss = { viewModel.openDialog(null) },
         )
     }
 }
@@ -197,8 +278,63 @@ private fun ExerciseBlock(ex: ExerciseLogWithSets, f: Formatter, viewModel: Work
             }
         }
         if (ex.exerciseLog.notes.isNotBlank()) Text(ex.exerciseLog.notes, style = MaterialTheme.typography.bodySmall)
+        // Corrections : série oubliée, exercice saisi par erreur (1.6.0).
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ex.sets.isNotEmpty()) {
+                TextButton(onClick = { viewModel.addSet(ex) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.workout_add_set))
+                }
+            }
+            TextButton(onClick = { viewModel.openDialog(DetailDialog.DeleteExercise(ex)) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.history_delete_exercise))
+            }
+        }
     }
 }
+
+/** Nom, date, heure de début et durée d'une séance de l'historique (1.6.0). */
+@Composable
+private fun EditWorkoutInfoDialog(
+    workout: WorkoutLogEntity,
+    onDismiss: () -> Unit,
+    onSave: (name: String, date: LocalDate, hour: Int, minute: Int, durationMin: Int) -> Unit,
+) {
+    val start = remember(workout.startedAt) { Instant.ofEpochMilli(workout.startedAt).atZone(ZoneId.systemDefault()) }
+    var name by rememberSaveable { mutableStateOf(workout.sessionNameSnapshot) }
+    var date by rememberSaveable { mutableStateOf(start.toLocalDate()) }
+    var hour by rememberSaveable { mutableStateOf(start.hour.toString()) }
+    var minute by rememberSaveable { mutableStateOf("%02d".format(start.minute)) }
+    var duration by rememberSaveable { mutableStateOf(((workout.activeDurationMs() + 30_000) / 60_000).toString()) }
+    val h = hour.toIntOrNull()?.takeIf { it in 0..23 }
+    val m = minute.toIntOrNull()?.takeIf { it in 0..59 }
+    val d = duration.toIntOrNull()?.takeIf { it in 0..MAX_DURATION_MIN }
+    val valid = name.isNotBlank() && h != null && m != null && d != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.history_edit_info)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.history_info_name)) }, modifier = Modifier.fillMaxWidth(),
+                )
+                DateField(stringResource(R.string.history_info_date), date, { date = it })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumberField(hour, { hour = it }, stringResource(R.string.history_info_hour), Modifier.weight(1f), decimal = false, isError = h == null)
+                    NumberField(minute, { minute = it }, stringResource(R.string.history_info_minute), Modifier.weight(1f), decimal = false, isError = m == null)
+                }
+                NumberField(duration, { duration = it }, stringResource(R.string.history_info_duration), decimal = false, isError = d == null)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid, onClick = { onSave(name, date, h!!, m!!, d!!) }) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Durée maximale saisissable : 24 h. */
+private const val MAX_DURATION_MIN = 24 * 60
 
 @Composable
 private fun EditDoneSetDialog(set: SetLogEntity, measure: MeasureType, onDismiss: () -> Unit, onSave: (SetLogEntity) -> Unit, onDelete: () -> Unit) {

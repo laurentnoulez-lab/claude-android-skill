@@ -62,6 +62,30 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Widgets d'écran d'accueil (1.6.0). -->
+        <receiver
+            android:name=".widget.TrainingWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_training_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_training_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.StatsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_stats_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_stats_info" />
+        </receiver>
+
         <!-- Minuteur de repos : service de premier plan (fonctionne écran éteint). -->
         <service
             android:name=".timer.RestTimerService"

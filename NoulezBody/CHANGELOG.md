@@ -18,12 +18,35 @@ modification de la structure de la base de données ; même clé de signature).
 - La séance libre terminée apparaît dans l'historique (« Séance libre »), les statistiques et les
   records. **Aucun entraînement n'est créé ni modifié.**
 - Une séance libre terminée ou abandonnée **sans aucun exercice** n'est pas enregistrée.
+- **Widgets d'écran d'accueil** (appui long sur l'écran d'accueil du téléphone → Widgets →
+  NoulezBody) :
+  - **Entraînement** : nom de l'entraînement actif et liste de ses séances (nombre d'exercices,
+    séance suggérée mise en évidence). **Un appui sur une séance la démarre** dans l'application ;
+    bouton **« Séance libre »** ; si une séance est en cours, bandeau « Reprendre » (et c'est elle
+    qui s'ouvre, quel que soit le bouton touché).
+  - **Statistiques** : séances du mois, semaines d'affilée, total des séances, dernier poids et
+    dernière séance ; un appui ouvre l'onglet Statistiques.
+  - Mise à jour automatique à chaque changement (séance terminée, entraînement modifié, pesée) et
+    toutes les heures (changement de jour ou de mois).
+- **Historique — corriger une séance** (écran de détail d'une séance) :
+  - crayon : **nom, date, heure de début et durée** ;
+  - **« Ajouter une série »** oubliée (copie réalisée de la précédente, à corriger) ;
+  - **« Ajouter un exercice »** oublié ; **« Retirer l'exercice »** (avec confirmation) ;
+  - toujours disponibles : corriger / supprimer une série (touchez-la), note, **supprimer la
+    séance** (corbeille, avec confirmation).
+
+### Permissions
+- Toujours **aucun accès Internet**. La bibliothèque des widgets (Jetpack Glance, via WorkManager)
+  ajoute `RECEIVE_BOOT_COMPLETED` : relance des mises à jour des widgets après un redémarrage.
 
 ### Corrigé
 - **Statistiques** : passer de « Par semaine » à « Par mois » (ou changer de période) faisait
   planter l'application. Les libellés de l'histogramme étaient remplacés avant ses barres ; une
   barre sans libellé provoquait une erreur de la bibliothèque de graphiques. Libellés et barres
   sont désormais mis à jour ensemble.
+- **Historique — supprimer une séance** : l'écran se fermait avant que la suppression soit
+  enregistrée ; selon le moment, la séance pouvait rester dans l'historique. La suppression est
+  maintenant terminée avant la fermeture de l'écran.
 
 ## 1.5.0 — 19/12/2026
 

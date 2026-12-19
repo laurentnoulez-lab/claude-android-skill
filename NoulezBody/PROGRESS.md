@@ -184,7 +184,12 @@ je sélectionne par semaine puis par mois, ça fait planter l'application ».
 | Encoder séries et repos en séance | « Ajouter une série », steppers, repos par série, suppression d'une série en trop, retrait d'un exercice non commencé | Test UI (série ajoutée, repos +15 s appliqué au minuteur) ; `WorkoutSessionTest` |
 | Non liée à un entraînement | Aucune écriture dans `programs`, `training_sessions`, `session_exercises`, `planned_sets` | Comptage des tables avant / après (test UI et test de données) |
 | Plantage Statistiques semaine → mois | Cause reproduite : exception Vico « `CartesianValueFormatter.format` returned a blank string » (libellés mensuels lus alors que le graphique contenait encore les barres hebdomadaires). Correctif : libellés stockés dans le modèle du graphique avec les valeurs (`ExtraStore`) ; libellé jamais vide | `StatsUiTest` (échouait avant correctif, passe après) : semaine ↔ mois sur les 5 périodes |
-| Sans perte de données | Aucune migration (colonnes déjà nullables) ; versionCode 7, même clé | Suite complète |
+| Widget « Entraînement » avec les séances, appui = ouverture | Glance 1.2.0 (`TrainingWidget`) : entraînement actif, séances (ordre du programme, nombre d'exercices, suggérée), appui → `MainActivity` démarre la séance et l'affiche (`WidgetIntents.startSession`) ; séance en cours → bandeau « Reprendre » | `WidgetTest` (données, contenu, action de chaque séance) ; `WidgetHistoryUiTest.actionsDesWidgets` (séance démarrée et affichée) |
+| Le widget lance aussi une séance libre | Bouton « Séance libre » (`WidgetIntents.startFree`) ; si une séance est en cours, elle est reprise | `WidgetTest` ; `WidgetHistoryUiTest.actionsDesWidgets` |
+| Widget « Statistiques » | `StatsWidget` : séances du mois, semaines d'affilée, total, dernier poids, dernière séance ; appui → onglet Statistiques | `WidgetTest` (données, contenu, action) ; test UI (onglet ouvert) |
+| Mise à jour des widgets | `WidgetUpdater` : suit les données (programmes, historique, séance en cours, pesées) et met les widgets à jour ; `updatePeriodMillis` = 1 h | Non testé de bout en bout (nécessite un écran d'accueil réel) |
+| Défaut trouvé lors de la vérification | Suppression d'une séance : l'écran se fermait avant l'écriture et pouvait l'annuler (échec intermittent du test UI). Correctif : suppression terminée (`NonCancellable`) puis fermeture | `WidgetHistoryUiTest` (3 exécutions réussies après correctif) |
+| Modifier / supprimer une séance de l'historique | Existant vérifié : corriger / supprimer une série, note, supprimer la séance (confirmation). Ajouté : nom, date, heure, durée ; ajouter une série ; ajouter / retirer un exercice | `HistoryEditTest` (4 tests) ; `WidgetHistoryUiTest.modifierEtSupprimerUneSeanceDeLHistorique` |
 
 Hypothèses propres à cette évolution :
 1. **Nom** de la séance : « Séance libre » (historique, accueil, notification).
@@ -196,6 +201,19 @@ Hypothèses propres à cette évolution :
    sont).
 5. Pas de suggestion de progression ni de comparaison « séance précédente » au niveau de la séance
    (aucun plan de référence) ; la comparaison par exercice (« Dernière fois ») reste affichée.
+6. **Widget, « ouvrir la séance »** : l'appui **démarre** la séance (écran de séance en cours), le
+   chemin le plus court pour s'entraîner. Une seule séance en cours à la fois : si une séance est
+   déjà en cours, c'est elle qui s'ouvre (message affiché). Une séance démarrée par erreur
+   s'abandonne (menu ⋮ → Abandonner).
+7. **Widget Entraînement** : entraînement actif = celui des Réglages, sinon le premier non archivé
+   (même règle que l'accueil). Plusieurs entraînements ne sont pas affichés.
+8. **Couleurs des widgets** : thème Glance par défaut (couleurs dynamiques du téléphone sous
+   Android 12+).
+10. **Permission ajoutée par une dépendance** : `RECEIVE_BOOT_COMPLETED` (WorkManager, utilisé par
+    Glance) ; jugée acceptable (aucun accès réseau). `ACCESS_NETWORK_STATE` reste retirée.
+9. **Historique** : une série ou un exercice ajouté depuis l'historique est marqué « réalisé »
+   (c'est un oubli de saisie) ; la durée saisie devient la durée effective (pauses remises à
+   zéro) ; l'heure des séries est décalée avec l'heure de début.
 
 ### Évolution 1.5.0 — ajout d'un exercice en cours de séance
 

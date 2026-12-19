@@ -92,6 +92,57 @@ class WorkoutRepository @Inject constructor(
         true
     }
 
+    // --- Correction d'une séance de l'historique (1.6.0) ------------------------------------------
+
+    /** Ajoute une série réalisée (oubliée lors de la saisie), copie de la dernière série de l'exercice. */
+    suspend fun addHistorySet(exerciseLogId: Long): Long? = db.withTransaction {
+        val log = workoutDao.getExerciseLog(exerciseLogId) ?: return@withTransaction null
+        val last = workoutDao.getSetLogs(exerciseLogId).maxByOrNull { it.position } ?: return@withTransaction null
+        val startedAt = workoutDao.getWorkout(log.workoutLogId)?.startedAt
+        workoutDao.insertSetLog(
+            last.copy(
+                id = 0, position = last.position + 1, isWarmup = false, isProgressed = false, rpe = null,
+                completed = true, completedAt = last.completedAt ?: startedAt, restTakenSec = null,
+                actualWeightKg = last.actualWeightKg ?: last.targetWeightKg,
+                actualReps = last.actualReps ?: last.targetReps,
+                actualDurationSec = last.actualDurationSec ?: last.targetDurationSec,
+            ),
+        )
+    }
+
+    /** Supprime un exercice d'une séance de l'historique, avec ses séries ; les rangs sont recalculés. */
+    suspend fun deleteExerciseFromWorkout(exerciseLogId: Long): Boolean = db.withTransaction {
+        val log = workoutDao.getExerciseLog(exerciseLogId) ?: return@withTransaction false
+        workoutDao.deleteExerciseLog(log)
+        workoutDao.getWorkoutFull(log.workoutLogId)?.sortedExercises?.forEachIndexed { index, e ->
+            if (e.exerciseLog.position != index) workoutDao.updateExerciseLog(e.exerciseLog.copy(position = index))
+        }
+        workoutDao.getWorkout(log.workoutLogId)?.takeIf { it.currentExerciseLogId == log.id }
+            ?.let { workoutDao.updateWorkout(it.copy(currentExerciseLogId = null)) }
+        true
+    }
+
+    /**
+     * Corrige le nom, le début et la durée d'une séance terminée. La durée saisie devient la durée
+     * effective (pauses remises à zéro) ; l'heure de réalisation des séries est décalée d'autant.
+     */
+    suspend fun updateWorkoutInfo(workoutId: Long, name: String, startedAt: Long, durationMs: Long): Boolean = db.withTransaction {
+        val w = workoutDao.getWorkoutFull(workoutId) ?: return@withTransaction false
+        if (w.workout.status == WorkoutStatus.IN_PROGRESS || name.isBlank() || durationMs < 0) return@withTransaction false
+        val shift = startedAt - w.workout.startedAt
+        workoutDao.updateWorkout(
+            w.workout.copy(
+                sessionNameSnapshot = name.trim(), startedAt = startedAt, endedAt = startedAt + durationMs,
+                pausedAt = null, pausedTotalMs = 0,
+            ),
+        )
+        if (shift != 0L) {
+            w.exercises.flatMap { it.sets }.filter { it.completedAt != null }
+                .forEach { workoutDao.updateSetLog(it.copy(completedAt = it.completedAt!! + shift)) }
+        }
+        true
+    }
+
     /** Termine la séance ; une pause en cours est clôturée (elle reste exclue de la durée). */
     suspend fun finish(workoutId: Long, status: WorkoutStatus, endedAt: Long = System.currentTimeMillis()) {
         workoutDao.getWorkout(workoutId)?.let { workoutDao.updateWorkout(it.closePause(endedAt).copy(status = status, endedAt = endedAt)) }

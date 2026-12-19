@@ -122,6 +122,25 @@
     <string name="free_workout_empty_title">Séance libre</string>
     <string name="free_workout_empty_body">Choisissez un premier exercice, puis ajoutez vos séries et réglez charge, répétitions et repos au fil de la séance. Aucun entraînement n\'est créé ni modifié.</string>
     <string name="free_workout_finish_empty_body">Aucun exercice n\'a été ajouté : la séance ne sera pas enregistrée.</string>
+    <!-- Widgets (1.6.0) -->
+    <string name="widget_training_name">Entraînement</string>
+    <string name="widget_training_description">Séances de l\'entraînement actif : un appui démarre la séance. Bouton « Séance libre ».</string>
+    <string name="widget_stats_name">Statistiques</string>
+    <string name="widget_stats_description">Séances du mois, semaines d\'affilée, total et dernier poids.</string>
+    <string name="widget_resume">▶ Reprendre : %1$s</string>
+    <string name="widget_no_program">Aucun entraînement actif. Créez-en un dans l\'application ou lancez une séance libre.</string>
+    <string name="widget_no_session">Cet entraînement ne contient aucune séance.</string>
+    <string name="widget_suggested">Suggérée · %1$s</string>
+    <string name="widget_start_session">Démarrer %1$s</string>
+    <plurals name="widget_exercise_count">
+        <item quantity="one">%1$d exercice</item>
+        <item quantity="many">%1$d exercices</item>
+        <item quantity="other">%1$d exercices</item>
+    </plurals>
+    <string name="widget_total">Séances au total</string>
+    <string name="widget_last_weight">Dernier poids</string>
+    <string name="widget_last_workout">Dernière : %2$s · %1$s</string>
+    <string name="widget_session_not_found">Séance introuvable : le widget va se mettre à jour.</string>
     <string name="home_streak">Semaines d\'affilée</string>
 
     <!-- Entraînements -->
@@ -417,11 +436,23 @@
     <string name="history_next_month">Mois suivant</string>
     <string name="history_delete_title">Supprimer cette séance ?</string>
     <string name="history_delete_body">La séance et toutes ses séries seront définitivement supprimées de l\'historique.</string>
-    <string name="history_edit_hint">Touchez une série pour corriger une erreur de saisie.</string>
+    <string name="history_edit_hint">Touchez une série pour la corriger. Le crayon permet de modifier le nom, la date, l\'heure et la durée ; la corbeille supprime la séance.</string>
     <string name="history_edit_set">Corriger la série</string>
     <string name="history_completed">Réalisée</string>
     <string name="history_skipped">sauté</string>
     <string name="history_set_deleted">Série supprimée</string>
+    <string name="history_edit_info">Modifier la séance</string>
+    <string name="history_info_name">Nom de la séance</string>
+    <string name="history_info_date">Date</string>
+    <string name="history_info_hour">Heure de début (0–23)</string>
+    <string name="history_info_minute">Minutes (0–59)</string>
+    <string name="history_info_duration">Durée (minutes)</string>
+    <string name="history_info_saved">Séance modifiée</string>
+    <string name="history_exercise_added">Exercice ajouté (série marquée réalisée, touchez-la pour la corriger)</string>
+    <string name="history_delete_exercise">Retirer l\'exercice</string>
+    <string name="history_delete_exercise_title">Retirer cet exercice ?</string>
+    <string name="history_delete_exercise_body">« %1$s » et toutes ses séries seront supprimés de cette séance.</string>
+    <string name="history_exercise_deleted">Exercice retiré de la séance</string>
     <string name="history_workout_with_volume">%1$s · %2$s</string>
 
     <!-- Corps -->

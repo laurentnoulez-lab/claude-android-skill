@@ -20,7 +20,11 @@ import javax.inject.Inject
  * dernière série de travail réalisée sur cet exercice, sinon valeurs par défaut ; repos par défaut
  * des réglages. Aucune suggestion de progression n'est calculée (pas de plan de référence).
  *
- * @return identifiant de l'exercice de séance créé, ou null (séance terminée, exercice inconnu).
+ * Depuis l'historique ([forHistory], 1.6.0) : ajout à une séance terminée, avec une série déjà
+ * marquée réalisée (exercice oublié lors de la saisie), à corriger ensuite.
+ *
+ * @return identifiant de l'exercice de séance créé, ou null (séance terminée hors historique,
+ * séance ou exercice inconnu).
  */
 class AddExerciseToWorkoutUseCase @Inject constructor(
     private val db: NoulezDatabase,
@@ -28,11 +32,13 @@ class AddExerciseToWorkoutUseCase @Inject constructor(
     private val workoutDao: WorkoutDao,
     private val settingsRepository: SettingsRepository,
 ) {
-    suspend operator fun invoke(workoutId: Long, exerciseId: Long): Long? {
+    suspend operator fun invoke(workoutId: Long, exerciseId: Long, forHistory: Boolean = false): Long? {
         val exercise = exerciseDao.getById(exerciseId) ?: return null
+        val startedAt = workoutDao.getWorkout(workoutId)?.startedAt ?: return null
         val settings = settingsRepository.current()
+        // Dernière réalisation AVANT cette séance (une séance de l'historique peut être ancienne).
         val last = workoutDao.getPerformances(exerciseId)
-            .filter { it.exerciseLog.workoutLogId != workoutId }
+            .filter { it.exerciseLog.workoutLogId != workoutId && it.workoutStartedAt < startedAt }
             .maxByOrNull { it.workoutStartedAt }
             ?.sortedSets?.lastOrNull { it.completed && !it.isWarmup }
         val duration = exercise.measureType == MeasureType.DURATION
@@ -41,7 +47,7 @@ class AddExerciseToWorkoutUseCase @Inject constructor(
         val seconds = if (duration) last?.actualDurationSec ?: DEFAULT_DURATION_SEC else null
         return db.withTransaction {
             val workout = workoutDao.getWorkoutFull(workoutId)
-                ?.takeIf { it.workout.status == WorkoutStatus.IN_PROGRESS } ?: return@withTransaction null
+                ?.takeIf { forHistory || it.workout.status == WorkoutStatus.IN_PROGRESS } ?: return@withTransaction null
             val position = (workout.exercises.maxOfOrNull { it.exerciseLog.position } ?: -1) + 1
             val logId = workoutDao.insertExerciseLog(
                 ExerciseLogEntity(
@@ -58,6 +64,7 @@ class AddExerciseToWorkoutUseCase @Inject constructor(
                     restAfterSetSec = settings.defaultRestBetweenSetsSec,
                     // Suggestion = valeur de départ : rien à « appliquer » pour un exercice ajouté.
                     suggestedWeightKg = weight, suggestedReps = reps, suggestedDurationSec = seconds,
+                    completed = forHistory, completedAt = if (forHistory) startedAt else null,
                 ),
             )
             logId

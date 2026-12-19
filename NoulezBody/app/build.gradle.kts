@@ -176,6 +176,8 @@ dependencies {
     implementation(libs.vico.compose)
     implementation(libs.vico.compose.m3)
     implementation(libs.reorderable)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
 
     // Tests JVM (unitaires + Room + UI Compose via Robolectric)
     testImplementation(libs.junit)
@@ -188,5 +190,6 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.hilt.android.testing)
+    testImplementation(libs.androidx.glance.appwidget.testing)
     kspTest(libs.hilt.compiler)
 }
