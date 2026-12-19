@@ -20,3 +20,9 @@
 # Conserver les numéros de ligne pour des traces d'erreur lisibles.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Widgets Glance (1.6.1) : ne pas fusionner ni renommer les GlanceAppWidget. En 1.6.0, R8 avait
+# fusionné TrainingWidget et StatsWidget en une seule classe ; or Glance identifie chaque widget
+# par le nom de sa classe (GlanceAppWidgetManager.getGlanceIds, updateAll).
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget { <init>(); }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { <init>(); }

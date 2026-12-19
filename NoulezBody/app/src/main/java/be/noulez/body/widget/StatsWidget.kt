@@ -40,9 +40,9 @@ class StatsWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val loader = context.widgetDataLoader()
-        val initial = loader.stats()
+        val initial = loadInitial(StatsWidgetData()) { loader.stats() }
         provideContent {
-            val data by remember { loader.statsFlow() }.collectAsState(initial)
+            val data by remember { loader.statsFlow().safeForWidget() }.collectAsState(initial)
             GlanceTheme { StatsWidgetContent(data) }
         }
     }

@@ -46,10 +46,10 @@ class TrainingWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val loader = context.widgetDataLoader()
-        val initial = loader.training()
+        val initial = loadInitial(TrainingWidgetData()) { loader.training() }
         provideContent {
             // Données suivies en direct tant que le widget est actif ; sinon relues à la mise à jour.
-            val data by remember { loader.trainingFlow() }.collectAsState(initial)
+            val data by remember { loader.trainingFlow().safeForWidget() }.collectAsState(initial)
             GlanceTheme { TrainingWidgetContent(data) }
         }
     }

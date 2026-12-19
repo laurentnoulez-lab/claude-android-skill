@@ -13,8 +13,8 @@ plugins {
 }
 
 // --- Version de l'application (versionnement sémantique) -------------------------------
-val appVersionName = "1.6.0"
-val appVersionCode = 7
+val appVersionName = "1.6.1"
+val appVersionCode = 8
 
 // Date de build injectée dans BuildConfig (format jj/mm/aaaa) et utilisée pour nommer l'APK.
 val buildDate: LocalDate = LocalDate.now()
@@ -178,6 +178,9 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
+    // WorkManager (moteur des widgets Glance) : version récente imposée, cf. 1.6.1.
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.work.runtime.ktx)
 
     // Tests JVM (unitaires + Room + UI Compose via Robolectric)
     testImplementation(libs.junit)
@@ -191,5 +194,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.hilt.android.testing)
     testImplementation(libs.androidx.glance.appwidget.testing)
+    testImplementation(libs.androidx.work.testing)
     kspTest(libs.hilt.compiler)
 }

@@ -29,10 +29,10 @@ class WidgetUpdater @Inject constructor(
     fun start() {
         if (!started.compareAndSet(false, true)) return
         scope.launch {
-            loader.trainingFlow().debounce(DEBOUNCE_MS).collect { runCatching { TrainingWidget().updateAll(context) } }
+            loader.trainingFlow().safeForWidget().debounce(DEBOUNCE_MS).collect { runCatching { TrainingWidget().updateAll(context) } }
         }
         scope.launch {
-            loader.statsFlow().debounce(DEBOUNCE_MS).collect { runCatching { StatsWidget().updateAll(context) } }
+            loader.statsFlow().safeForWidget().debounce(DEBOUNCE_MS).collect { runCatching { StatsWidget().updateAll(context) } }
         }
     }
 

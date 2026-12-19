@@ -13,14 +13,17 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -99,6 +102,27 @@ class WidgetDataLoader @Inject constructor(
     suspend fun training(): TrainingWidgetData = trainingFlow().first()
     suspend fun stats(): StatsWidgetData = statsFlow().first()
 }
+
+/** Délai maximal de la première lecture d'un widget avant de l'afficher avec des valeurs par défaut. */
+internal const val WIDGET_INITIAL_LOAD_TIMEOUT_MS = 3_000L
+
+/**
+ * Première lecture des données d'un widget, bornée dans le temps et sans exception (1.6.1).
+ * Glance affiche « Chargement… » tant que provideContent n'a pas été appelé : une lecture lente
+ * ou en échec ne doit jamais bloquer le widget sur cet écran. Les données réelles arrivent
+ * ensuite par le flux observé dans le contenu.
+ */
+internal suspend fun <T> loadInitial(default: T, timeoutMs: Long = WIDGET_INITIAL_LOAD_TIMEOUT_MS, load: suspend () -> T): T =
+    try {
+        withTimeoutOrNull(timeoutMs) { load() } ?: default
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        default
+    }
+
+/** Flux d'un widget qui ne fait jamais échouer l'affichage : une erreur garde la dernière valeur. */
+internal fun <T> Flow<T>.safeForWidget(): Flow<T> = catch { }
 
 /** Accès aux dépendances depuis les widgets (hors activité, donc hors injection Hilt directe). */
 @EntryPoint

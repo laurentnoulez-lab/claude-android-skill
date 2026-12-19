@@ -2,6 +2,33 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.6.1 — 19/12/2026
+
+Correctif à installer par-dessus la 1.6.0 : toutes les données sont conservées (aucune
+modification de la base de données ; même clé de signature).
+
+### Corrigé
+- **Widgets bloqués sur « Chargement… »** (signalé sur téléphone). Trois défauts corrigés :
+  - **Version publiée (minifiée)** : l'optimiseur R8 avait fusionné les classes des deux widgets
+    (« Entraînement » et « Statistiques ») en une seule ; or Glance identifie chaque widget par le
+    nom de sa classe. Règles R8 ajoutées : les classes des widgets ne sont plus fusionnées ni
+    renommées (vérifié dans le fichier de correspondance R8 de l'APK).
+  - **WorkManager** (moteur qui calcule l'affichage des widgets) : Glance tirait la version 2.7.1
+    (2021), conçue pour Room 2.2 et antérieure à Android 14 ; l'application utilise Room 2.8.
+    Version récente imposée : **2.12.0**.
+  - **Première lecture des données bornée à 3 s et sans exception** : Glance reste sur
+    « Chargement… » tant que le contenu n'est pas fourni ; le widget s'affiche désormais toujours,
+    puis se met à jour avec les données.
+- Après la mise à jour, si un widget reste sur « Chargement… », le retirer de l'écran d'accueil et
+  le reposer.
+
+### Tests
+- `WidgetPipelineTest` : chaîne complète d'un widget posé (session Glance exécutée par
+  WorkManager → vues publiées) pour les deux widgets ; lecture initiale bornée.
+
+### Permissions
+- Inchangées par rapport à la 1.6.0 ; toujours **aucun accès Internet**.
+
 ## 1.6.0 — 19/12/2026
 
 Mise à jour à installer par-dessus la 1.5.0 : toutes les données sont conservées (aucune

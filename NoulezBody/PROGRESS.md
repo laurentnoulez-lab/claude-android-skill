@@ -171,6 +171,23 @@ Hypothèses propres à cette évolution :
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
 
+### Correctif 1.6.1 — widgets bloqués sur « Chargement… »
+
+Signalement : « Les widgets n'ont pas l'air de fonctionner : ils chargent indéfiniment sans rien
+afficher ».
+
+| Constat | Élément vérifié | Correctif | Test / contrôle |
+|---|---|---|---|
+| R8 avait fusionné `TrainingWidget` et `StatsWidget` en une classe (`dc3`, champ `$r8$classId`) | `mapping.txt` de l'APK 1.6.0 | `-keep class * extends GlanceAppWidget` (et des récepteurs) dans `proguard-rules.pro` | `mapping.txt` 1.6.1 : deux classes distinctes, noms conservés |
+| WorkManager résolu en 2.7.1 (dépendance de Glance 1.2.0), compilé pour Room 2.2.5 ; l'application impose Room 2.8.5 | `gradle dependencies`, POM Maven de `work-runtime` 2.7.1 / 2.12.0 | `work-runtime(-ktx)` 2.12.0 explicite (compilé pour Room 2.7.0) | Suite complète ; permissions de l'APK identiques à la 1.6.0 |
+| `provideGlance` attendait la base avant `provideContent` : Glance affiche la mise en page de chargement tant que le contenu n'est pas fourni, sans délai maximal avant le premier affichage | Sources de Glance 1.2.0 (`SessionWorker.runSession`) | `loadInitial` : 3 s au plus, valeur par défaut en cas d'erreur ; flux protégés (`safeForWidget`) | `WidgetPipelineTest.premiere lecture bornee et sans exception` |
+| — | Chaîne complète (récepteur → session → vues publiées) | — | `WidgetPipelineTest` (2 widgets) |
+
+Limites : aucun émulateur ni téléphone disponible dans l'environnement de construction ; la chaîne
+est vérifiée sous Robolectric (build debug, non minifié) et la version publiée par l'examen du
+fichier de correspondance R8. La cause exacte sur le téléphone n'a pas pu être observée
+(journal système non accessible) : les trois défauts ci-dessus sont corrigés ensemble.
+
 ### Évolution 1.6.0 — séance libre ; correction du plantage des statistiques
 
 Demandes : « démarrer une séance libre, c'est-à-dire non liée à un entraînement. L'utilisateur

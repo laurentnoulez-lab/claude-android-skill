@@ -63,7 +63,7 @@ dans [PROGRESS.md](PROGRESS.md).
 
 ## Installer l'application sur le téléphone
 
-Fichier à installer : `release/NoulezBody-v1.6.0-2026-12-19.apk` (Android 8.0 ou plus récent).
+Fichier à installer : `release/NoulezBody-v1.6.1-2026-12-19.apk` (Android 8.0 ou plus récent).
 
 **Mise à jour** : installer simplement le nouvel APK par-dessus l'ancien (sans désinstaller).
 Android le propose comme une mise à jour car la clé de signature est la même ; la base de données
