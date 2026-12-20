@@ -1,0 +1,4281 @@
+{
+  "version": "1.1",
+  "langue": "fr",
+  "source_reference": "Index établi d'après « Musculation – Anatomie et mouvements » (P. Manocchia, Broquet). Textes et schémas originaux, non extraits du livre. Fiches 78 à 84 : exercices du jeu initial de l'application, hors index du livre (rédaction propre, sans référence de page).",
+  "categories": [
+    {
+      "id": "echauffement",
+      "libelle": "Échauffement"
+    },
+    {
+      "id": "etirements",
+      "libelle": "Étirements"
+    },
+    {
+      "id": "jambes-fessiers",
+      "libelle": "Jambes et fessiers"
+    },
+    {
+      "id": "dos",
+      "libelle": "Dos"
+    },
+    {
+      "id": "poitrine",
+      "libelle": "Poitrine"
+    },
+    {
+      "id": "epaules",
+      "libelle": "Épaules"
+    },
+    {
+      "id": "bras",
+      "libelle": "Bras"
+    },
+    {
+      "id": "centre-du-corps",
+      "libelle": "Centre du corps"
+    }
+  ],
+  "muscles": [
+    {
+      "id": "pectoraux",
+      "libelle": "Pectoraux"
+    },
+    {
+      "id": "deltoides_ant",
+      "libelle": "Deltoïdes antérieurs"
+    },
+    {
+      "id": "deltoides_lat",
+      "libelle": "Deltoïdes latéraux"
+    },
+    {
+      "id": "deltoides_post",
+      "libelle": "Deltoïdes postérieurs"
+    },
+    {
+      "id": "trapezes",
+      "libelle": "Trapèzes"
+    },
+    {
+      "id": "rhomboides",
+      "libelle": "Rhomboïdes"
+    },
+    {
+      "id": "coiffe",
+      "libelle": "Coiffe des rotateurs (infra-épineux, petit rond)"
+    },
+    {
+      "id": "grand_dorsal",
+      "libelle": "Grand dorsal"
+    },
+    {
+      "id": "lombaires",
+      "libelle": "Érecteurs du rachis (lombaires)"
+    },
+    {
+      "id": "biceps",
+      "libelle": "Biceps"
+    },
+    {
+      "id": "triceps",
+      "libelle": "Triceps"
+    },
+    {
+      "id": "avant_bras",
+      "libelle": "Avant-bras"
+    },
+    {
+      "id": "abdominaux",
+      "libelle": "Grand droit de l'abdomen"
+    },
+    {
+      "id": "transverse",
+      "libelle": "Transverse de l'abdomen"
+    },
+    {
+      "id": "obliques",
+      "libelle": "Obliques"
+    },
+    {
+      "id": "flechisseurs_hanche",
+      "libelle": "Fléchisseurs de hanche (iliopsoas)"
+    },
+    {
+      "id": "fessiers",
+      "libelle": "Grand fessier"
+    },
+    {
+      "id": "moyen_fessier",
+      "libelle": "Moyen fessier"
+    },
+    {
+      "id": "bandelette",
+      "libelle": "Tenseur du fascia lata / bandelette ilio-tibiale"
+    },
+    {
+      "id": "quadriceps",
+      "libelle": "Quadriceps"
+    },
+    {
+      "id": "ischio",
+      "libelle": "Ischio-jambiers"
+    },
+    {
+      "id": "adducteurs",
+      "libelle": "Adducteurs"
+    },
+    {
+      "id": "mollets",
+      "libelle": "Mollets (triceps sural)"
+    },
+    {
+      "id": "tibial",
+      "libelle": "Tibial antérieur"
+    }
+  ],
+  "exercices": [
+    {
+      "id": "01-footing",
+      "ordre": 1,
+      "nom": "Footing",
+      "categorie": {
+        "id": "echauffement",
+        "libelle": "Échauffement"
+      },
+      "groupe_musculaire_principal": "Système cardio-respiratoire (jambes)",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "tibial",
+          "libelle": "Tibial antérieur"
+        }
+      ],
+      "materiel": [
+        "Aucun"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, buste droit, regard à l'horizon, bras fléchis à environ 90° le long du corps.",
+        "execution": "Courez à allure modérée en posant le pied sous le centre de gravité. Laissez les bras accompagner le mouvement d'avant en arrière, sans croiser devant le buste. Augmentez progressivement le rythme sur 5 à 10 minutes.",
+        "points_cles": [
+          "Garder une foulée courte et souple",
+          "Respirer régulièrement, sans bloquer",
+          "Rester capable de parler pendant l'effort"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/01-footing.svg",
+        "png": "schemas/png/01-footing.png"
+      },
+      "fiche_markdown": "fiches/01-footing.md",
+      "reference_livre": {
+        "page_livre": 16,
+        "page_pdf": 18
+      }
+    },
+    {
+      "id": "02-saut-a-la-corde",
+      "ordre": 2,
+      "nom": "Saut à la corde",
+      "categorie": {
+        "id": "echauffement",
+        "libelle": "Échauffement"
+      },
+      "groupe_musculaire_principal": "Système cardio-respiratoire (mollets)",
+      "muscles_principaux": [
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        },
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Corde à sauter"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds joints ou légèrement écartés, coudes près du corps, poignées tenues à hauteur des hanches.",
+        "execution": "Faites tourner la corde avec les poignets plutôt qu'avec les bras. Sautez juste assez pour laisser passer la corde et réceptionnez-vous sur l'avant des pieds, genoux légèrement fléchis.",
+        "points_cles": [
+          "Sauts bas et réguliers",
+          "Amortir sur l'avant-pied, talons qui n'écrasent pas le sol",
+          "Commencer par des séries courtes"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/02-saut-a-la-corde.svg",
+        "png": "schemas/png/02-saut-a-la-corde.png"
+      },
+      "fiche_markdown": "fiches/02-saut-a-la-corde.md",
+      "reference_livre": {
+        "page_livre": 17,
+        "page_pdf": 19
+      }
+    },
+    {
+      "id": "03-velo",
+      "ordre": 3,
+      "nom": "Vélo",
+      "categorie": {
+        "id": "echauffement",
+        "libelle": "Échauffement"
+      },
+      "groupe_musculaire_principal": "Système cardio-respiratoire (quadriceps)",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "materiel": [
+        "Vélo d'appartement"
+      ],
+      "explicatif": {
+        "position_depart": "Assis sur la selle réglée de façon à garder une légère flexion du genou en bas du coup de pédale, mains posées sur le guidon.",
+        "execution": "Pédalez à cadence régulière avec une résistance faible, puis augmentez-la graduellement. Gardez le bassin stable sur la selle et le buste relâché.",
+        "points_cles": [
+          "Régler la hauteur de selle avant de commencer",
+          "Éviter de verrouiller le genou en extension",
+          "Pas de balancement du bassin"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/03-velo.svg",
+        "png": "schemas/png/03-velo.png"
+      },
+      "fiche_markdown": "fiches/03-velo.md",
+      "reference_livre": {
+        "page_livre": 18,
+        "page_pdf": 20
+      }
+    },
+    {
+      "id": "04-rameur",
+      "ordre": 4,
+      "nom": "Rameur",
+      "categorie": {
+        "id": "echauffement",
+        "libelle": "Échauffement"
+      },
+      "groupe_musculaire_principal": "Système cardio-respiratoire (dos et jambes)",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        },
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        },
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "materiel": [
+        "Rameur"
+      ],
+      "explicatif": {
+        "position_depart": "Assis, pieds sanglés, genoux fléchis, bras tendus tenant la poignée, dos droit légèrement penché vers l'avant.",
+        "execution": "Poussez d'abord avec les jambes, puis basculez légèrement le buste en arrière et terminez en tirant la poignée vers le bas des côtes. Revenez dans l'ordre inverse : bras, buste, puis jambes.",
+        "points_cles": [
+          "Séquence jambes → buste → bras",
+          "Dos neutre, jamais arrondi",
+          "Retour contrôlé, sans à-coup"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/04-rameur.svg",
+        "png": "schemas/png/04-rameur.png"
+      },
+      "fiche_markdown": "fiches/04-rameur.md",
+      "reference_livre": {
+        "page_livre": 19,
+        "page_pdf": 21
+      }
+    },
+    {
+      "id": "05-etirement-du-psoas-et-des-ischio-jambiers",
+      "ordre": 5,
+      "nom": "Étirement du psoas et des ischio-jambiers",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Fléchisseurs de hanche et ischio-jambiers",
+      "muscles_principaux": [
+        {
+          "id": "flechisseurs_hanche",
+          "libelle": "Fléchisseurs de hanche (iliopsoas)"
+        },
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Un genou au sol, l'autre pied posé devant, genou au-dessus de la cheville, buste droit.",
+        "execution": "Avancez doucement le bassin jusqu'à sentir l'étirement à l'avant de la hanche du genou au sol. Reculez ensuite le bassin vers le talon arrière en tendant la jambe avant, pointe de pied relevée, pour étirer l'arrière de la cuisse.",
+        "points_cles": [
+          "Tenir 20 à 30 secondes par position",
+          "Bassin rentré, ne pas creuser le dos",
+          "Changer de côté"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/05-etirement-du-psoas-et-des-ischio-jambiers.svg",
+        "png": "schemas/png/05-etirement-du-psoas-et-des-ischio-jambiers.png"
+      },
+      "fiche_markdown": "fiches/05-etirement-du-psoas-et-des-ischio-jambiers.md",
+      "reference_livre": {
+        "page_livre": 22,
+        "page_pdf": 24
+      }
+    },
+    {
+      "id": "06-etirement-des-adducteurs-en-fente-laterale",
+      "ordre": 6,
+      "nom": "Étirement des adducteurs en fente latérale",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Adducteurs",
+      "muscles_principaux": [
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "materiel": [
+        "Aucun"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds très écartés, pointes de pieds dirigées vers l'avant.",
+        "execution": "Fléchissez une jambe en transférant le poids du corps de ce côté, l'autre jambe restant tendue. Gardez le buste droit et les fesses vers l'arrière jusqu'à sentir l'étirement à l'intérieur de la cuisse tendue.",
+        "points_cles": [
+          "Genou fléchi dans l'axe du pied",
+          "Talons au sol",
+          "Tenir 20 à 30 secondes de chaque côté"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/06-etirement-des-adducteurs-en-fente-laterale.svg",
+        "png": "schemas/png/06-etirement-des-adducteurs-en-fente-laterale.png"
+      },
+      "fiche_markdown": "fiches/06-etirement-des-adducteurs-en-fente-laterale.md",
+      "reference_livre": {
+        "page_livre": 23,
+        "page_pdf": 25
+      }
+    },
+    {
+      "id": "07-etirement-des-fessiers-cheville-sur-le-genou",
+      "ordre": 7,
+      "nom": "Étirement des fessiers, cheville sur le genou",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Grand fessier",
+      "muscles_principaux": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        }
+      ],
+      "materiel": [
+        "Aucun ou support"
+      ],
+      "explicatif": {
+        "position_depart": "Debout en équilibre (ou allongé sur le dos), cheville d'une jambe posée sur le genou opposé.",
+        "execution": "Fléchissez la jambe d'appui comme pour vous asseoir en penchant le buste vers l'avant, dos plat. L'étirement se ressent dans la fesse de la jambe croisée.",
+        "points_cles": [
+          "Dos long, ne pas s'enrouler",
+          "Version allongée si l'équilibre est difficile",
+          "Tenir 20 à 30 secondes par côté"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/07-etirement-des-fessiers-cheville-sur-le-genou.svg",
+        "png": "schemas/png/07-etirement-des-fessiers-cheville-sur-le-genou.png"
+      },
+      "fiche_markdown": "fiches/07-etirement-des-fessiers-cheville-sur-le-genou.md",
+      "reference_livre": {
+        "page_livre": 24,
+        "page_pdf": 26
+      }
+    },
+    {
+      "id": "08-etirement-des-abdominaux",
+      "ordre": 8,
+      "nom": "Étirement des abdominaux",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Grand droit de l'abdomen",
+      "muscles_principaux": [
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "flechisseurs_hanche",
+          "libelle": "Fléchisseurs de hanche (iliopsoas)"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé à plat ventre, mains au sol sous les épaules, jambes tendues.",
+        "execution": "Poussez sur les mains pour soulever le buste tout en laissant le bassin au contact du sol. Abaissez les épaules loin des oreilles et regardez droit devant.",
+        "points_cles": [
+          "Monter seulement jusqu'à une tension confortable dans le bas du dos",
+          "Épaules basses",
+          "Tenir 15 à 30 secondes"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/08-etirement-des-abdominaux.svg",
+        "png": "schemas/png/08-etirement-des-abdominaux.png"
+      },
+      "fiche_markdown": "fiches/08-etirement-des-abdominaux.md",
+      "reference_livre": {
+        "page_livre": 25,
+        "page_pdf": 27
+      }
+    },
+    {
+      "id": "09-etirement-de-la-hanche-et-du-bas-du-dos",
+      "ordre": 9,
+      "nom": "Étirement de la hanche et du bas du dos",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Fessiers et lombaires",
+      "muscles_principaux": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Assis au sol, une jambe tendue, l'autre fléchie et croisée par-dessus, pied posé à l'extérieur du genou.",
+        "execution": "Tournez le buste vers la jambe fléchie en plaçant le coude opposé contre l'extérieur du genou. Grandissez-vous à chaque inspiration et accentuez légèrement la rotation à l'expiration.",
+        "points_cles": [
+          "Dos droit, s'allonger avant de tourner",
+          "Rotation progressive, sans forcer",
+          "Tenir 20 à 30 secondes par côté"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/09-etirement-de-la-hanche-et-du-bas-du-dos.svg",
+        "png": "schemas/png/09-etirement-de-la-hanche-et-du-bas-du-dos.png"
+      },
+      "fiche_markdown": "fiches/09-etirement-de-la-hanche-et-du-bas-du-dos.md",
+      "reference_livre": {
+        "page_livre": 26,
+        "page_pdf": 28
+      }
+    },
+    {
+      "id": "10-etirement-du-quadriceps",
+      "ordre": 10,
+      "nom": "Étirement du quadriceps",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Quadriceps",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "flechisseurs_hanche",
+          "libelle": "Fléchisseurs de hanche (iliopsoas)"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le côté, tête reposant sur le bras du dessous, jambes l'une sur l'autre.",
+        "execution": "Fléchissez le genou du dessus et attrapez la cheville avec la main. Amenez doucement le talon vers la fesse en poussant la hanche vers l'avant.",
+        "points_cles": [
+          "Genoux alignés",
+          "Contracter le fessier pour accentuer l'étirement",
+          "Tenir 20 à 30 secondes par côté"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/10-etirement-du-quadriceps.svg",
+        "png": "schemas/png/10-etirement-du-quadriceps.png"
+      },
+      "fiche_markdown": "fiches/10-etirement-du-quadriceps.md",
+      "reference_livre": {
+        "page_livre": 27,
+        "page_pdf": 29
+      }
+    },
+    {
+      "id": "11-etirement-de-la-bandelette-ilio-tibiale",
+      "ordre": 11,
+      "nom": "Étirement de la bandelette ilio-tibiale",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Bandelette ilio-tibiale",
+      "muscles_principaux": [
+        {
+          "id": "bandelette",
+          "libelle": "Tenseur du fascia lata / bandelette ilio-tibiale"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        }
+      ],
+      "materiel": [
+        "Aucun"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, une jambe croisée derrière l'autre.",
+        "execution": "Inclinez le buste et poussez la hanche de la jambe arrière vers l'extérieur jusqu'à sentir l'étirement sur la face externe de la cuisse et de la hanche. Le bras du même côté peut monter au-dessus de la tête pour allonger la ligne latérale.",
+        "points_cles": [
+          "Bassin de face, ne pas tourner",
+          "Mouvement lent",
+          "Tenir 20 à 30 secondes par côté"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/11-etirement-de-la-bandelette-ilio-tibiale.svg",
+        "png": "schemas/png/11-etirement-de-la-bandelette-ilio-tibiale.png"
+      },
+      "fiche_markdown": "fiches/11-etirement-de-la-bandelette-ilio-tibiale.md",
+      "reference_livre": {
+        "page_livre": 28,
+        "page_pdf": 30
+      }
+    },
+    {
+      "id": "12-etirement-du-dos-et-de-l-epaule",
+      "ordre": 12,
+      "nom": "Étirement du dos et de l'épaule",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Deltoïdes postérieurs et haut du dos",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        },
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        },
+        {
+          "id": "coiffe",
+          "libelle": "Coiffe des rotateurs (infra-épineux, petit rond)"
+        }
+      ],
+      "materiel": [
+        "Aucun"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds à largeur de hanches, un bras tendu à hauteur d'épaule.",
+        "execution": "Ramenez le bras tendu devant la poitrine et maintenez-le au-dessus du coude avec l'autre main. Tirez doucement vers vous en gardant l'épaule basse.",
+        "points_cles": [
+          "Épaule loin de l'oreille",
+          "Ne pas tourner le buste",
+          "Tenir 20 à 30 secondes par côté"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/12-etirement-du-dos-et-de-l-epaule.svg",
+        "png": "schemas/png/12-etirement-du-dos-et-de-l-epaule.png"
+      },
+      "fiche_markdown": "fiches/12-etirement-du-dos-et-de-l-epaule.md",
+      "reference_livre": {
+        "page_livre": 29,
+        "page_pdf": 31
+      }
+    },
+    {
+      "id": "13-etirement-actif-des-ischio-jambiers",
+      "ordre": 13,
+      "nom": "Étirement actif des ischio-jambiers",
+      "categorie": {
+        "id": "etirements",
+        "libelle": "Étirements"
+      },
+      "groupe_musculaire_principal": "Ischio-jambiers",
+      "muscles_principaux": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "materiel": [
+        "Tapis, éventuellement une sangle"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le dos, une jambe fléchie pied au sol, l'autre jambe fléchie, mains derrière la cuisse.",
+        "execution": "Tendez progressivement le genou vers le plafond en gardant la cuisse tenue, puis fléchissez de nouveau. Répétez lentement le mouvement plutôt que de tenir une position fixe.",
+        "points_cles": [
+          "Bas du dos au contact du sol",
+          "8 à 10 répétitions lentes par jambe",
+          "Pointe de pied relevée pour étirer aussi le mollet"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/13-etirement-actif-des-ischio-jambiers.svg",
+        "png": "schemas/png/13-etirement-actif-des-ischio-jambiers.png"
+      },
+      "fiche_markdown": "fiches/13-etirement-actif-des-ischio-jambiers.md",
+      "reference_livre": {
+        "page_livre": 30,
+        "page_pdf": 32
+      }
+    },
+    {
+      "id": "14-squat-classique",
+      "ordre": 14,
+      "nom": "Squat classique",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps et fessiers",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "materiel": [
+        "Barre",
+        "Cage à squat"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds un peu plus écartés que les hanches, pointes légèrement ouvertes, barre posée sur le haut du dos.",
+        "execution": "Inspirez puis descendez en poussant les hanches vers l'arrière et en fléchissant les genoux, jusqu'à ce que les cuisses soient parallèles au sol si votre mobilité le permet. Remontez en poussant dans les talons en expirant.",
+        "points_cles": [
+          "Genoux dans l'axe des pieds",
+          "Dos neutre et poitrine ouverte",
+          "Talons toujours au sol"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/14-squat-classique.svg",
+        "png": "schemas/png/14-squat-classique.png"
+      },
+      "fiche_markdown": "fiches/14-squat-classique.md",
+      "reference_livre": {
+        "page_livre": 36,
+        "page_pdf": 38
+      }
+    },
+    {
+      "id": "15-squat-barre-devant",
+      "ordre": 15,
+      "nom": "Squat barre devant",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        }
+      ],
+      "materiel": [
+        "Barre",
+        "Cage à squat"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, barre posée sur l'avant des épaules, coudes hauts devant, pieds à largeur de hanches ou un peu plus.",
+        "execution": "Descendez en gardant le buste le plus vertical possible et les coudes relevés. Remontez en poussant le sol avec les pieds, sans laisser la barre glisser vers l'avant.",
+        "points_cles": [
+          "Coudes hauts pendant tout le mouvement",
+          "Buste droit, gainage actif",
+          "Charge plus légère qu'au squat classique"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/15-squat-barre-devant.svg",
+        "png": "schemas/png/15-squat-barre-devant.png"
+      },
+      "fiche_markdown": "fiches/15-squat-barre-devant.md",
+      "reference_livre": {
+        "page_livre": 38,
+        "page_pdf": 40
+      }
+    },
+    {
+      "id": "16-fente-avant",
+      "ordre": 16,
+      "nom": "Fente avant",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps et fessiers",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        },
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "materiel": [
+        "Aucun ou haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds à largeur de hanches, mains sur les hanches ou haltères le long du corps.",
+        "execution": "Faites un grand pas vers l'avant et descendez jusqu'à ce que les deux genoux forment un angle proche de 90°, le genou arrière frôlant le sol. Repoussez sur le pied avant pour revenir à la position initiale.",
+        "points_cles": [
+          "Genou avant au-dessus de la cheville",
+          "Buste vertical",
+          "Alterner les jambes ou enchaîner d'un côté"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/16-fente-avant.svg",
+        "png": "schemas/png/16-fente-avant.png"
+      },
+      "fiche_markdown": "fiches/16-fente-avant.md",
+      "reference_livre": {
+        "page_livre": 40,
+        "page_pdf": 42
+      }
+    },
+    {
+      "id": "17-fente-laterale",
+      "ordre": 17,
+      "nom": "Fente latérale",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Adducteurs et quadriceps",
+      "muscles_principaux": [
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        },
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "materiel": [
+        "Aucun ou haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds joints, buste droit.",
+        "execution": "Faites un grand pas sur le côté et fléchissez la jambe qui avance en poussant les hanches vers l'arrière, l'autre jambe restant tendue. Repoussez sur le pied fléchi pour revenir au centre.",
+        "points_cles": [
+          "Pieds parallèles, talons au sol",
+          "Genou fléchi aligné avec le pied",
+          "Dos plat en descente"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/17-fente-laterale.svg",
+        "png": "schemas/png/17-fente-laterale.png"
+      },
+      "fiche_markdown": "fiches/17-fente-laterale.md",
+      "reference_livre": {
+        "page_livre": 42,
+        "page_pdf": 44
+      }
+    },
+    {
+      "id": "18-montee-sur-banc",
+      "ordre": 18,
+      "nom": "Montée sur banc",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps et fessiers",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "materiel": [
+        "Banc ou step",
+        "Haltères optionnels"
+      ],
+      "explicatif": {
+        "position_depart": "Debout face à un banc stable, un pied posé entièrement sur le banc.",
+        "execution": "Poussez sur le pied posé pour monter jusqu'à tendre la jambe, sans vous aider de la jambe arrière. Redescendez lentement en contrôlant le mouvement.",
+        "points_cles": [
+          "Tout le pied sur le banc",
+          "Le travail vient de la jambe du dessus",
+          "Hauteur de banc adaptée (genou à ~90°)"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/18-montee-sur-banc.svg",
+        "png": "schemas/png/18-montee-sur-banc.png"
+      },
+      "fiche_markdown": "fiches/18-montee-sur-banc.md",
+      "reference_livre": {
+        "page_livre": 44,
+        "page_pdf": 46
+      }
+    },
+    {
+      "id": "19-squat-sur-une-jambe",
+      "ordre": 19,
+      "nom": "Squat sur une jambe",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps et fessiers",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "materiel": [
+        "Banc ou box"
+      ],
+      "explicatif": {
+        "position_depart": "Debout sur une jambe, dos au banc, l'autre jambe tendue vers l'avant, bras devant pour l'équilibre.",
+        "execution": "Descendez lentement en fléchissant la jambe d'appui jusqu'à effleurer le banc avec les fesses, puis remontez en poussant dans le talon.",
+        "points_cles": [
+          "Genou qui ne rentre pas vers l'intérieur",
+          "Descente lente et contrôlée",
+          "Réduire l'amplitude au début"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/19-squat-sur-une-jambe.svg",
+        "png": "schemas/png/19-squat-sur-une-jambe.png"
+      },
+      "fiche_markdown": "fiches/19-squat-sur-une-jambe.md",
+      "reference_livre": {
+        "page_livre": 46,
+        "page_pdf": 48
+      }
+    },
+    {
+      "id": "20-extension-des-pieds",
+      "ordre": 20,
+      "nom": "Extension des pieds",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Mollets",
+      "muscles_principaux": [
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "tibial",
+          "libelle": "Tibial antérieur"
+        }
+      ],
+      "materiel": [
+        "Marche ou step",
+        "Appui pour l'équilibre"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, l'avant des pieds sur le bord d'une marche, talons dans le vide, une main en appui.",
+        "execution": "Montez sur la pointe des pieds le plus haut possible, marquez une courte pause, puis redescendez lentement sous le niveau de la marche pour étirer les mollets.",
+        "points_cles": [
+          "Amplitude complète",
+          "Genoux tendus mais pas verrouillés",
+          "Descente lente"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/20-extension-des-pieds.svg",
+        "png": "schemas/png/20-extension-des-pieds.png"
+      },
+      "fiche_markdown": "fiches/20-extension-des-pieds.md",
+      "reference_livre": {
+        "page_livre": 48,
+        "page_pdf": 50
+      }
+    },
+    {
+      "id": "21-abduction-de-la-hanche-a-la-poulie-basse",
+      "ordre": 21,
+      "nom": "Abduction de la hanche à la poulie basse",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Moyen fessier",
+      "muscles_principaux": [
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "bandelette",
+          "libelle": "Tenseur du fascia lata / bandelette ilio-tibiale"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "materiel": [
+        "Poulie basse",
+        "Sangle de cheville"
+      ],
+      "explicatif": {
+        "position_depart": "Debout de profil à la poulie, sangle fixée à la cheville la plus éloignée, main en appui sur l'appareil.",
+        "execution": "Écartez la jambe sur le côté, genou tendu, sans pencher le buste. Revenez lentement en résistant au câble.",
+        "points_cles": [
+          "Bassin stable et de face",
+          "Amplitude modérée, pas de balancier",
+          "Pointe de pied vers l'avant"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/21-abduction-de-la-hanche-a-la-poulie-basse.svg",
+        "png": "schemas/png/21-abduction-de-la-hanche-a-la-poulie-basse.png"
+      },
+      "fiche_markdown": "fiches/21-abduction-de-la-hanche-a-la-poulie-basse.md",
+      "reference_livre": {
+        "page_livre": 50,
+        "page_pdf": 52
+      }
+    },
+    {
+      "id": "22-elevation-laterale-de-la-cuisse-au-sol",
+      "ordre": 22,
+      "nom": "Élévation latérale de la cuisse au sol",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Moyen fessier",
+      "muscles_principaux": [
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "bandelette",
+          "libelle": "Tenseur du fascia lata / bandelette ilio-tibiale"
+        }
+      ],
+      "materiel": [
+        "Tapis",
+        "Élastique optionnel"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le côté, tête sur le bras, hanches et genoux fléchis, pieds l'un sur l'autre.",
+        "execution": "En gardant les pieds en contact, ouvrez le genou du dessus vers le plafond, puis refermez lentement. Le bassin ne doit pas basculer vers l'arrière.",
+        "points_cles": [
+          "Bassin perpendiculaire au sol",
+          "Mouvement lent",
+          "Ajouter un élastique pour progresser"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/22-elevation-laterale-de-la-cuisse-au-sol.svg",
+        "png": "schemas/png/22-elevation-laterale-de-la-cuisse-au-sol.png"
+      },
+      "fiche_markdown": "fiches/22-elevation-laterale-de-la-cuisse-au-sol.md",
+      "reference_livre": {
+        "page_livre": 52,
+        "page_pdf": 54
+      }
+    },
+    {
+      "id": "23-souleve-de-terre-sur-une-jambe",
+      "ordre": 23,
+      "nom": "Soulevé de terre sur une jambe",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Ischio-jambiers et fessiers",
+      "muscles_principaux": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        },
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        }
+      ],
+      "materiel": [
+        "Haltère(s)"
+      ],
+      "explicatif": {
+        "position_depart": "Debout sur une jambe, genou d'appui légèrement fléchi, haltère tenu dans la main opposée.",
+        "execution": "Basculez le buste vers l'avant en tendant la jambe libre vers l'arrière, dos plat, jusqu'à ce que le buste soit presque parallèle au sol. Revenez en contractant le fessier de la jambe d'appui.",
+        "points_cles": [
+          "Dos neutre, bassin horizontal",
+          "Mouvement de charnière de hanche",
+          "Regard vers le sol"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/23-souleve-de-terre-sur-une-jambe.svg",
+        "png": "schemas/png/23-souleve-de-terre-sur-une-jambe.png"
+      },
+      "fiche_markdown": "fiches/23-souleve-de-terre-sur-une-jambe.md",
+      "reference_livre": {
+        "page_livre": 54,
+        "page_pdf": 56
+      }
+    },
+    {
+      "id": "24-developpe-des-jambes-pointes-exterieures",
+      "ordre": 24,
+      "nom": "Développé des jambes pointes extérieures",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps et adducteurs",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "materiel": [
+        "Presse à cuisses"
+      ],
+      "explicatif": {
+        "position_depart": "Assis dans la presse, dos et bassin plaqués, pieds écartés sur le plateau, pointes tournées vers l'extérieur.",
+        "execution": "Fléchissez les genoux pour descendre le plateau vers vous, puis poussez pour tendre les jambes sans verrouiller les genoux.",
+        "points_cles": [
+          "Genoux dans l'axe des pointes de pieds",
+          "Bassin qui ne décolle pas du siège",
+          "Ne pas bloquer les genoux en haut"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/24-developpe-des-jambes-pointes-exterieures.svg",
+        "png": "schemas/png/24-developpe-des-jambes-pointes-exterieures.png"
+      },
+      "fiche_markdown": "fiches/24-developpe-des-jambes-pointes-exterieures.md",
+      "reference_livre": {
+        "page_livre": 56,
+        "page_pdf": 58
+      }
+    },
+    {
+      "id": "25-extension-des-jambes",
+      "ordre": 25,
+      "nom": "Extension des jambes",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "muscles_secondaires": [],
+      "materiel": [
+        "Machine à extension"
+      ],
+      "explicatif": {
+        "position_depart": "Assis sur la machine, dos contre le dossier, coussin posé sur le bas des tibias, mains sur les poignées.",
+        "execution": "Tendez les jambes jusqu'à l'horizontale en contractant les quadriceps, puis redescendez lentement.",
+        "points_cles": [
+          "Axe du genou aligné avec l'axe de la machine",
+          "Pas d'élan",
+          "Descente contrôlée"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/25-extension-des-jambes.svg",
+        "png": "schemas/png/25-extension-des-jambes.png"
+      },
+      "fiche_markdown": "fiches/25-extension-des-jambes.md",
+      "reference_livre": {
+        "page_livre": 58,
+        "page_pdf": 60
+      }
+    },
+    {
+      "id": "26-flexion-des-jambes-a-la-machine",
+      "ordre": 26,
+      "nom": "Flexion des jambes à la machine",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Ischio-jambiers",
+      "muscles_principaux": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "materiel": [
+        "Machine leg curl"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé à plat ventre sur la machine, genoux juste au-delà du bord du banc, coussin au-dessus des talons.",
+        "execution": "Fléchissez les genoux pour amener le coussin vers les fesses, puis revenez lentement à l'extension.",
+        "points_cles": [
+          "Hanches collées au banc",
+          "Pas de cambrure lombaire",
+          "Retour lent"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/26-flexion-des-jambes-a-la-machine.svg",
+        "png": "schemas/png/26-flexion-des-jambes-a-la-machine.png"
+      },
+      "fiche_markdown": "fiches/26-flexion-des-jambes-a-la-machine.md",
+      "reference_livre": {
+        "page_livre": 60,
+        "page_pdf": 62
+      }
+    },
+    {
+      "id": "27-chaise",
+      "ordre": 27,
+      "nom": "Chaise",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        }
+      ],
+      "materiel": [
+        "Mur"
+      ],
+      "explicatif": {
+        "position_depart": "Dos contre un mur, pieds avancés à environ deux longueurs de pied du mur.",
+        "execution": "Glissez le long du mur jusqu'à ce que hanches et genoux forment un angle de 90°, puis maintenez la position.",
+        "points_cles": [
+          "Genoux au-dessus des chevilles",
+          "Dos entièrement au contact du mur",
+          "Commencer par 20 à 30 secondes"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/27-chaise.svg",
+        "png": "schemas/png/27-chaise.png"
+      },
+      "fiche_markdown": "fiches/27-chaise.md",
+      "reference_livre": {
+        "page_livre": 62,
+        "page_pdf": 64
+      }
+    },
+    {
+      "id": "28-pas-de-patineur",
+      "ordre": 28,
+      "nom": "Pas de patineur",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Grand fessier",
+      "muscles_principaux": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        },
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "materiel": [
+        "Poulie basse",
+        "Sangle de cheville"
+      ],
+      "explicatif": {
+        "position_depart": "Debout face à la poulie, sangle à la cheville, mains en appui sur l'appareil, légère flexion de la jambe d'appui.",
+        "execution": "Emmenez la jambe sanglée vers l'arrière et légèrement vers l'extérieur, comme une poussée de patineur, en contractant le fessier. Revenez lentement.",
+        "points_cles": [
+          "Buste stable, pas de cambrure",
+          "Contraction marquée en fin de mouvement",
+          "Retour contrôlé contre le câble"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/28-pas-de-patineur.svg",
+        "png": "schemas/png/28-pas-de-patineur.png"
+      },
+      "fiche_markdown": "fiches/28-pas-de-patineur.md",
+      "reference_livre": {
+        "page_livre": 64,
+        "page_pdf": 66
+      }
+    },
+    {
+      "id": "29-flexion-des-hanches-sur-un-ballon",
+      "ordre": 29,
+      "nom": "Flexion des hanches sur un ballon",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Fléchisseurs de hanche",
+      "muscles_principaux": [
+        {
+          "id": "flechisseurs_hanche",
+          "libelle": "Fléchisseurs de hanche (iliopsoas)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        },
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Ballon de gym"
+      ],
+      "explicatif": {
+        "position_depart": "En appui sur les mains comme pour des pompes, tibias posés sur un ballon.",
+        "execution": "Ramenez les genoux vers la poitrine en faisant rouler le ballon, puis tendez de nouveau les jambes pour revenir à la planche.",
+        "points_cles": [
+          "Épaules au-dessus des mains",
+          "Gainage pour éviter la cambrure",
+          "Mouvement lent"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/29-flexion-des-hanches-sur-un-ballon.svg",
+        "png": "schemas/png/29-flexion-des-hanches-sur-un-ballon.png"
+      },
+      "fiche_markdown": "fiches/29-flexion-des-hanches-sur-un-ballon.md",
+      "reference_livre": {
+        "page_livre": 66,
+        "page_pdf": 68
+      }
+    },
+    {
+      "id": "30-extension-du-buste",
+      "ordre": 30,
+      "nom": "Extension du buste",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Érecteurs du rachis",
+      "muscles_principaux": [
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "materiel": [
+        "Banc à lombaires"
+      ],
+      "explicatif": {
+        "position_depart": "Installé sur le banc, hanches juste au-dessus du coussin, chevilles calées, bras croisés sur la poitrine.",
+        "execution": "Fléchissez le buste vers l'avant en gardant le dos droit, puis remontez jusqu'à aligner le buste avec les jambes.",
+        "points_cles": [
+          "Ne pas dépasser l'alignement (pas d'hyperextension)",
+          "Mouvement lent",
+          "Regard vers le sol"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/30-extension-du-buste.svg",
+        "png": "schemas/png/30-extension-du-buste.png"
+      },
+      "fiche_markdown": "fiches/30-extension-du-buste.md",
+      "reference_livre": {
+        "page_livre": 72,
+        "page_pdf": 74
+      }
+    },
+    {
+      "id": "31-souleve-de-terre-roumain",
+      "ordre": 31,
+      "nom": "Soulevé de terre roumain",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Ischio-jambiers et lombaires",
+      "muscles_principaux": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        },
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Barre ou haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds à largeur de hanches, barre tenue en pronation devant les cuisses, genoux légèrement fléchis.",
+        "execution": "Poussez les hanches vers l'arrière et laissez la barre descendre le long des cuisses, dos plat, jusqu'à sentir l'étirement des ischio-jambiers. Remontez en ramenant les hanches vers l'avant.",
+        "points_cles": [
+          "Barre proche des jambes",
+          "Dos neutre en permanence",
+          "Flexion de genou fixe"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/31-souleve-de-terre-roumain.svg",
+        "png": "schemas/png/31-souleve-de-terre-roumain.png"
+      },
+      "fiche_markdown": "fiches/31-souleve-de-terre-roumain.md",
+      "reference_livre": {
+        "page_livre": 74,
+        "page_pdf": 76
+      }
+    },
+    {
+      "id": "32-tirage-horizontal-avec-haltere",
+      "ordre": 32,
+      "nom": "Tirage horizontal avec haltère",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        },
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        },
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        }
+      ],
+      "materiel": [
+        "Haltère",
+        "Banc"
+      ],
+      "explicatif": {
+        "position_depart": "Un genou et une main en appui sur le banc, dos plat, haltère tenu bras tendu dans l'autre main.",
+        "execution": "Tirez l'haltère vers la hanche en gardant le coude près du corps, puis redescendez lentement bras tendu.",
+        "points_cles": [
+          "Dos parallèle au sol",
+          "Pas de rotation du buste",
+          "Rapprocher l'omoplate de la colonne"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/32-tirage-horizontal-avec-haltere.svg",
+        "png": "schemas/png/32-tirage-horizontal-avec-haltere.png"
+      },
+      "fiche_markdown": "fiches/32-tirage-horizontal-avec-haltere.md",
+      "reference_livre": {
+        "page_livre": 76,
+        "page_pdf": 78
+      }
+    },
+    {
+      "id": "33-tirage-horizontal-a-la-barre",
+      "ordre": 33,
+      "nom": "Tirage horizontal à la barre",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal et haut du dos",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        },
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        },
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        },
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        }
+      ],
+      "materiel": [
+        "Barre"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, genoux fléchis, buste penché vers l'avant (environ 45°), dos plat, barre tenue bras tendus.",
+        "execution": "Tirez la barre vers le bas du sternum en serrant les omoplates, puis redescendez de façon contrôlée.",
+        "points_cles": [
+          "Dos neutre tout le long",
+          "Coudes vers l'arrière",
+          "Pas d'élan avec le buste"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/33-tirage-horizontal-a-la-barre.svg",
+        "png": "schemas/png/33-tirage-horizontal-a-la-barre.png"
+      },
+      "fiche_markdown": "fiches/33-tirage-horizontal-a-la-barre.md",
+      "reference_livre": {
+        "page_livre": 78,
+        "page_pdf": 80
+      }
+    },
+    {
+      "id": "34-souleve-de-terre",
+      "ordre": 34,
+      "nom": "Soulevé de terre",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Érecteurs du rachis, fessiers et ischio-jambiers",
+      "muscles_principaux": [
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        },
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        },
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        }
+      ],
+      "materiel": [
+        "Barre"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds à largeur de hanches sous la barre, genoux fléchis, mains juste à l'extérieur des jambes, dos plat.",
+        "execution": "Poussez dans le sol pour décoller la barre en la gardant au contact des jambes, puis tendez hanches et genoux ensemble jusqu'à la position debout. Redescendez en suivant le même trajet.",
+        "points_cles": [
+          "Dos neutre, jamais arrondi",
+          "Barre collée aux jambes",
+          "Gainage abdominal avant de tirer"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/34-souleve-de-terre.svg",
+        "png": "schemas/png/34-souleve-de-terre.png"
+      },
+      "fiche_markdown": "fiches/34-souleve-de-terre.md",
+      "reference_livre": {
+        "page_livre": 80,
+        "page_pdf": 82
+      }
+    },
+    {
+      "id": "35-traction-a-la-barre-fixe",
+      "ordre": 35,
+      "nom": "Traction à la barre fixe",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        },
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        },
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Barre fixe"
+      ],
+      "explicatif": {
+        "position_depart": "Suspendu à la barre, mains en pronation un peu plus écartées que les épaules, bras tendus.",
+        "execution": "Tirez en abaissant les omoplates jusqu'à amener le menton au-dessus de la barre, puis redescendez lentement jusqu'à l'extension complète.",
+        "points_cles": [
+          "Pas de balancement",
+          "Descente contrôlée",
+          "Version assistée (élastique ou machine) pour débuter"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/35-traction-a-la-barre-fixe.svg",
+        "png": "schemas/png/35-traction-a-la-barre-fixe.png"
+      },
+      "fiche_markdown": "fiches/35-traction-a-la-barre-fixe.md",
+      "reference_livre": {
+        "page_livre": 82,
+        "page_pdf": 84
+      }
+    },
+    {
+      "id": "36-traction-couche",
+      "ordre": 36,
+      "nom": "Traction couché",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal et haut du dos",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        },
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        },
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "materiel": [
+        "Barre basse ou cage"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sous une barre fixée à hauteur de hanche, mains en pronation, corps tendu, talons au sol.",
+        "execution": "Tirez la poitrine vers la barre en gardant le corps gainé et aligné, puis redescendez bras tendus.",
+        "points_cles": [
+          "Corps rigide comme une planche",
+          "Serrer les omoplates en haut",
+          "Plus le corps est horizontal, plus c'est difficile"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/36-traction-couche.svg",
+        "png": "schemas/png/36-traction-couche.png"
+      },
+      "fiche_markdown": "fiches/36-traction-couche.md",
+      "reference_livre": {
+        "page_livre": 84,
+        "page_pdf": 86
+      }
+    },
+    {
+      "id": "37-pull-over",
+      "ordre": 37,
+      "nom": "Pull-over",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal et pectoraux",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        },
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "materiel": [
+        "Haltère",
+        "Banc"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur un banc, haltère tenu à deux mains au-dessus de la poitrine, coudes légèrement fléchis.",
+        "execution": "Descendez l'haltère en arc de cercle derrière la tête jusqu'à sentir l'étirement, puis ramenez-le au-dessus de la poitrine.",
+        "points_cles": [
+          "Coudes fixes en légère flexion",
+          "Pas de cambrure excessive",
+          "Amplitude selon la mobilité des épaules"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/37-pull-over.svg",
+        "png": "schemas/png/37-pull-over.png"
+      },
+      "fiche_markdown": "fiches/37-pull-over.md",
+      "reference_livre": {
+        "page_livre": 86,
+        "page_pdf": 88
+      }
+    },
+    {
+      "id": "38-tirage-poitrine-a-la-poulie-haute",
+      "ordre": 38,
+      "nom": "Tirage-poitrine à la poulie haute",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        },
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        },
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        }
+      ],
+      "materiel": [
+        "Poulie haute",
+        "Barre large"
+      ],
+      "explicatif": {
+        "position_depart": "Assis face à l'appareil, cuisses calées, barre tenue en pronation large, bras tendus.",
+        "execution": "Tirez la barre vers le haut de la poitrine en abaissant les épaules et en ramenant les coudes vers les côtes, puis remontez lentement.",
+        "points_cles": [
+          "Buste légèrement incliné en arrière",
+          "Jamais derrière la nuque",
+          "Épaules basses"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/38-tirage-poitrine-a-la-poulie-haute.svg",
+        "png": "schemas/png/38-tirage-poitrine-a-la-poulie-haute.png"
+      },
+      "fiche_markdown": "fiches/38-tirage-poitrine-a-la-poulie-haute.md",
+      "reference_livre": {
+        "page_livre": 88,
+        "page_pdf": 90
+      }
+    },
+    {
+      "id": "39-tirage-a-la-poulie-basse",
+      "ordre": 39,
+      "nom": "Tirage à la poulie basse",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal et haut du dos",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        },
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        },
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "materiel": [
+        "Poulie basse",
+        "Poignée triangle"
+      ],
+      "explicatif": {
+        "position_depart": "Assis face à la poulie, pieds sur les cale-pieds, genoux légèrement fléchis, buste droit, bras tendus.",
+        "execution": "Tirez la poignée vers le nombril en serrant les omoplates, puis laissez revenir lentement les bras sans arrondir le dos.",
+        "points_cles": [
+          "Buste fixe, pas de balancier",
+          "Coudes près du corps",
+          "Poitrine ouverte"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/39-tirage-a-la-poulie-basse.svg",
+        "png": "schemas/png/39-tirage-a-la-poulie-basse.png"
+      },
+      "fiche_markdown": "fiches/39-tirage-a-la-poulie-basse.md",
+      "reference_livre": {
+        "page_livre": 90,
+        "page_pdf": 92
+      }
+    },
+    {
+      "id": "40-tirage-bras-tendus-a-la-poulie-haute",
+      "ordre": 40,
+      "nom": "Tirage bras tendus à la poulie haute",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "materiel": [
+        "Poulie haute",
+        "Barre droite"
+      ],
+      "explicatif": {
+        "position_depart": "Debout face à la poulie, buste légèrement penché, barre tenue bras tendus à hauteur des yeux.",
+        "execution": "Abaissez la barre jusqu'aux cuisses en gardant les bras presque tendus, puis remontez lentement.",
+        "points_cles": [
+          "Coudes fixes",
+          "Le mouvement vient de l'épaule",
+          "Gainage abdominal"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/40-tirage-bras-tendus-a-la-poulie-haute.svg",
+        "png": "schemas/png/40-tirage-bras-tendus-a-la-poulie-haute.png"
+      },
+      "fiche_markdown": "fiches/40-tirage-bras-tendus-a-la-poulie-haute.md",
+      "reference_livre": {
+        "page_livre": 92,
+        "page_pdf": 94
+      }
+    },
+    {
+      "id": "41-abduction-des-bras-a-la-poulie-haute",
+      "ordre": 41,
+      "nom": "Abduction des bras à la poulie haute",
+      "categorie": {
+        "id": "dos",
+        "libelle": "Dos"
+      },
+      "groupe_musculaire_principal": "Grand dorsal",
+      "muscles_principaux": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        },
+        {
+          "id": "coiffe",
+          "libelle": "Coiffe des rotateurs (infra-épineux, petit rond)"
+        }
+      ],
+      "materiel": [
+        "Deux poulies hautes"
+      ],
+      "explicatif": {
+        "position_depart": "Debout entre deux poulies hautes, une poignée dans chaque main, bras tendus en V au-dessus de la tête.",
+        "execution": "Abaissez les bras sur les côtés jusqu'à hauteur des épaules ou un peu en dessous, en rapprochant les omoplates, puis remontez lentement.",
+        "points_cles": [
+          "Coudes légèrement fléchis",
+          "Pas de haussement d'épaules",
+          "Mouvement symétrique"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/41-abduction-des-bras-a-la-poulie-haute.svg",
+        "png": "schemas/png/41-abduction-des-bras-a-la-poulie-haute.png"
+      },
+      "fiche_markdown": "fiches/41-abduction-des-bras-a-la-poulie-haute.md",
+      "reference_livre": {
+        "page_livre": 94,
+        "page_pdf": 96
+      }
+    },
+    {
+      "id": "42-pompes",
+      "ordre": 42,
+      "nom": "Pompes",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "materiel": [
+        "Aucun"
+      ],
+      "explicatif": {
+        "position_depart": "En appui sur les mains (un peu plus écartées que les épaules) et la pointe des pieds, corps aligné de la tête aux talons.",
+        "execution": "Fléchissez les bras pour descendre la poitrine près du sol, puis poussez pour revenir bras tendus.",
+        "points_cles": [
+          "Gainage : pas de bassin qui tombe",
+          "Coudes à environ 45° du buste",
+          "Version sur les genoux pour débuter"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/42-pompes.svg",
+        "png": "schemas/png/42-pompes.png"
+      },
+      "fiche_markdown": "fiches/42-pompes.md",
+      "reference_livre": {
+        "page_livre": 100,
+        "page_pdf": 102
+      }
+    },
+    {
+      "id": "43-ecarte-en-appui-sur-les-bras",
+      "ordre": 43,
+      "nom": "Écarté en appui sur les bras",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        },
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "materiel": [
+        "Serviettes ou disques glissants",
+        "Sol lisse"
+      ],
+      "explicatif": {
+        "position_depart": "En position de pompe, chaque main posée sur une serviette ou un disque glissant.",
+        "execution": "Écartez lentement les mains sur le côté en laissant descendre la poitrine, puis ramenez-les sous les épaules en serrant les pectoraux.",
+        "points_cles": [
+          "Amplitude progressive",
+          "Corps gainé",
+          "Commencer sur les genoux"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/43-ecarte-en-appui-sur-les-bras.svg",
+        "png": "schemas/png/43-ecarte-en-appui-sur-les-bras.png"
+      },
+      "fiche_markdown": "fiches/43-ecarte-en-appui-sur-les-bras.md",
+      "reference_livre": {
+        "page_livre": 102,
+        "page_pdf": 104
+      }
+    },
+    {
+      "id": "44-ecarte-incline",
+      "ordre": 44,
+      "nom": "Écarté incliné",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux (faisceau supérieur)",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        }
+      ],
+      "materiel": [
+        "Haltères",
+        "Banc inclinable"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur un banc incliné à 30-45°, haltères au-dessus de la poitrine, paumes face à face, coudes légèrement fléchis.",
+        "execution": "Ouvrez les bras en arc de cercle jusqu'à sentir l'étirement des pectoraux, puis refermez en gardant la même flexion des coudes.",
+        "points_cles": [
+          "Coudes fixes",
+          "Ne pas descendre trop bas",
+          "Mouvement lent"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/44-ecarte-incline.svg",
+        "png": "schemas/png/44-ecarte-incline.png"
+      },
+      "fiche_markdown": "fiches/44-ecarte-incline.md",
+      "reference_livre": {
+        "page_livre": 104,
+        "page_pdf": 106
+      }
+    },
+    {
+      "id": "45-developpe-couche",
+      "ordre": 45,
+      "nom": "Développé couché",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Barre",
+        "Banc",
+        "Pareur conseillé"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur un banc, pieds au sol, omoplates serrées, barre tenue bras tendus, mains un peu plus écartées que les épaules.",
+        "execution": "Descendez la barre jusqu'au bas des pectoraux en inspirant, puis poussez pour revenir bras tendus en expirant.",
+        "points_cles": [
+          "Fesses et omoplates en contact avec le banc",
+          "Poignets droits",
+          "Barre contrôlée, pas de rebond"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/45-developpe-couche.svg",
+        "png": "schemas/png/45-developpe-couche.png"
+      },
+      "fiche_markdown": "fiches/45-developpe-couche.md",
+      "reference_livre": {
+        "page_livre": 106,
+        "page_pdf": 108
+      }
+    },
+    {
+      "id": "46-developpe-incline",
+      "ordre": 46,
+      "nom": "Développé incliné",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux (faisceau supérieur)",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "materiel": [
+        "Barre ou haltères",
+        "Banc inclinable"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur un banc incliné à 30-45°, barre tenue au-dessus du haut de la poitrine.",
+        "execution": "Descendez la barre vers le haut de la poitrine, puis poussez verticalement jusqu'à l'extension des bras.",
+        "points_cles": [
+          "Inclinaison modérée",
+          "Omoplates serrées",
+          "Coudes sous la barre"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/46-developpe-incline.svg",
+        "png": "schemas/png/46-developpe-incline.png"
+      },
+      "fiche_markdown": "fiches/46-developpe-incline.md",
+      "reference_livre": {
+        "page_livre": 108,
+        "page_pdf": 110
+      }
+    },
+    {
+      "id": "47-repulsion-a-la-machine",
+      "ordre": 47,
+      "nom": "Répulsion à la machine",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux (faisceau inférieur) et triceps",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        },
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Machine à dips"
+      ],
+      "explicatif": {
+        "position_depart": "En appui sur les poignées de la machine, bras tendus, buste légèrement penché vers l'avant.",
+        "execution": "Fléchissez les coudes pour descendre le corps jusqu'à ce que les bras soient à peu près parallèles au sol, puis poussez pour remonter.",
+        "points_cles": [
+          "Épaules basses",
+          "Ne pas descendre trop bas",
+          "Assistance réglée selon le niveau"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/47-repulsion-a-la-machine.svg",
+        "png": "schemas/png/47-repulsion-a-la-machine.png"
+      },
+      "fiche_markdown": "fiches/47-repulsion-a-la-machine.md",
+      "reference_livre": {
+        "page_livre": 110,
+        "page_pdf": 112
+      }
+    },
+    {
+      "id": "48-developpe-a-la-machine-specifique",
+      "ordre": 48,
+      "nom": "Développé à la machine spécifique",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Machine à pectoraux"
+      ],
+      "explicatif": {
+        "position_depart": "Assis, dos contre le dossier, poignées à hauteur du milieu de la poitrine.",
+        "execution": "Poussez les poignées vers l'avant jusqu'à l'extension des bras sans verrouiller, puis revenez lentement.",
+        "points_cles": [
+          "Régler le siège pour aligner les poignées avec la poitrine",
+          "Dos plaqué",
+          "Retour contrôlé"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/48-developpe-a-la-machine-specifique.svg",
+        "png": "schemas/png/48-developpe-a-la-machine-specifique.png"
+      },
+      "fiche_markdown": "fiches/48-developpe-a-la-machine-specifique.md",
+      "reference_livre": {
+        "page_livre": 112,
+        "page_pdf": 114
+      }
+    },
+    {
+      "id": "49-rotation-laterale-du-bras",
+      "ordre": 49,
+      "nom": "Rotation latérale du bras",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Coiffe des rotateurs",
+      "muscles_principaux": [
+        {
+          "id": "coiffe",
+          "libelle": "Coiffe des rotateurs (infra-épineux, petit rond)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        }
+      ],
+      "materiel": [
+        "Haltère léger",
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le côté, coude du bras supérieur fléchi à 90° et collé au flanc, haltère léger dans la main, avant-bras devant le ventre.",
+        "execution": "Faites pivoter l'avant-bras vers le plafond sans décoller le coude, puis revenez lentement.",
+        "points_cles": [
+          "Charge très légère",
+          "Coude fixe contre le corps",
+          "Mouvement lent et précis"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/49-rotation-laterale-du-bras.svg",
+        "png": "schemas/png/49-rotation-laterale-du-bras.png"
+      },
+      "fiche_markdown": "fiches/49-rotation-laterale-du-bras.md",
+      "reference_livre": {
+        "page_livre": 118,
+        "page_pdf": 120
+      }
+    },
+    {
+      "id": "50-elevation-laterale-buste-penche-en-avant",
+      "ordre": 50,
+      "nom": "Élévation latérale buste penché en avant",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes postérieurs",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        },
+        {
+          "id": "coiffe",
+          "libelle": "Coiffe des rotateurs (infra-épineux, petit rond)"
+        }
+      ],
+      "materiel": [
+        "Haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, genoux fléchis, buste penché presque à l'horizontale, dos plat, haltères sous les épaules.",
+        "execution": "Écartez les bras sur les côtés, coudes légèrement fléchis, jusqu'à hauteur des épaules, puis redescendez lentement.",
+        "points_cles": [
+          "Dos neutre",
+          "Pas d'élan",
+          "Charge légère à modérée"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/50-elevation-laterale-buste-penche-en-avant.svg",
+        "png": "schemas/png/50-elevation-laterale-buste-penche-en-avant.png"
+      },
+      "fiche_markdown": "fiches/50-elevation-laterale-buste-penche-en-avant.md",
+      "reference_livre": {
+        "page_livre": 120,
+        "page_pdf": 122
+      }
+    },
+    {
+      "id": "51-tirage-vertical-avec-halteres",
+      "ordre": 51,
+      "nom": "Tirage vertical avec haltères",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes latéraux et trapèzes",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        },
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, haltères tenus devant les cuisses en pronation.",
+        "execution": "Montez les haltères le long du corps en menant avec les coudes jusqu'à hauteur de la poitrine, puis redescendez.",
+        "points_cles": [
+          "Coudes plus hauts que les poignets",
+          "Ne pas dépasser la hauteur des épaules",
+          "Prise pas trop serrée"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/51-tirage-vertical-avec-halteres.svg",
+        "png": "schemas/png/51-tirage-vertical-avec-halteres.png"
+      },
+      "fiche_markdown": "fiches/51-tirage-vertical-avec-halteres.md",
+      "reference_livre": {
+        "page_livre": 122,
+        "page_pdf": 124
+      }
+    },
+    {
+      "id": "52-haussement-d-epaules-avec-halteres",
+      "ordre": 52,
+      "nom": "Haussement d'épaules avec haltères",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Trapèzes",
+      "muscles_principaux": [
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, bras tendus le long du corps, un haltère dans chaque main.",
+        "execution": "Montez les épaules vers les oreilles, marquez une courte pause, puis redescendez lentement.",
+        "points_cles": [
+          "Mouvement vertical, sans rotation",
+          "Bras tendus",
+          "Cou relâché"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/52-haussement-d-epaules-avec-halteres.svg",
+        "png": "schemas/png/52-haussement-d-epaules-avec-halteres.png"
+      },
+      "fiche_markdown": "fiches/52-haussement-d-epaules-avec-halteres.md",
+      "reference_livre": {
+        "page_livre": 124,
+        "page_pdf": 126
+      }
+    },
+    {
+      "id": "53-developpe-assis-avec-halteres",
+      "ordre": 53,
+      "nom": "Développé assis avec haltères",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "materiel": [
+        "Haltères",
+        "Banc à dossier"
+      ],
+      "explicatif": {
+        "position_depart": "Assis sur un banc à dossier vertical, haltères à hauteur des épaules, paumes vers l'avant.",
+        "execution": "Poussez les haltères vers le haut jusqu'à l'extension des bras, puis redescendez à hauteur des oreilles.",
+        "points_cles": [
+          "Dos contre le dossier",
+          "Pas de cambrure",
+          "Coudes sous les poignets"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/53-developpe-assis-avec-halteres.svg",
+        "png": "schemas/png/53-developpe-assis-avec-halteres.png"
+      },
+      "fiche_markdown": "fiches/53-developpe-assis-avec-halteres.md",
+      "reference_livre": {
+        "page_livre": 126,
+        "page_pdf": 128
+      }
+    },
+    {
+      "id": "54-elevation-frontale-avec-halteres",
+      "ordre": 54,
+      "nom": "Élévation frontale avec haltères",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes antérieurs",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "materiel": [
+        "Haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, haltères devant les cuisses, paumes vers le corps.",
+        "execution": "Montez un bras (ou les deux) devant vous jusqu'à hauteur des épaules, coude légèrement fléchi, puis redescendez lentement.",
+        "points_cles": [
+          "Pas de balancement du buste",
+          "Ne pas dépasser l'horizontale",
+          "Charge légère"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/54-elevation-frontale-avec-halteres.svg",
+        "png": "schemas/png/54-elevation-frontale-avec-halteres.png"
+      },
+      "fiche_markdown": "fiches/54-elevation-frontale-avec-halteres.md",
+      "reference_livre": {
+        "page_livre": 128,
+        "page_pdf": 130
+      }
+    },
+    {
+      "id": "55-elevation-antero-laterale-pouce-vers-le-bas",
+      "ordre": 55,
+      "nom": "Élévation antéro-latérale pouce vers le bas",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes et sus-épineux",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        },
+        {
+          "id": "coiffe",
+          "libelle": "Coiffe des rotateurs (infra-épineux, petit rond)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "materiel": [
+        "Haltères légers"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, haltères le long du corps, pouces tournés vers les cuisses.",
+        "execution": "Montez les bras dans un plan intermédiaire (environ 30° vers l'avant) jusqu'à hauteur des épaules, pouces orientés vers le bas, puis redescendez.",
+        "points_cles": [
+          "Charge très légère",
+          "Arrêter en cas de douleur à l'épaule",
+          "Mouvement lent"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/55-elevation-antero-laterale-pouce-vers-le-bas.svg",
+        "png": "schemas/png/55-elevation-antero-laterale-pouce-vers-le-bas.png"
+      },
+      "fiche_markdown": "fiches/55-elevation-antero-laterale-pouce-vers-le-bas.md",
+      "reference_livre": {
+        "page_livre": 130,
+        "page_pdf": 132
+      }
+    },
+    {
+      "id": "56-elevation-laterale",
+      "ordre": 56,
+      "nom": "Élévation latérale",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes latéraux",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, haltères le long du corps, coudes légèrement fléchis.",
+        "execution": "Écartez les bras sur les côtés jusqu'à hauteur des épaules, puis redescendez lentement.",
+        "points_cles": [
+          "Coudes légèrement au-dessus des poignets",
+          "Pas d'élan",
+          "Épaules basses"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/56-elevation-laterale.svg",
+        "png": "schemas/png/56-elevation-laterale.png"
+      },
+      "fiche_markdown": "fiches/56-elevation-laterale.md",
+      "reference_livre": {
+        "page_livre": 132,
+        "page_pdf": 134
+      }
+    },
+    {
+      "id": "57-extension-triceps-couche-a-la-barre",
+      "ordre": 57,
+      "nom": "Extension triceps couché à la barre",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Triceps",
+      "muscles_principaux": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Barre EZ ou droite",
+        "Banc"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur un banc, barre tenue bras tendus au-dessus de la poitrine, mains à largeur d'épaules.",
+        "execution": "Fléchissez uniquement les coudes pour descendre la barre vers le front, puis tendez les bras.",
+        "points_cles": [
+          "Coudes fixes et serrés",
+          "Descente lente",
+          "Pareur conseillé"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/57-extension-triceps-couche-a-la-barre.svg",
+        "png": "schemas/png/57-extension-triceps-couche-a-la-barre.png"
+      },
+      "fiche_markdown": "fiches/57-extension-triceps-couche-a-la-barre.md",
+      "reference_livre": {
+        "page_livre": 138,
+        "page_pdf": 140
+      }
+    },
+    {
+      "id": "58-repulsion-en-appui-sur-un-banc",
+      "ordre": 58,
+      "nom": "Répulsion en appui sur un banc",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Triceps",
+      "muscles_principaux": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Banc"
+      ],
+      "explicatif": {
+        "position_depart": "Dos au banc, mains posées sur le bord, doigts vers l'avant, jambes tendues ou fléchies devant.",
+        "execution": "Fléchissez les coudes pour descendre les fesses vers le sol, puis poussez pour remonter bras tendus.",
+        "points_cles": [
+          "Dos près du banc",
+          "Coudes vers l'arrière",
+          "Jambes fléchies pour faciliter"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/58-repulsion-en-appui-sur-un-banc.svg",
+        "png": "schemas/png/58-repulsion-en-appui-sur-un-banc.png"
+      },
+      "fiche_markdown": "fiches/58-repulsion-en-appui-sur-un-banc.md",
+      "reference_livre": {
+        "page_livre": 140,
+        "page_pdf": 142
+      }
+    },
+    {
+      "id": "59-biceps-avec-halteres",
+      "ordre": 59,
+      "nom": "Biceps avec haltères",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Biceps",
+      "muscles_principaux": [
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout ou assis, haltères le long du corps, paumes vers l'avant.",
+        "execution": "Fléchissez les coudes pour monter les haltères vers les épaules, puis redescendez lentement jusqu'à l'extension.",
+        "points_cles": [
+          "Coudes fixes contre le corps",
+          "Pas de balancement",
+          "Extension complète en bas"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/59-biceps-avec-halteres.svg",
+        "png": "schemas/png/59-biceps-avec-halteres.png"
+      },
+      "fiche_markdown": "fiches/59-biceps-avec-halteres.md",
+      "reference_livre": {
+        "page_livre": 142,
+        "page_pdf": 144
+      }
+    },
+    {
+      "id": "60-biceps-prise-marteau",
+      "ordre": 60,
+      "nom": "Biceps « prise marteau »",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Biceps et brachio-radial",
+      "muscles_principaux": [
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        },
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "muscles_secondaires": [],
+      "materiel": [
+        "Haltères"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, haltères le long du corps, paumes face à face.",
+        "execution": "Fléchissez les coudes en gardant les paumes face à face jusqu'à hauteur des épaules, puis redescendez.",
+        "points_cles": [
+          "Poignets neutres",
+          "Coudes fixes",
+          "Alterner ou simultané"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/60-biceps-prise-marteau.svg",
+        "png": "schemas/png/60-biceps-prise-marteau.png"
+      },
+      "fiche_markdown": "fiches/60-biceps-prise-marteau.md",
+      "reference_livre": {
+        "page_livre": 144,
+        "page_pdf": 146
+      }
+    },
+    {
+      "id": "61-flexion-des-poignets-a-la-barre",
+      "ordre": 61,
+      "nom": "Flexion des poignets à la barre",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Fléchisseurs de l'avant-bras",
+      "muscles_principaux": [
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "muscles_secondaires": [],
+      "materiel": [
+        "Barre légère",
+        "Banc"
+      ],
+      "explicatif": {
+        "position_depart": "Assis, avant-bras posés sur les cuisses ou un banc, poignets dans le vide, barre tenue en supination.",
+        "execution": "Laissez la barre descendre en ouvrant légèrement les doigts, puis refermez et fléchissez les poignets vers le haut.",
+        "points_cles": [
+          "Avant-bras immobiles",
+          "Charge légère",
+          "Amplitude complète"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/61-flexion-des-poignets-a-la-barre.svg",
+        "png": "schemas/png/61-flexion-des-poignets-a-la-barre.png"
+      },
+      "fiche_markdown": "fiches/61-flexion-des-poignets-a-la-barre.md",
+      "reference_livre": {
+        "page_livre": 146,
+        "page_pdf": 148
+      }
+    },
+    {
+      "id": "62-triceps-buste-penche-en-avant",
+      "ordre": 62,
+      "nom": "Triceps buste penché en avant",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Triceps",
+      "muscles_principaux": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        }
+      ],
+      "materiel": [
+        "Haltère",
+        "Banc"
+      ],
+      "explicatif": {
+        "position_depart": "Un genou et une main en appui sur un banc, dos plat, bras de travail fléchi, coude collé au flanc.",
+        "execution": "Tendez l'avant-bras vers l'arrière jusqu'à l'extension complète, puis revenez lentement à 90°.",
+        "points_cles": [
+          "Bras supérieur parallèle au sol et immobile",
+          "Pas de rotation du buste",
+          "Contraction en fin d'extension"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/62-triceps-buste-penche-en-avant.svg",
+        "png": "schemas/png/62-triceps-buste-penche-en-avant.png"
+      },
+      "fiche_markdown": "fiches/62-triceps-buste-penche-en-avant.md",
+      "reference_livre": {
+        "page_livre": 148,
+        "page_pdf": 150
+      }
+    },
+    {
+      "id": "63-triceps-a-la-poulie-haute",
+      "ordre": 63,
+      "nom": "Triceps à la poulie haute",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Triceps",
+      "muscles_principaux": [
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Poulie haute",
+        "Barre ou corde"
+      ],
+      "explicatif": {
+        "position_depart": "Debout face à la poulie, coudes collés au corps, avant-bras à l'horizontale, barre en pronation.",
+        "execution": "Poussez la barre vers le bas jusqu'à l'extension des coudes, puis remontez lentement jusqu'à 90°.",
+        "points_cles": [
+          "Coudes fixes",
+          "Buste stable",
+          "Poignets droits"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/63-triceps-a-la-poulie-haute.svg",
+        "png": "schemas/png/63-triceps-a-la-poulie-haute.png"
+      },
+      "fiche_markdown": "fiches/63-triceps-a-la-poulie-haute.md",
+      "reference_livre": {
+        "page_livre": 150,
+        "page_pdf": 152
+      }
+    },
+    {
+      "id": "64-biceps-a-la-barre",
+      "ordre": 64,
+      "nom": "Biceps à la barre",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Biceps",
+      "muscles_principaux": [
+        {
+          "id": "biceps",
+          "libelle": "Biceps"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Barre"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, barre tenue en supination à largeur d'épaules, bras tendus.",
+        "execution": "Fléchissez les coudes pour monter la barre vers les épaules, puis redescendez lentement.",
+        "points_cles": [
+          "Pas de cambrure ni d'élan",
+          "Coudes contre le corps",
+          "Descente contrôlée"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/64-biceps-a-la-barre.svg",
+        "png": "schemas/png/64-biceps-a-la-barre.png"
+      },
+      "fiche_markdown": "fiches/64-biceps-a-la-barre.md",
+      "reference_livre": {
+        "page_livre": 152,
+        "page_pdf": 154
+      }
+    },
+    {
+      "id": "65-transverses-de-l-abdomen",
+      "ordre": 65,
+      "nom": "Transverses de l'abdomen",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Transverse de l'abdomen",
+      "muscles_principaux": [
+        {
+          "id": "transverse",
+          "libelle": "Transverse de l'abdomen"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        }
+      ],
+      "materiel": [
+        "Ballon de gym"
+      ],
+      "explicatif": {
+        "position_depart": "Assis sur un ballon, pieds au sol à largeur de hanches, dos droit, mains sur les hanches ou le ventre.",
+        "execution": "Expirez en rentrant le nombril vers la colonne sans bouger le bassin, maintenez quelques secondes, puis relâchez.",
+        "points_cles": [
+          "Respiration lente",
+          "Colonne immobile",
+          "Peut se faire au quotidien"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/65-transverses-de-l-abdomen.svg",
+        "png": "schemas/png/65-transverses-de-l-abdomen.png"
+      },
+      "fiche_markdown": "fiches/65-transverses-de-l-abdomen.md",
+      "reference_livre": {
+        "page_livre": 158,
+        "page_pdf": 160
+      }
+    },
+    {
+      "id": "66-enroulement-vertebral",
+      "ordre": 66,
+      "nom": "Enroulement vertébral",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Grand droit de l'abdomen",
+      "muscles_principaux": [
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le dos, genoux fléchis, pieds au sol, mains derrière la tête, coudes écartés.",
+        "execution": "Enroulez le haut du dos pour décoller les omoplates du sol en expirant, puis redescendez lentement.",
+        "points_cles": [
+          "Ne pas tirer sur la nuque",
+          "Bas du dos au sol",
+          "Regard vers le plafond"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/66-enroulement-vertebral.svg",
+        "png": "schemas/png/66-enroulement-vertebral.png"
+      },
+      "fiche_markdown": "fiches/66-enroulement-vertebral.md",
+      "reference_livre": {
+        "page_livre": 160,
+        "page_pdf": 162
+      }
+    },
+    {
+      "id": "67-obliques-en-rotation",
+      "ordre": 67,
+      "nom": "Obliques en rotation",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Obliques",
+      "muscles_principaux": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le dos, genoux fléchis, une cheville posée sur le genou opposé, mains derrière la tête.",
+        "execution": "Enroulez le buste en dirigeant le coude opposé vers le genou levé, puis redescendez. Changez de côté.",
+        "points_cles": [
+          "Rotation depuis le buste, pas depuis le coude",
+          "Expirer en montant",
+          "Bassin stable"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/67-obliques-en-rotation.svg",
+        "png": "schemas/png/67-obliques-en-rotation.png"
+      },
+      "fiche_markdown": "fiches/67-obliques-en-rotation.md",
+      "reference_livre": {
+        "page_livre": 162,
+        "page_pdf": 164
+      }
+    },
+    {
+      "id": "68-flexion-laterale-du-buste-sur-ballon",
+      "ordre": 68,
+      "nom": "Flexion latérale du buste sur ballon",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Obliques",
+      "muscles_principaux": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "materiel": [
+        "Ballon de gym",
+        "Mur optionnel"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le côté sur un ballon, hanche en appui, pieds calés au sol ou contre un mur, mains derrière la tête.",
+        "execution": "Inclinez le buste vers le haut sur le côté, puis redescendez lentement en épousant le ballon.",
+        "points_cles": [
+          "Buste dans le plan latéral",
+          "Pas de rotation",
+          "Pieds bien calés"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/68-flexion-laterale-du-buste-sur-ballon.svg",
+        "png": "schemas/png/68-flexion-laterale-du-buste-sur-ballon.png"
+      },
+      "fiche_markdown": "fiches/68-flexion-laterale-du-buste-sur-ballon.md",
+      "reference_livre": {
+        "page_livre": 164,
+        "page_pdf": 166
+      }
+    },
+    {
+      "id": "69-abdominaux-a-la-roue",
+      "ordre": 69,
+      "nom": "Abdominaux à la roue",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Grand droit de l'abdomen",
+      "muscles_principaux": [
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        },
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "materiel": [
+        "Roue abdominale",
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "À genoux, mains sur les poignées de la roue posée sous les épaules, dos neutre.",
+        "execution": "Faites rouler la roue vers l'avant en allongeant le corps aussi loin que vous pouvez sans cambrer, puis revenez en contractant les abdominaux.",
+        "points_cles": [
+          "Gainage : bas du dos jamais creusé",
+          "Amplitude progressive",
+          "Exercice avancé"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/69-abdominaux-a-la-roue.svg",
+        "png": "schemas/png/69-abdominaux-a-la-roue.png"
+      },
+      "fiche_markdown": "fiches/69-abdominaux-a-la-roue.md",
+      "reference_livre": {
+        "page_livre": 166,
+        "page_pdf": 168
+      }
+    },
+    {
+      "id": "70-releve-de-jambes-suspendu",
+      "ordre": 70,
+      "nom": "Relevé de jambes suspendu",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Abdominaux et fléchisseurs de hanche",
+      "muscles_principaux": [
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        },
+        {
+          "id": "flechisseurs_hanche",
+          "libelle": "Fléchisseurs de hanche (iliopsoas)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        }
+      ],
+      "materiel": [
+        "Barre fixe ou chaise romaine"
+      ],
+      "explicatif": {
+        "position_depart": "Suspendu à une barre (ou en appui sur une chaise romaine), jambes tendues vers le sol.",
+        "execution": "Montez les genoux vers la poitrine en enroulant le bassin, puis redescendez lentement sans balancement.",
+        "points_cles": [
+          "Contrôle de la descente",
+          "Enrouler le bassin en haut",
+          "Genoux fléchis pour faciliter"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/70-releve-de-jambes-suspendu.svg",
+        "png": "schemas/png/70-releve-de-jambes-suspendu.png"
+      },
+      "fiche_markdown": "fiches/70-releve-de-jambes-suspendu.md",
+      "reference_livre": {
+        "page_livre": 168,
+        "page_pdf": 170
+      }
+    },
+    {
+      "id": "71-releve-de-bassin",
+      "ordre": 71,
+      "nom": "Relevé de bassin",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Grand droit de l'abdomen (partie basse)",
+      "muscles_principaux": [
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "flechisseurs_hanche",
+          "libelle": "Fléchisseurs de hanche (iliopsoas)"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le dos, bras le long du corps, jambes tendues vers le plafond.",
+        "execution": "Décollez le bassin du sol en poussant les pieds vers le plafond, puis redescendez lentement.",
+        "points_cles": [
+          "Pas d'élan avec les jambes",
+          "Mouvement de faible amplitude",
+          "Expirer en montant"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/71-releve-de-bassin.svg",
+        "png": "schemas/png/71-releve-de-bassin.png"
+      },
+      "fiche_markdown": "fiches/71-releve-de-bassin.md",
+      "reference_livre": {
+        "page_livre": 170,
+        "page_pdf": 172
+      }
+    },
+    {
+      "id": "72-extension-jambe-et-bras-opposes",
+      "ordre": 72,
+      "nom": "Extension jambe et bras opposés",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Érecteurs du rachis",
+      "muscles_principaux": [
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        },
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé à plat ventre, bras tendus devant, jambes tendues, front proche du sol.",
+        "execution": "Levez simultanément un bras et la jambe opposée de quelques centimètres, maintenez, puis redescendez et alternez.",
+        "points_cles": [
+          "Amplitude faible",
+          "Nuque dans l'alignement",
+          "Bassin au sol"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/72-extension-jambe-et-bras-opposes.svg",
+        "png": "schemas/png/72-extension-jambe-et-bras-opposes.png"
+      },
+      "fiche_markdown": "fiches/72-extension-jambe-et-bras-opposes.md",
+      "reference_livre": {
+        "page_livre": 172,
+        "page_pdf": 174
+      }
+    },
+    {
+      "id": "73-planche",
+      "ordre": 73,
+      "nom": "Planche",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Transverse et grand droit de l'abdomen",
+      "muscles_principaux": [
+        {
+          "id": "transverse",
+          "libelle": "Transverse de l'abdomen"
+        },
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "En appui sur les avant-bras (coudes sous les épaules) et la pointe des pieds.",
+        "execution": "Maintenez le corps aligné de la tête aux talons en serrant abdominaux et fessiers, en respirant normalement.",
+        "points_cles": [
+          "Ni bassin haut ni dos creux",
+          "Commencer par 20 à 30 secondes",
+          "Regard vers le sol"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/73-planche.svg",
+        "png": "schemas/png/73-planche.png"
+      },
+      "fiche_markdown": "fiches/73-planche.md",
+      "reference_livre": {
+        "page_livre": 174,
+        "page_pdf": 176
+      }
+    },
+    {
+      "id": "74-planche-laterale",
+      "ordre": 74,
+      "nom": "Planche latérale",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Obliques",
+      "muscles_principaux": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "moyen_fessier",
+          "libelle": "Moyen fessier"
+        },
+        {
+          "id": "transverse",
+          "libelle": "Transverse de l'abdomen"
+        },
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        }
+      ],
+      "materiel": [
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "Allongé sur le côté, en appui sur l'avant-bras (coude sous l'épaule), jambes tendues l'une sur l'autre.",
+        "execution": "Soulevez le bassin pour aligner le corps des chevilles à la tête et maintenez la position.",
+        "points_cles": [
+          "Bassin dans l'alignement",
+          "Ne pas laisser l'épaule s'affaisser",
+          "Genoux au sol pour faciliter"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/74-planche-laterale.svg",
+        "png": "schemas/png/74-planche-laterale.png"
+      },
+      "fiche_markdown": "fiches/74-planche-laterale.md",
+      "reference_livre": {
+        "page_livre": 176,
+        "page_pdf": 178
+      }
+    },
+    {
+      "id": "75-planche-laterale-bras-tendus-avec-halteres",
+      "ordre": 75,
+      "nom": "Planche latérale bras tendus avec haltères",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Obliques",
+      "muscles_principaux": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        },
+        {
+          "id": "transverse",
+          "libelle": "Transverse de l'abdomen"
+        },
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        },
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        }
+      ],
+      "materiel": [
+        "Haltères hexagonaux",
+        "Tapis"
+      ],
+      "explicatif": {
+        "position_depart": "En position de pompe, mains sur des haltères posés au sol, corps gainé.",
+        "execution": "Pivotez sur le côté en levant un haltère vers le plafond, bras tendu, jusqu'à la planche latérale, puis revenez au centre et alternez.",
+        "points_cles": [
+          "Haltères stables (hexagonaux)",
+          "Hanches hautes pendant la rotation",
+          "Mouvement lent"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/75-planche-laterale-bras-tendus-avec-halteres.svg",
+        "png": "schemas/png/75-planche-laterale-bras-tendus-avec-halteres.png"
+      },
+      "fiche_markdown": "fiches/75-planche-laterale-bras-tendus-avec-halteres.md",
+      "reference_livre": {
+        "page_livre": 178,
+        "page_pdf": 180
+      }
+    },
+    {
+      "id": "76-elevation-proprioceptive",
+      "ordre": 76,
+      "nom": "Élévation proprioceptive",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Gainage global et obliques",
+      "muscles_principaux": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "transverse",
+          "libelle": "Transverse de l'abdomen"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        }
+      ],
+      "materiel": [
+        "Médecine-ball"
+      ],
+      "explicatif": {
+        "position_depart": "Debout sur une jambe, buste penché vers l'avant, médecine-ball tenu à deux mains près du pied d'appui.",
+        "execution": "Redressez-vous en montant le ballon en diagonale au-dessus de l'épaule opposée, tout en gardant l'équilibre, puis revenez.",
+        "points_cles": [
+          "Genou d'appui légèrement fléchi",
+          "Mouvement fluide",
+          "Ballon léger au départ"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/76-elevation-proprioceptive.svg",
+        "png": "schemas/png/76-elevation-proprioceptive.png"
+      },
+      "fiche_markdown": "fiches/76-elevation-proprioceptive.md",
+      "reference_livre": {
+        "page_livre": 180,
+        "page_pdf": 182
+      }
+    },
+    {
+      "id": "77-bucheron-a-la-poulie-haute",
+      "ordre": 77,
+      "nom": "Bûcheron à la poulie haute",
+      "categorie": {
+        "id": "centre-du-corps",
+        "libelle": "Centre du corps"
+      },
+      "groupe_musculaire_principal": "Obliques",
+      "muscles_principaux": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "abdominaux",
+          "libelle": "Grand droit de l'abdomen"
+        },
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        },
+        {
+          "id": "grand_dorsal",
+          "libelle": "Grand dorsal"
+        }
+      ],
+      "materiel": [
+        "Poulie haute",
+        "Poignée"
+      ],
+      "explicatif": {
+        "position_depart": "Debout de profil à la poulie, pieds écartés, poignée tenue à deux mains au-dessus de l'épaule côté poulie.",
+        "execution": "Tirez la poignée en diagonale vers la hanche opposée en faisant pivoter le buste, bras presque tendus, puis revenez lentement.",
+        "points_cles": [
+          "Rotation qui part du buste",
+          "Bassin stable",
+          "Pivoter le pied arrière"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/77-bucheron-a-la-poulie-haute.svg",
+        "png": "schemas/png/77-bucheron-a-la-poulie-haute.png"
+      },
+      "fiche_markdown": "fiches/77-bucheron-a-la-poulie-haute.md",
+      "reference_livre": {
+        "page_livre": 182,
+        "page_pdf": 184
+      }
+    },
+    {
+      "id": "78-presse-a-cuisses",
+      "ordre": 78,
+      "nom": "Presse à cuisses",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps et fessiers",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        }
+      ],
+      "materiel": [
+        "Presse à cuisses (machine)"
+      ],
+      "explicatif": {
+        "position_depart": "Assis dans la machine, dos et bassin bien en appui contre le dossier, pieds à plat sur la plateforme à largeur de hanches, genoux dans l'axe des pieds. Déverrouillez les sécurités, jambes tendues sans bloquer les genoux.",
+        "execution": "Fléchissez les genoux en inspirant pour descendre la plateforme sous contrôle jusqu'à environ 90° de flexion, ou tant que le bassin reste collé au dossier. Poussez avec toute la plante des pieds pour revenir en expirant, sans verrouiller les genoux en fin de mouvement.",
+        "points_cles": [
+          "Bas du dos et bassin toujours en contact avec le dossier",
+          "Genoux alignés avec les pointes de pieds, sans rentrer vers l'intérieur",
+          "Talons en appui pendant toute la poussée",
+          "Ne pas verrouiller les genoux en haut ; remettre les sécurités à la fin de la série"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/78-presse-a-cuisses.svg",
+        "png": "schemas/png/78-presse-a-cuisses.png"
+      },
+      "fiche_markdown": "fiches/78-presse-a-cuisses.md",
+      "reference_livre": null
+    },
+    {
+      "id": "79-hip-thrust",
+      "ordre": 79,
+      "nom": "Hip thrust",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Fessiers",
+      "muscles_principaux": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        }
+      ],
+      "materiel": [
+        "Barre",
+        "Banc",
+        "Manchon de protection pour la barre"
+      ],
+      "explicatif": {
+        "position_depart": "Assis au sol, le haut du dos (bas des omoplates) appuyé contre le bord d'un banc stable. Barre protégée par un manchon posée au pli des hanches et tenue des deux mains, pieds à plat écartés à largeur de hanches, genoux fléchis.",
+        "execution": "Poussez dans les talons en expirant pour monter le bassin jusqu'à l'alignement épaules-hanches-genoux, en serrant les fessiers en haut. Marquez un court temps d'arrêt puis redescendez le bassin sous contrôle en inspirant, sans poser complètement la charge.",
+        "points_cles": [
+          "En haut, tibias à la verticale et genoux à environ 90°",
+          "Menton rentré, regard vers l'avant : le buste bascule d'un bloc",
+          "Ne pas cambrer le bas du dos en fin de montée : c'est la hanche qui s'étend",
+          "Banc calé pour qu'il ne glisse pas"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/79-hip-thrust.svg",
+        "png": "schemas/png/79-hip-thrust.png"
+      },
+      "fiche_markdown": "fiches/79-hip-thrust.md",
+      "reference_livre": null
+    },
+    {
+      "id": "80-developpe-militaire",
+      "ordre": 80,
+      "nom": "Développé militaire",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes antérieurs",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        },
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "materiel": [
+        "Barre",
+        "Rack ou support"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds à largeur de hanches, barre posée sur le haut de la poitrine, tenue en pronation, mains un peu plus écartées que les épaules, avant-bras verticaux. Abdominaux et fessiers serrés.",
+        "execution": "Poussez la barre à la verticale au-dessus de la tête en expirant, en reculant légèrement la tête pour la laisser passer, puis ramenez la tête sous la barre bras tendus. Redescendez la barre sous contrôle jusqu'au haut de la poitrine en inspirant.",
+        "points_cles": [
+          "Jambes immobiles : pas d'élan (sinon c'est une autre variante)",
+          "Gainage abdominal et fessier pour ne pas cambrer le bas du dos",
+          "Barre au-dessus du milieu du pied en fin de poussée",
+          "Poignets droits, coudes légèrement en avant de la barre au départ"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/80-developpe-militaire.svg",
+        "png": "schemas/png/80-developpe-militaire.png"
+      },
+      "fiche_markdown": "fiches/80-developpe-militaire.md",
+      "reference_livre": null
+    },
+    {
+      "id": "81-face-pull",
+      "ordre": 81,
+      "nom": "Face pull",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes postérieurs",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "coiffe",
+          "libelle": "Coiffe des rotateurs (infra-épineux, petit rond)"
+        },
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "materiel": [
+        "Poulie haute",
+        "Corde"
+      ],
+      "explicatif": {
+        "position_depart": "Debout face à une poulie réglée à hauteur du visage, corde tenue à deux mains, pouces vers vous. Reculez d'un pas pour tendre le câble, bras tendus devant vous, buste droit.",
+        "execution": "Tirez la corde vers le visage en expirant, coudes hauts et ouverts, en écartant les extrémités de la corde de part et d'autre de la tête et en serrant les omoplates. Revenez bras tendus sous contrôle en inspirant.",
+        "points_cles": [
+          "Coudes à hauteur des épaules ou un peu au-dessus",
+          "En fin de mouvement, mains en arrière des coudes (rotation externe)",
+          "Charge légère : le buste ne doit pas basculer en arrière",
+          "Épaules basses, loin des oreilles"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/81-face-pull.svg",
+        "png": "schemas/png/81-face-pull.png"
+      },
+      "fiche_markdown": "fiches/81-face-pull.md",
+      "reference_livre": null
+    },
+    {
+      "id": "82-ecarte-a-la-poulie",
+      "ordre": 82,
+      "nom": "Écarté à la poulie",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Poulies vis-à-vis",
+        "Poignées"
+      ],
+      "explicatif": {
+        "position_depart": "Debout au centre de deux poulies hautes, une poignée dans chaque main, un pied légèrement en avant, buste un peu incliné vers l'avant. Bras ouverts sur les côtés, coudes légèrement fléchis, poitrine sortie.",
+        "execution": "Ramenez les poignées l'une vers l'autre devant le bas de la poitrine en décrivant un arc de cercle, en expirant, et serrez les pectoraux un instant. Revenez sous contrôle bras ouverts en inspirant, jusqu'à sentir l'étirement des pectoraux.",
+        "points_cles": [
+          "Angle des coudes constant : le mouvement est un arc, pas une poussée",
+          "Épaules basses et omoplates serrées",
+          "Retour contrôlé, sans laisser les câbles tirer les bras en arrière",
+          "Poulies basses : même geste vers le haut de la poitrine"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/82-ecarte-a-la-poulie.svg",
+        "png": "schemas/png/82-ecarte-a-la-poulie.png"
+      },
+      "fiche_markdown": "fiches/82-ecarte-a-la-poulie.md",
+      "reference_livre": null
+    },
+    {
+      "id": "83-mollets-assis",
+      "ordre": 83,
+      "nom": "Mollets assis",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Mollets (soléaire)",
+      "muscles_principaux": [
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "muscles_secondaires": [],
+      "materiel": [
+        "Machine à mollets assis"
+      ],
+      "explicatif": {
+        "position_depart": "Assis dans la machine, l'avant des pieds sur la marche, talons dans le vide, genoux pliés à 90° sous les boudins réglés au-dessus des genoux. Libérez la sécurité.",
+        "execution": "Descendez lentement les talons le plus bas possible en inspirant pour étirer les mollets, puis montez sur la pointe des pieds le plus haut possible en expirant. Marquez une courte pause en haut avant de redescendre.",
+        "points_cles": [
+          "Amplitude complète, de l'étirement à la contraction maximale",
+          "Pas de rebond en bas du mouvement",
+          "Pression sur la base du gros orteil, chevilles dans l'axe",
+          "Genoux fléchis : le travail porte surtout sur le soléaire"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/83-mollets-assis.svg",
+        "png": "schemas/png/83-mollets-assis.png"
+      },
+      "fiche_markdown": "fiches/83-mollets-assis.md",
+      "reference_livre": null
+    },
+    {
+      "id": "84-marche-du-fermier",
+      "ordre": 84,
+      "nom": "Marche du fermier",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Avant-bras (prise) et trapèzes",
+      "muscles_principaux": [
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "transverse",
+          "libelle": "Transverse de l'abdomen"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "materiel": [
+        "Haltères lourds (ou kettlebells)"
+      ],
+      "explicatif": {
+        "position_depart": "Debout entre deux haltères. Accroupissez-vous dos plat pour les saisir, puis relevez-vous en poussant dans les jambes. Bras tendus le long du corps, épaules basses, poitrine sortie, regard droit devant.",
+        "execution": "Marchez à petits pas réguliers sur la distance ou la durée prévue, en respirant normalement, sans laisser le buste pencher d'un côté. Arrêtez-vous, puis reposez les haltères en fléchissant les jambes, dos plat.",
+        "points_cles": [
+          "Gainage du tronc : le buste reste vertical",
+          "Serrer fort les poignées pendant toute la marche",
+          "Épaules basses et tirées vers l'arrière, sans hausser",
+          "Ramasser et reposer les charges comme un soulevé de terre"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/84-marche-du-fermier.svg",
+        "png": "schemas/png/84-marche-du-fermier.png"
+      },
+      "fiche_markdown": "fiches/84-marche-du-fermier.md",
+      "reference_livre": null
+    }
+  ]
+}

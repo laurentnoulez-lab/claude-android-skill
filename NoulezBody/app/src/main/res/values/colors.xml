@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette de marque : orange énergique sur fonds neutres -->
+    <color name="brand_orange">#FFE8590C</color>
+    <color name="window_light">#FFFCF8F5</color>
+    <color name="window_dark">#FF171310</color>
+</resources>

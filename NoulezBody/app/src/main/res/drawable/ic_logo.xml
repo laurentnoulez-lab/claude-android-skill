@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo complet (disque orange + haltère) utilisé dans l'application. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M54,4a50,50 0 1 1 0,100a50,50 0 1 1 0,-100z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="4" android:startY="4" android:endX="104" android:endY="104"
+                android:startColor="#FFF76B1C" android:endColor="#FFC2410C" />
+        </aapt:attr>
+    </path>
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-30" android:scaleX="1.25" android:scaleY="1.25">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M24,52h60v4h-60z M38,38h2a2,2 0 0 1 2,2v28a2,2 0 0 1 -2,2h-2a2,2 0 0 1 -2,-2v-28a2,2 0 0 1 2,-2z M31,43h2a2,2 0 0 1 2,2v18a2,2 0 0 1 -2,2h-2a2,2 0 0 1 -2,-2v-18a2,2 0 0 1 2,-2z M68,38h2a2,2 0 0 1 2,2v28a2,2 0 0 1 -2,2h-2a2,2 0 0 1 -2,-2v-28a2,2 0 0 1 2,-2z M75,43h2a2,2 0 0 1 2,2v18a2,2 0 0 1 -2,2h-2a2,2 0 0 1 -2,-2v-18a2,2 0 0 1 2,-2z" />
+    </group>
+</vector>
