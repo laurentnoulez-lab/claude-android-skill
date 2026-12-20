@@ -368,7 +368,7 @@
         <item quantity="many">Atteint pour %1$d exercices sur %2$d</item>
         <item quantity="other">Atteint pour %1$d exercices sur %2$d</item>
     </plurals>
-    <string name="summary_objective_note">Comparaison série par série avec la dernière réalisation de chaque exercice : la charge d\'abord, puis les répétitions ou la durée.</string>
+    <string name="summary_objective_note">Comparaison série par série avec la dernière réalisation de chaque exercice. Progression : charge plus lourde ou tonnage (charge × répétitions) plus élevé, à repos égal ou plus court ; ou même tonnage avec moins de repos. En baisse : tonnage plus faible sans charge plus lourde ni repos plus court, ou même travail avec plus de repos. Repos = repos pris avant la série (à 5 s près).</string>
     <string name="summary_trend_up">↑ Progression par rapport à la dernière fois</string>
     <string name="summary_trend_same">= Performance maintenue</string>
     <string name="summary_trend_down">↓ En dessous de la dernière fois</string>

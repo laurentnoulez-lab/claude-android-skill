@@ -82,7 +82,6 @@ import be.noulez.body.R
 import be.noulez.body.data.db.entity.ExerciseEntity
 import be.noulez.body.data.db.entity.ExerciseLogWithSets
 import be.noulez.body.domain.calc.ProgressComparator
-import be.noulez.body.domain.calc.SetPerf
 import be.noulez.body.domain.model.SuggestionMode
 import be.noulez.body.domain.model.WorkoutStatus
 import be.noulez.body.domain.model.allowsAddedLoad
@@ -387,7 +386,8 @@ private fun ExercisePage(
     val sets = log.sortedSets
     val labels = remember(sets, resources) { setLabels(sets, resources) }
     // Séries de travail réalisées lors de la dernière séance, appariées dans l'ordre.
-    val previousWorking = ctx?.last?.sortedSets?.filter { it.completed && !it.isWarmup }.orEmpty()
+    val previousWorking = ctx?.last?.sortedSets?.let { ProgressComparator.workingPerfs(it, loadAllowed) }.orEmpty()
+    val currentPerf = remember(sets, loadAllowed) { ProgressComparator.workingPerfs(sets, loadAllowed).associate { it.first.id to it.second } }
     val workingIndex = remember(sets) { sets.filter { !it.isWarmup }.mapIndexed { i, s -> s.id to i }.toMap() }
     // Série dépliée : choisie par l'utilisateur, sinon la première non validée.
     val chosen = remember { mutableStateMapOf<Long, Long>() }
@@ -493,14 +493,8 @@ private fun ExercisePage(
             SetCard(
                 ui = SetUi(
                     set, labels[set.id].orEmpty(), log.isDuration, loadAllowed, bodyweight,
-                    previous = previous?.let { f.setText(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec, bodyweight) },
-                    trend = previous?.takeIf { set.completed }?.let {
-                        ProgressComparator.compare(
-                            SetPerf(if (loadAllowed) set.actualWeightKg else null, set.actualReps, set.actualDurationSec),
-                            SetPerf(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec),
-                            log.isDuration,
-                        )
-                    },
+                    previous = previous?.first?.let { f.setText(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec, bodyweight) },
+                    trend = previous?.let { p -> currentPerf[set.id]?.let { ProgressComparator.compare(it, p.second, log.isDuration) } },
                 ),
                 f = f,
                 expanded = set.id == expandedId,
@@ -549,11 +543,10 @@ private fun ExerciseContextCard(
                 style = MaterialTheme.typography.bodyMedium,
             )
             // Objectif de la méthode : progresser, ou au moins maintenir, série par série.
-            val previous = last.sortedSets.filter { it.completed && !it.isWarmup }
-            val done = log.sortedSets.filter { it.completed && !it.isWarmup }
+            val done = ProgressComparator.workingPerfs(log.sortedSets, loadAllowed).map { it.second }
             val trend = ProgressComparator.exercise(
-                done.map { SetPerf(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec) },
-                previous.map { SetPerf(if (loadAllowed) it.actualWeightKg else null, it.actualReps, it.actualDurationSec) },
+                done,
+                ProgressComparator.workingPerfs(last.sortedSets, loadAllowed).map { it.second },
                 log.isDuration,
             )
             Text(

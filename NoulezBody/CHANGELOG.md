@@ -2,6 +2,29 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.6.2 — 20/12/2026
+
+Correctif à installer par-dessus la 1.6.1 : toutes les données sont conservées (aucune
+modification de la base de données ; même clé de signature).
+
+### Modifié
+- **Badges « ↑ Progrès / = Maintenu / ↓ En baisse »** (séance en cours, bilan par exercice,
+  récapitulatif) : la comparaison avec la dernière fois tient compte du **tonnage** (charge ×
+  répétitions) et du **repos pris avant la série**, et plus seulement de la charge puis des
+  répétitions. Exemple signalé : 40 kg × 10 après 45 kg × 6, même repos → **progression**
+  (400 kg contre 270 kg), et non plus « en baisse ».
+  - **Progression** : charge plus lourde ou tonnage plus élevé, à repos égal ou plus court ; ou
+    même tonnage avec moins de repos.
+  - **Maintenu** : même tonnage et même repos ; ou gain obtenu avec plus de repos ; ou tonnage un
+    peu plus faible mais avec moins de repos.
+  - **En baisse** : tonnage plus faible sans charge plus lourde ni repos plus court ; ou même
+    travail avec plus de repos.
+  - Repos = repos mesuré par le minuteur après la série précédente (échauffement compris), sinon
+    repos prévu ; écart de 5 s ou moins ignoré. Première série d'un exercice : repos non comparé.
+  - Sans charge : répétitions (ou durée) ; lest ajouté ou retiré : la charge prime (poids du corps
+    inconnu).
+- Les badges déjà affichés dans l'historique sont recalculés avec cette règle (rien n'est stocké).
+
 ## 1.6.1 — 19/12/2026
 
 Correctif à installer par-dessus la 1.6.0 : toutes les données sont conservées (aucune

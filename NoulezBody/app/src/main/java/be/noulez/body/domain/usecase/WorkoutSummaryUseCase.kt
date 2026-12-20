@@ -5,11 +5,9 @@ import be.noulez.body.data.db.entity.WorkoutWithExercises
 import be.noulez.body.data.repository.WorkoutRepository
 import be.noulez.body.data.repository.toDoneSet
 import be.noulez.body.data.repository.toExerciseSession
-import be.noulez.body.data.db.entity.SetLogEntity
 import be.noulez.body.domain.calc.EPSILON
 import be.noulez.body.domain.calc.ExerciseTrend
 import be.noulez.body.domain.calc.ProgressComparator
-import be.noulez.body.domain.calc.SetPerf
 import be.noulez.body.domain.model.MeasureType
 import be.noulez.body.domain.calc.RecordEvent
 import be.noulez.body.domain.calc.RecordType
@@ -42,10 +40,9 @@ class WorkoutSummaryUseCase @Inject constructor(private val workoutRepository: W
             val beforeRows = workoutRepository.getPerformances(ex.exerciseLog.exerciseId)
                 .filter { it.workoutStartedAt < workout.workout.startedAt }
             beforeRows.maxByOrNull { it.workoutStartedAt }?.let { last ->
-                fun perf(s: SetLogEntity) = SetPerf(s.actualWeightKg, s.actualReps, s.actualDurationSec)
                 ProgressComparator.exercise(
-                    ex.sortedSets.filter { it.completed && !it.isWarmup }.map(::perf),
-                    last.sortedSets.filter { it.completed && !it.isWarmup }.map(::perf),
+                    ProgressComparator.workingPerfs(ex.sortedSets).map { it.second },
+                    ProgressComparator.workingPerfs(last.sortedSets).map { it.second },
                     ex.exerciseLog.measureTypeSnapshot == MeasureType.DURATION,
                 )?.let { trends[ex.exerciseLog.id] = it }
             }

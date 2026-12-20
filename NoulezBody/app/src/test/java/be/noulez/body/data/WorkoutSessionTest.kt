@@ -10,6 +10,7 @@ import be.noulez.body.data.db.entity.ProgramEntity
 import be.noulez.body.data.db.entity.SessionEntity
 import be.noulez.body.data.db.entity.SessionExerciseEntity
 import be.noulez.body.data.repository.WorkoutRepository
+import be.noulez.body.data.db.entity.SetLogEntity
 import be.noulez.body.domain.calc.ProgressComparator
 import be.noulez.body.domain.calc.SetPerf
 import be.noulez.body.domain.calc.Trend
@@ -197,13 +198,57 @@ class WorkoutSessionTest {
         assertEquals(Trend.UP, ProgressComparator.compare(r(80.0, 8), r(80.0, 7), false))
         assertEquals(Trend.UP, ProgressComparator.compare(r(82.5, 6), r(80.0, 12), false)) // charge prioritaire
         assertEquals(Trend.SAME, ProgressComparator.compare(r(80.0, 8), r(80.0, 8), false))
-        assertEquals(Trend.DOWN, ProgressComparator.compare(r(77.5, 12), r(80.0, 8), false))
+        assertEquals(Trend.DOWN, ProgressComparator.compare(r(77.5, 8), r(80.0, 8), false))
+        // 1.6.2 : le tonnage compte. 77,5 × 12 = 930 > 80 × 8 = 640 → progression.
+        assertEquals(Trend.UP, ProgressComparator.compare(r(77.5, 12), r(80.0, 8), false))
         assertEquals(Trend.UP, ProgressComparator.compare(SetPerf(null, null, 50), SetPerf(null, null, 45), true))
         val t = ProgressComparator.exercise(listOf(r(80.0, 9), r(80.0, 8)), listOf(r(80.0, 8), r(80.0, 8), r(80.0, 8)), false)!!
         assertEquals(1, t.up); assertEquals(1, t.same); assertEquals(1, t.missing)
         assertFalse("Série manquante : objectif non atteint", t.objectiveMet)
         assertTrue(ProgressComparator.exercise(listOf(r(80.0, 8)), listOf(r(80.0, 8)), false)!!.objectiveMet)
         assertNull(ProgressComparator.exercise(listOf(r(80.0, 8)), emptyList(), false))
+    }
+
+    @Test fun `comparaison tonnage et repos`() {
+        fun r(w: Double?, reps: Int, rest: Int? = 75) = SetPerf(w, reps, null, rest)
+        fun c(a: SetPerf, b: SetPerf) = ProgressComparator.compare(a, b, false)
+        // Cas signalé : 40 × 10 (400) après 45 × 6 (270) ou 45 × 8 (360), même repos → progression.
+        assertEquals(Trend.UP, c(r(40.0, 10), r(45.0, 6)))
+        assertEquals(Trend.UP, c(r(40.0, 10), r(45.0, 8)))
+        // Même tonnage : maintenu à repos égal (40 × 9 = 360 = 45 × 8), progression avec moins de repos.
+        assertEquals(Trend.SAME, c(r(40.0, 9), r(45.0, 8)))
+        assertEquals(Trend.UP, c(r(40.0, 10, 60), r(40.0, 10, 75)))
+        assertEquals(Trend.SAME, c(r(40.0, 10, 72), r(40.0, 10, 75))) // 3 s : écart négligeable
+        // Même travail avec plus de repos → en baisse ; plus de travail avec plus de repos → maintenu.
+        assertEquals(Trend.DOWN, c(r(40.0, 10, 90), r(40.0, 10, 75)))
+        assertEquals(Trend.SAME, c(r(40.0, 11, 90), r(40.0, 10, 75)))
+        // Moins de travail avec moins de repos → maintenu ; moins de travail, même repos → en baisse.
+        assertEquals(Trend.SAME, c(r(40.0, 9, 60), r(40.0, 10, 75)))
+        assertEquals(Trend.DOWN, c(r(40.0, 9), r(40.0, 10)))
+        // Double progression du moteur (+charge, reps au bas de la fourchette) → progression.
+        assertEquals(Trend.UP, c(r(82.5, 8), r(80.0, 12)))
+        // Repos inconnu (première série) : tonnage seul.
+        assertEquals(Trend.UP, c(r(40.0, 10, null), r(45.0, 6, 75)))
+        // Lest ajouté / retiré (poids du corps inconnu) : la charge prime.
+        assertEquals(Trend.UP, c(r(5.0, 8), r(null, 12)))
+        assertEquals(Trend.DOWN, c(r(null, 15), r(5.0, 10)))
+        // Sans charge : répétitions ; en durée : durée (× charge si lest).
+        assertEquals(Trend.UP, c(r(null, 13), r(null, 12)))
+        assertEquals(Trend.UP, ProgressComparator.compare(SetPerf(10.0, null, 40, 60), SetPerf(15.0, null, 25, 60), true))
+    }
+
+    @Test fun `repos avant chaque serie`() {
+        fun s(id: Long, pos: Int, warm: Boolean, taken: Int?, done: Boolean = true) = SetLogEntity(
+            id = id, exerciseLogId = 1, position = pos, isWarmup = warm, completed = done, actualWeightKg = 40.0, actualReps = 10,
+            restAfterSetSec = 60, restTakenSec = taken,
+        )
+        val perfs = ProgressComparator.workingPerfs(
+            listOf(s(1, 0, true, 75), s(2, 1, false, null), s(3, 2, false, 80), s(4, 3, false, null, done = false)),
+        )
+        // Échauffement exclu ; repos avant = repos mesuré après la série précédente, sinon repos prévu.
+        assertEquals(listOf(2L, 3L), perfs.map { it.first.id })
+        assertEquals(listOf(75, 60), perfs.map { it.second.restBeforeSec })
+        assertNull(ProgressComparator.workingPerfs(listOf(s(5, 0, false, 70))).single().second.restBeforeSec)
     }
 
     // --- 1.5.0 : exercice ajouté pendant la séance ---------------------------------------------

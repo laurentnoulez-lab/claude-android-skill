@@ -102,6 +102,7 @@ Hypothèses propres à cette évolution :
 1. **Comparaison avec la dernière séance** : séries de travail validées, appariées dans l'ordre ;
    la charge prime, puis les répétitions (ou la durée), comme dans la logique de progression.
    Ex. 82,5 kg × 6 après 80 kg × 12 = progrès. Une série manquante compte comme « en baisse ».
+   **Remplacé en 1.6.2** (tonnage et repos, voir « Correctif 1.6.2 »).
 2. **Pause** : tant que la séance est en pause, on ne peut pas valider de série (contenu masqué) ;
    le repos en cours est figé puis reprend où il en était. Le repos « réellement pris » exclut la pause.
 3. **Remplacement après des séries validées** : les séries faites restent à l'exercice d'origine,
@@ -170,6 +171,31 @@ Hypothèses propres à cette évolution :
 6. **Origine du contenu** (README du paquet) : liste et pages d'après « Musculation – Anatomie et
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
+
+### Correctif 1.6.2 — comparaison « dernière fois » : tonnage et repos
+
+Signalement (capture de séance) : « 40kg×10reps n'est pas nécessairement une baisse par rapport à
+45kg×6reps. La progression peut passer par un maintien du produit Reps×poids et une réduction du
+temps de repos ou par une augmentation du produit Reps×poids pour un même temps de repos ».
+
+| Demande | Réalisation | Test |
+|---|---|---|
+| Tonnage (reps × poids) en hausse à repos égal = progression | `ProgressComparator.compare` : travail = charge × reps (ou × durée ; reps ou durée seules sans charge) | `WorkoutSessionTest.comparaison tonnage et repos` (40 × 10 après 45 × 6 et 45 × 8 → ↑) |
+| Tonnage maintenu avec moins de repos = progression | Repos pris **avant** la série comparé (tolérance 5 s) | Même test (−15 s → ↑ ; −3 s → =) |
+| Repos réellement pris | `ProgressComparator.workingPerfs` : repos mesuré après la série précédente (`restTakenSec`), sinon repos prévu ; première série : non comparé | `WorkoutSessionTest.repos avant chaque serie` |
+| Cohérence avec le moteur de progression | +charge avec reps ramenées au bas de la fourchette reste « ↑ » (82,5 × 8 après 80 × 12) | Même test |
+
+Hypothèses propres à ce correctif :
+1. **Repos de référence** : celui qui précède la série (il conditionne la performance), et non le
+   repos affiché sous la série (pris après elle).
+2. **Cas mixtes** : gain (charge ou tonnage) obtenu avec plus de repos → « = Maintenu » ; tonnage
+   plus faible avec moins de repos → « = Maintenu ». Aucun calcul de « densité » (tonnage / temps)
+   n'est fait : il n'existe pas de règle de conversion reconnue entre secondes de repos et kilos.
+3. **Charge plus lourde** à repos égal ou plus court → « ↑ » même si le tonnage baisse (double
+   progression du moteur : +2,5 kg, répétitions ramenées au minimum de la fourchette).
+4. **Lest ajouté ou retiré** (exercice au poids du corps) : tonnages non comparables (poids du corps
+   inconnu), la charge prime.
+5. Aucune donnée stockée ne change : les badges de l'historique sont recalculés.
 
 ### Correctif 1.6.1 — widgets bloqués sur « Chargement… »
 

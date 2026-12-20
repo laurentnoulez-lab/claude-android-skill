@@ -1,10 +1,14 @@
 package be.noulez.body.domain.calc
 
+import be.noulez.body.data.db.entity.SetLogEntity
 /** Sens de l'évolution d'une performance par rapport à la séance précédente. */
 enum class Trend { UP, SAME, DOWN }
 
-/** Performance d'une série (valeurs réalisées). */
-data class SetPerf(val weightKg: Double?, val reps: Int?, val durationSec: Int?)
+/**
+ * Performance d'une série (valeurs réalisées).
+ * [restBeforeSec] : repos pris juste avant la série (null si inconnu, p. ex. première série).
+ */
+data class SetPerf(val weightKg: Double?, val reps: Int?, val durationSec: Int?, val restBeforeSec: Int? = null)
 
 /** Bilan d'un exercice par rapport à la dernière réalisation. */
 data class ExerciseTrend(val up: Int, val same: Int, val down: Int, val missing: Int) {
@@ -19,20 +23,63 @@ data class ExerciseTrend(val up: Int, val same: Int, val down: Int, val missing:
 
 /**
  * Comparaison série par série avec la séance précédente (séries de travail réalisées, dans l'ordre).
- * Règle (identique à la logique de progression) : la charge prime, puis les répétitions ou la durée.
- * Ex. 42,5 kg × 8 après 40 kg × 12 = progression (charge augmentée).
+ *
+ * Trois leviers de progression (1.6.2) :
+ * - **charge** plus lourde (double progression : +charge, répétitions ramenées au bas de la fourchette) ;
+ * - **travail** plus grand : tonnage charge × répétitions (ou charge × durée ; répétitions ou durée
+ *   seules sans charge) ;
+ * - **repos** plus court avant la série (repos réellement pris, à [REST_TOLERANCE_SEC] près).
+ *
+ * Règle :
+ * - repos plus long : « en baisse » si ni la charge ni le travail n'augmentent, sinon « maintenu »
+ *   (gain obtenu avec plus de repos) ;
+ * - repos égal ou plus court : « progression » si la charge ou le travail augmente, ou si le travail
+ *   est égal avec moins de repos ; « maintenu » si le travail est égal (ou moindre mais avec moins de
+ *   repos) ; « en baisse » si le travail diminue sans charge plus lourde ni repos plus court.
+ *
+ * Ex. 40 kg × 10 après 45 kg × 6 (400 > 270), même repos = progression ;
+ * 40 kg × 10 après 40 kg × 10 avec 15 s de repos en moins = progression.
  */
 object ProgressComparator {
+    /** Écart de repos négligeable (appui sur « Passer », arrondi du minuteur). */
+    const val REST_TOLERANCE_SEC = 5
+
     fun compare(current: SetPerf, previous: SetPerf, isDuration: Boolean): Trend {
-        val w = (current.weightKg ?: 0.0) - (previous.weightKg ?: 0.0)
-        if (w > EPSILON) return Trend.UP
-        if (w < -EPSILON) return Trend.DOWN
-        val d = if (isDuration) (current.durationSec ?: 0) - (previous.durationSec ?: 0)
-        else (current.reps ?: 0) - (previous.reps ?: 0)
+        val cw = current.weightKg ?: 0.0
+        val pw = previous.weightKg ?: 0.0
+        val heavier = cw - pw > EPSILON
+        // Lest ajouté ou retiré (poids du corps inconnu) : tonnages non comparables, la charge prime.
+        val work = if ((cw > EPSILON) != (pw > EPSILON)) (if (heavier) 1 else -1)
+        else sign(work(current, isDuration) - work(previous, isDuration))
+        val rest = restSign(current.restBeforeSec, previous.restBeforeSec)
         return when {
-            d > 0 -> Trend.UP
-            d < 0 -> Trend.DOWN
-            else -> Trend.SAME
+            rest > 0 -> if (heavier || work > 0) Trend.SAME else Trend.DOWN
+            heavier || work > 0 -> Trend.UP
+            work == 0 -> if (rest < 0) Trend.UP else Trend.SAME
+            else -> if (rest < 0) Trend.SAME else Trend.DOWN
+        }
+    }
+
+    /** Travail d'une série : charge × répétitions (ou × durée) ; sans charge, répétitions ou durée. */
+    fun work(p: SetPerf, isDuration: Boolean): Double {
+        val amount = (if (isDuration) p.durationSec else p.reps)?.toDouble() ?: 0.0
+        val w = p.weightKg ?: 0.0
+        return if (w > EPSILON) w * amount else amount
+    }
+
+    private fun sign(d: Double): Int = when {
+        d > EPSILON -> 1
+        d < -EPSILON -> -1
+        else -> 0
+    }
+
+    private fun restSign(current: Int?, previous: Int?): Int {
+        if (current == null || previous == null) return 0
+        val d = current - previous
+        return when {
+            d > REST_TOLERANCE_SEC -> 1
+            d < -REST_TOLERANCE_SEC -> -1
+            else -> 0
         }
     }
 
@@ -47,4 +94,16 @@ object ProgressComparator {
             missing = (previous.size - current.size).coerceAtLeast(0),
         )
     }
+
+    /**
+     * Séries de travail réalisées d'un exercice, avec le repos pris juste avant chacune : repos
+     * mesuré par le minuteur après la série précédente (échauffement compris), sinon repos prévu.
+     * Première série de l'exercice : repos inconnu. [sortedSets] : toutes les séries, dans l'ordre.
+     */
+    fun workingPerfs(sortedSets: List<SetLogEntity>, loadAllowed: Boolean = true): List<Pair<SetLogEntity, SetPerf>> =
+        sortedSets.mapIndexedNotNull { i, s ->
+            if (!s.completed || s.isWarmup) return@mapIndexedNotNull null
+            val before = sortedSets.getOrNull(i - 1)?.takeIf { it.completed }?.let { it.restTakenSec ?: it.effectiveRestSec }
+            s to SetPerf(if (loadAllowed) s.actualWeightKg else null, s.actualReps, s.actualDurationSec, before)
+        }
 }
