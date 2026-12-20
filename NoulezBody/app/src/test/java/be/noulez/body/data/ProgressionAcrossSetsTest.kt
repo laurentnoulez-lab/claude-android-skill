@@ -80,10 +80,11 @@ class ProgressionAcrossSetsTest {
         }
         // +1 répétition proposée tour à tour sur les séries 1, 2, 3 et 4 (pas seulement la première).
         assertEquals(setOf(1, 2, 3, 4), progressed)
-        // Toutes les séries à 12 → charge +2,5 kg sur les 4 séries de travail, répétitions ramenées à 8.
+        // Toutes les séries à 12 → charge +2,5 kg sur les 4 séries de travail ; répétitions à effort
+        // équivalent (1.6.4) : 40 × 12 → 42,5 × 9.
         val load = loadSession!!
         assertEquals(List(4) { 42.5 }, load.map { it.targetWeightKg })
-        assertEquals(List(4) { 8 }, load.map { it.targetReps })
+        assertEquals(List(4) { 9 }, load.map { it.targetReps })
         assertTrue(load.all { it.isProgressed })
     }
 }

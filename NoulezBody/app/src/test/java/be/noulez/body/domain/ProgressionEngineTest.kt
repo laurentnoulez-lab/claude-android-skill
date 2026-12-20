@@ -79,12 +79,33 @@ class ProgressionEngineTest {
     }
 
     @Test
-    fun `toutes les series au max - un increment de charge et reps au minimum`() {
+    fun `toutes les series au max - un increment de charge et reps a effort equivalent`() {
+        // 1.6.4 : 60 × 12 (1RM estimé 84 kg) → 62,5 kg × 10, et non plus × 8 (minimum de la fourchette).
         val history = listOf(perf(1, done(t(60.0, 12)), done(t(60.0, 12))))
         val r = engine.suggest(listOf(t(60.0, 10), t(60.0, 10)), history, reps)
         assertEquals(listOf(62.5, 62.5), r.targets.map { it.weightKg })
-        assertEquals(listOf(8, 8), r.targets.map { it.reps })
-        assertEquals(ProgressionReason.AddLoad(2.5, 8), r.reason)
+        assertEquals(listOf(10, 10), r.targets.map { it.reps })
+        assertEquals(ProgressionReason.AddLoad(2.5, 10), r.reason)
+    }
+
+    @Test
+    fun `cas signale - 120 kg x 15 donne 122,5 kg x 14 et non x 8`() {
+        val params = reps.copy(repRange = 8..15)
+        val history = listOf(perf(1, done(t(120.0, 15)), done(t(120.0, 15)), done(t(120.0, 15))))
+        val r = engine.suggest(List(3) { t(120.0, 15) }, history, params)
+        assertEquals(List(3) { 122.5 }, r.targets.map { it.weightKg })
+        assertEquals(List(3) { 14 }, r.targets.map { it.reps })
+        assertOneVariable(r)
+    }
+
+    @Test
+    fun `repetitions apres hausse de charge - bornes`() {
+        fun f(w: Double, r: Int, n: Double, range: IntRange) = ProgressionEngine.repsAfterLoadIncrease(w, r, n, range)
+        assertEquals(9, f(40.0, 12, 42.5, 8..12))
+        assertEquals(8, f(10.0, 12, 11.0, 8..12))   // +10 % : 8,2 → 8
+        assertEquals(8, f(20.0, 12, 22.0, 8..12))   // jamais sous le minimum de la fourchette
+        assertEquals(8, f(0.0, 12, 2.5, 8..12))     // premier lest : minimum
+        assertEquals(5, f(100.0, 6, 102.5, 4..6))   // toujours moins de reps qu'avant
     }
 
     @Test

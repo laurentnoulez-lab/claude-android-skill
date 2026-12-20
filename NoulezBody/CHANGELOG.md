@@ -2,6 +2,26 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.6.4 — 20/12/2026
+
+Mise à jour à installer par-dessus la 1.6.3 : toutes les données sont conservées.
+
+### Corrigé
+- **Proposition de hausse de charge peu pertinente** : quand toutes les séries atteignent le haut
+  de la fourchette, l'application ajoutait l'incrément de charge et **ramenait les répétitions au
+  minimum de la fourchette** (ex. 120 kg × 15 → 122,5 kg × 8, soit presque la moitié du travail
+  perdu). Les répétitions proposées sont maintenant celles qui demandent **le même effort** à la
+  nouvelle charge (1RM estimé, formule d'Epley), arrondies à l'inférieur et jamais sous le minimum
+  de la fourchette : 120 × 15 → **122,5 × 14** ; 60 × 12 → 62,5 × 10 ; 10 × 12 → 11 × 8.
+- Inchangé : premier lest sur un exercice au poids du corps (minimum de la fourchette) ; exercices
+  en durée (lest ajouté, durée ramenée au minimum).
+- Les propositions déjà calculées pour une séance en cours ne changent pas ; la règle s'applique
+  aux séances démarrées après la mise à jour.
+
+### Tests
+- `ProgressionAcrossSetsTest` : progressions proposées tour à tour sur toutes les séries de
+  travail, hausse de charge sur toutes les séries, échauffements inchangés.
+
 ## 1.6.3 — 20/12/2026
 
 Mise à jour à installer par-dessus la 1.6.2 : toutes les données sont conservées.

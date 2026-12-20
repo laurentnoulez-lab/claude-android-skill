@@ -172,6 +172,25 @@ Hypothèses propres à cette évolution :
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
 
+### Correctif 1.6.4 — répétitions proposées après une hausse de charge
+
+Signalement (capture) : « Cible 120 kg × 15 / Proposé : 122,5 kg × 8 » — « la proposition de
+progression n'est pas très pertinente ».
+
+| Constat | Correctif | Test |
+|---|---|---|
+| Fourchette 8–15, toutes les séries à 15 → +2,5 kg et reps ramenées à 8 (tonnage 1 800 → 980 kg ; 1RM estimé 180 → 155 kg) | `ProgressionEngine.repsAfterLoadIncrease` : reps à effort équivalent, 1RM d'Epley `charge × (1 + reps/30)`, arrondi inférieur, borné à [minimum ; reps − 1] | `ProgressionEngineTest` : cas signalé (→ 122,5 × 14), bornes |
+
+Hypothèses :
+1. **Formule d'Epley** (déjà utilisée par l'application pour le 1RM estimé). Sa précision se
+   dégrade au-delà de 10 répétitions, mais elle sert ici à comparer deux charges très proches
+   (+2 à 10 %), où l'erreur relative est faible. Cohérent avec la recommandation ACSM 2009 de
+   +2 à 10 % de charge quand les répétitions dépassent la cible.
+2. **Arrondi à l'inférieur** : la proposition reste atteignable.
+3. Exercices en durée et premier lest : règle inchangée (pas de formule reconnue équivalente).
+4. La limite notée plus haut (le moteur repart des **cibles**, pas des valeurs réalisées) n'est
+   pas modifiée ici : en attente de décision.
+
 ### Vérification du 20/12/2026 — progressions sur toutes les séries
 
 Question : « les améliorations de charge ne sont pas proposées que sur la première série après

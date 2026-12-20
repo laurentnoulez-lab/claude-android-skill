@@ -96,7 +96,9 @@ data class ProgressionResult(
  * Règles :
  * 1. une seule variable progresse à la fois (reps OU charge OU repos OU durée) ;
  * 2. toutes les séries de travail réussies → +1 rep sur la première série sous le maximum de la
- *    fourchette ; si toutes sont au maximum → +1 incrément de charge et reps au minimum ; si la charge
+ *    fourchette ; si toutes sont au maximum → +1 incrément de charge, reps ramenées à ce qui reste
+ *    faisable à la nouvelle charge (effort équivalent, formule d'Epley ; au moins le minimum de la
+ *    fourchette — 1.6.4 ; avant : toujours le minimum) ; si la charge
  *    maximale autorisée est atteinte (option) → −5 s de repos sans descendre sous le plancher ;
  * 3. une série échouée → cibles inchangées ;
  * 4. échec sur deux séances consécutives au même niveau → décharge de −1 incrément (≤ 10 %) ;
@@ -162,12 +164,14 @@ class ProgressionEngine(private val config: ProgressionConfig = ProgressionConfi
         }
         // Toutes les séries au maximum de la fourchette → charge.
         if (wouldExceedMaxWeight(base, workingIdx, params)) return atMaximum(base, workingIdx)
-        val repMin = params.repRange.first
         val targets = base.toMutableList()
         workingIdx.forEach { i ->
-            targets[i] = base[i].copy(weightKg = ((base[i].weightKg ?: 0.0) + params.incrementKg).roundTo(2), reps = repMin)
+            val w = base[i].weightKg ?: 0.0
+            val next = (w + params.incrementKg).roundTo(2)
+            targets[i] = base[i].copy(weightKg = next, reps = repsAfterLoadIncrease(w, base[i].reps ?: repMax, next, params.repRange))
         }
-        return ProgressionResult(targets, base, ProgressionReason.AddLoad(params.incrementKg, repMin), workingIdx.toSet())
+        val shownReps = targets[workingIdx.first()].reps ?: params.repRange.first
+        return ProgressionResult(targets, base, ProgressionReason.AddLoad(params.incrementKg, shownReps), workingIdx.toSet())
     }
 
     private fun progressDuration(base: List<SetTarget>, workingIdx: List<Int>, params: ExerciseParams): ProgressionResult {
@@ -259,6 +263,19 @@ class ProgressionEngine(private val config: ProgressionConfig = ProgressionConfi
         ProgressionResult(planned, planned, reason, emptySet())
 
     companion object {
+        /**
+         * Répétitions cibles après une hausse de charge (1.6.4) : celles qui demandent le même effort
+         * qu'avant, d'après le 1RM estimé (Epley : 1RM = charge × (1 + reps / 30)), arrondies à
+         * l'inférieur et bornées à la fourchette. Ex. 120 kg × 15 → 122,5 kg × 14 (et non × 8).
+         * Sans charge de départ (poids du corps → premier lest) : minimum de la fourchette.
+         */
+        fun repsAfterLoadIncrease(weightKg: Double, reps: Int, newWeightKg: Double, range: IntRange): Int {
+            if (weightKg <= EPSILON || newWeightKg <= weightKg) return range.first
+            val oneRm = weightKg * (1 + reps / 30.0)
+            val estimate = floor(30.0 * (oneRm / newWeightKg - 1) + EPSILON).toInt()
+            return estimate.coerceIn(range.first, maxOf(range.first, minOf(range.last, reps - 1)))
+        }
+
         /** Montant de décharge : min(incrément, 10 % de la charge), arrondi au 0,25 kg inférieur. */
         fun deloadAmount(heaviestKg: Double, incrementKg: Double, maxFraction: Double): Double {
             val raw = minOf(incrementKg, heaviestKg * maxFraction)
