@@ -2,6 +2,18 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.6.3 — 20/12/2026
+
+Mise à jour à installer par-dessus la 1.6.2 : toutes les données sont conservées.
+
+### Modifié
+- **Badges de comparaison : effort perçu (RPE)**. À charge, répétitions (ou durée) et repos
+  identiques, un RPE plus faible d'au moins 1 point (au moins une répétition de plus en réserve)
+  compte comme **progression**. Un RPE plus élevé n'est pas compté en baisse (estimation moins
+  fiable que la performance mesurée). Sans RPE saisi sur les deux séances : comparaison inchangée.
+- Règle 1.6.2 (tonnage et repos) confrontée à la littérature professionnelle : maintenue (voir
+  PROGRESS.md, « Révision 1.6.3 »).
+
 ## 1.6.2 — 20/12/2026
 
 Correctif à installer par-dessus la 1.6.1 : toutes les données sont conservées (aucune

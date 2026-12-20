@@ -172,6 +172,29 @@ Hypothèses propres à cette évolution :
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
 
+### Révision 1.6.3 — règle de comparaison confrontée aux sources professionnelles
+
+Demande : « Tu peux aussi te renseigner sur des sites professionnels pour adapter tes
+suggestions ». Recherche du 20/12/2026 (résumés et extraits indexés ; textes intégraux de l'ACSM
+non accessibles depuis l'environnement de construction).
+
+| Source | Élément retenu (explicite) | Effet dans l'application |
+|---|---|---|
+| ACSM, *Progression models in resistance training for healthy adults*, MSSE 2009 ; 41(3):687-708 (PubMed 19204579) | Surcharge progressive ; +2 à 10 % de charge quand on dépasse de 1 à 2 répétitions le nombre visé | Cohérent avec la double progression du moteur ; « charge plus lourde = ↑ » conservé |
+| ACSM, *Resistance Training Prescription…: An Overview of Reviews*, MSSE 2026 ; 58(4):851-872 (remplace 2009) | Effort suffisant : près de l'échec (≈ 2–3 répétitions en réserve) ; charges basses ou hautes efficaces pour l'hypertrophie si l'effort suffit (résumés secondaires) | Justifie l'usage de l'effort perçu (RPE) |
+| Zourdos et al., JSCR 2016 ; Helms et al., Strength Cond J 2016 ; 38(4):42-49 | Échelle RPE fondée sur les répétitions en réserve (RPE 10 = 0 en réserve, RPE 9 = 1…) ; précision moindre loin de l'échec | RPE −1 à performance et repos égaux = ↑ ; RPE +1 non compté en baisse |
+| Schoenfeld et al., JSCR 2016 (PubMed 26605807) ; Grgic et al. 2017 ; méta-analyse 2024 | Repos plus longs (> 60–90 s) : gains un peu supérieurs, en partie via un tonnage plus élevé | « Même tonnage avec moins de repos » reste une progression de performance (densité) mais la réduction du repos n'est pas un objectif d'hypertrophie |
+| Revue *Physiological Measurement* 2024 (PubMed 39178897) ; revues sur le volume | Tonnage (séries × reps × charge) = mesure du travail externe, ne tient pas compte de la proximité de l'échec | Tonnage conservé, complété par le RPE |
+
+Analyse (interprétation, non issue d'une source) :
+1. 1RM estimé (Epley / Brzycki) envisagé comme garde-fou quand la charge baisse : non retenu. Les
+   deux formules divergent (30 kg × 20 : 50 kg selon Epley, 63,5 kg selon Brzycki) et leur
+   précision se dégrade au-delà de 10 répétitions. Ex. 40 × 10 après 45 × 6 : 53,3 kg contre
+   54,0 kg (Epley), 53,3 contre 52,3 (Brzycki), soit une force estimée équivalente.
+2. Proposition non mise en œuvre (à valider) : plafonner l'incrément proposé par le moteur à 10 %
+   de la charge (ACSM 2009) ; aujourd'hui l'incrément est fixe par matériel (ex. +2 kg sur un
+   haltère de 10 kg = +20 %).
+
 ### Correctif 1.6.2 — comparaison « dernière fois » : tonnage et repos
 
 Signalement (capture de séance) : « 40kg×10reps n'est pas nécessairement une baisse par rapport à

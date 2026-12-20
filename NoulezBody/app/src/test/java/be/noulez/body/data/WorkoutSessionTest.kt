@@ -237,6 +237,15 @@ class WorkoutSessionTest {
         assertEquals(Trend.UP, ProgressComparator.compare(SetPerf(10.0, null, 40, 60), SetPerf(15.0, null, 25, 60), true))
     }
 
+    @Test fun `effort percu a performance egale`() {
+        fun r(reps: Int, rpe: Int?, rest: Int = 75) = SetPerf(40.0, reps, null, rest, rpe)
+        fun c(a: SetPerf, b: SetPerf) = ProgressComparator.compare(a, b, false)
+        assertEquals(Trend.UP, c(r(10, 8), r(10, 9)))      // 1 répétition de plus en réserve
+        assertEquals(Trend.SAME, c(r(10, 10), r(10, 9)))   // plus dur : pas compté en baisse
+        assertEquals(Trend.SAME, c(r(10, 8), r(10, null))) // RPE manquant : non comparé
+        assertEquals(Trend.DOWN, c(r(9, 7), r(10, 9)))     // le travail mesuré prime
+    }
+
     @Test fun `repos avant chaque serie`() {
         fun s(id: Long, pos: Int, warm: Boolean, taken: Int?, done: Boolean = true) = SetLogEntity(
             id = id, exerciseLogId = 1, position = pos, isWarmup = warm, completed = done, actualWeightKg = 40.0, actualReps = 10,
