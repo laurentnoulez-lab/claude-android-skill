@@ -1,7 +1,7 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "langue": "fr",
-  "source_reference": "Index établi d'après « Musculation – Anatomie et mouvements » (P. Manocchia, Broquet). Textes et schémas originaux, non extraits du livre.",
+  "source_reference": "Index établi d'après « Musculation – Anatomie et mouvements » (P. Manocchia, Broquet). Textes et schémas originaux, non extraits du livre. Fiches 78 à 84 : exercices du jeu initial de l'application, hors index du livre (rédaction propre, sans référence de page).",
   "categories": [
     {
       "id": "echauffement",
@@ -3937,6 +3937,345 @@
         "page_livre": 182,
         "page_pdf": 184
       }
+    },
+    {
+      "id": "78-presse-a-cuisses",
+      "ordre": 78,
+      "nom": "Presse à cuisses",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Quadriceps et fessiers",
+      "muscles_principaux": [
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        }
+      ],
+      "materiel": [
+        "Presse à cuisses (machine)"
+      ],
+      "explicatif": {
+        "position_depart": "Assis dans la machine, dos et bassin bien en appui contre le dossier, pieds à plat sur la plateforme à largeur de hanches, genoux dans l'axe des pieds. Déverrouillez les sécurités, jambes tendues sans bloquer les genoux.",
+        "execution": "Fléchissez les genoux en inspirant pour descendre la plateforme sous contrôle jusqu'à environ 90° de flexion, ou tant que le bassin reste collé au dossier. Poussez avec toute la plante des pieds pour revenir en expirant, sans verrouiller les genoux en fin de mouvement.",
+        "points_cles": [
+          "Bas du dos et bassin toujours en contact avec le dossier",
+          "Genoux alignés avec les pointes de pieds, sans rentrer vers l'intérieur",
+          "Talons en appui pendant toute la poussée",
+          "Ne pas verrouiller les genoux en haut ; remettre les sécurités à la fin de la série"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/78-presse-a-cuisses.svg",
+        "png": "schemas/png/78-presse-a-cuisses.png"
+      },
+      "fiche_markdown": "fiches/78-presse-a-cuisses.md",
+      "reference_livre": null
+    },
+    {
+      "id": "79-hip-thrust",
+      "ordre": 79,
+      "nom": "Hip thrust",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Fessiers",
+      "muscles_principaux": [
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "ischio",
+          "libelle": "Ischio-jambiers"
+        },
+        {
+          "id": "quadriceps",
+          "libelle": "Quadriceps"
+        },
+        {
+          "id": "adducteurs",
+          "libelle": "Adducteurs"
+        }
+      ],
+      "materiel": [
+        "Barre",
+        "Banc",
+        "Manchon de protection pour la barre"
+      ],
+      "explicatif": {
+        "position_depart": "Assis au sol, le haut du dos (bas des omoplates) appuyé contre le bord d'un banc stable. Barre protégée par un manchon posée au pli des hanches et tenue des deux mains, pieds à plat écartés à largeur de hanches, genoux fléchis.",
+        "execution": "Poussez dans les talons en expirant pour monter le bassin jusqu'à l'alignement épaules-hanches-genoux, en serrant les fessiers en haut. Marquez un court temps d'arrêt puis redescendez le bassin sous contrôle en inspirant, sans poser complètement la charge.",
+        "points_cles": [
+          "En haut, tibias à la verticale et genoux à environ 90°",
+          "Menton rentré, regard vers l'avant : le buste bascule d'un bloc",
+          "Ne pas cambrer le bas du dos en fin de montée : c'est la hanche qui s'étend",
+          "Banc calé pour qu'il ne glisse pas"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/79-hip-thrust.svg",
+        "png": "schemas/png/79-hip-thrust.png"
+      },
+      "fiche_markdown": "fiches/79-hip-thrust.md",
+      "reference_livre": null
+    },
+    {
+      "id": "80-developpe-militaire",
+      "ordre": 80,
+      "nom": "Développé militaire",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes antérieurs",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_lat",
+          "libelle": "Deltoïdes latéraux"
+        },
+        {
+          "id": "triceps",
+          "libelle": "Triceps"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "materiel": [
+        "Barre",
+        "Rack ou support"
+      ],
+      "explicatif": {
+        "position_depart": "Debout, pieds à largeur de hanches, barre posée sur le haut de la poitrine, tenue en pronation, mains un peu plus écartées que les épaules, avant-bras verticaux. Abdominaux et fessiers serrés.",
+        "execution": "Poussez la barre à la verticale au-dessus de la tête en expirant, en reculant légèrement la tête pour la laisser passer, puis ramenez la tête sous la barre bras tendus. Redescendez la barre sous contrôle jusqu'au haut de la poitrine en inspirant.",
+        "points_cles": [
+          "Jambes immobiles : pas d'élan (sinon c'est une autre variante)",
+          "Gainage abdominal et fessier pour ne pas cambrer le bas du dos",
+          "Barre au-dessus du milieu du pied en fin de poussée",
+          "Poignets droits, coudes légèrement en avant de la barre au départ"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/80-developpe-militaire.svg",
+        "png": "schemas/png/80-developpe-militaire.png"
+      },
+      "fiche_markdown": "fiches/80-developpe-militaire.md",
+      "reference_livre": null
+    },
+    {
+      "id": "81-face-pull",
+      "ordre": 81,
+      "nom": "Face pull",
+      "categorie": {
+        "id": "epaules",
+        "libelle": "Épaules"
+      },
+      "groupe_musculaire_principal": "Deltoïdes postérieurs",
+      "muscles_principaux": [
+        {
+          "id": "deltoides_post",
+          "libelle": "Deltoïdes postérieurs"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "coiffe",
+          "libelle": "Coiffe des rotateurs (infra-épineux, petit rond)"
+        },
+        {
+          "id": "rhomboides",
+          "libelle": "Rhomboïdes"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "materiel": [
+        "Poulie haute",
+        "Corde"
+      ],
+      "explicatif": {
+        "position_depart": "Debout face à une poulie réglée à hauteur du visage, corde tenue à deux mains, pouces vers vous. Reculez d'un pas pour tendre le câble, bras tendus devant vous, buste droit.",
+        "execution": "Tirez la corde vers le visage en expirant, coudes hauts et ouverts, en écartant les extrémités de la corde de part et d'autre de la tête et en serrant les omoplates. Revenez bras tendus sous contrôle en inspirant.",
+        "points_cles": [
+          "Coudes à hauteur des épaules ou un peu au-dessus",
+          "En fin de mouvement, mains en arrière des coudes (rotation externe)",
+          "Charge légère : le buste ne doit pas basculer en arrière",
+          "Épaules basses, loin des oreilles"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/81-face-pull.svg",
+        "png": "schemas/png/81-face-pull.png"
+      },
+      "fiche_markdown": "fiches/81-face-pull.md",
+      "reference_livre": null
+    },
+    {
+      "id": "82-ecarte-a-la-poulie",
+      "ordre": 82,
+      "nom": "Écarté à la poulie",
+      "categorie": {
+        "id": "poitrine",
+        "libelle": "Poitrine"
+      },
+      "groupe_musculaire_principal": "Pectoraux",
+      "muscles_principaux": [
+        {
+          "id": "pectoraux",
+          "libelle": "Pectoraux"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "deltoides_ant",
+          "libelle": "Deltoïdes antérieurs"
+        }
+      ],
+      "materiel": [
+        "Poulies vis-à-vis",
+        "Poignées"
+      ],
+      "explicatif": {
+        "position_depart": "Debout au centre de deux poulies hautes, une poignée dans chaque main, un pied légèrement en avant, buste un peu incliné vers l'avant. Bras ouverts sur les côtés, coudes légèrement fléchis, poitrine sortie.",
+        "execution": "Ramenez les poignées l'une vers l'autre devant le bas de la poitrine en décrivant un arc de cercle, en expirant, et serrez les pectoraux un instant. Revenez sous contrôle bras ouverts en inspirant, jusqu'à sentir l'étirement des pectoraux.",
+        "points_cles": [
+          "Angle des coudes constant : le mouvement est un arc, pas une poussée",
+          "Épaules basses et omoplates serrées",
+          "Retour contrôlé, sans laisser les câbles tirer les bras en arrière",
+          "Poulies basses : même geste vers le haut de la poitrine"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/82-ecarte-a-la-poulie.svg",
+        "png": "schemas/png/82-ecarte-a-la-poulie.png"
+      },
+      "fiche_markdown": "fiches/82-ecarte-a-la-poulie.md",
+      "reference_livre": null
+    },
+    {
+      "id": "83-mollets-assis",
+      "ordre": 83,
+      "nom": "Mollets assis",
+      "categorie": {
+        "id": "jambes-fessiers",
+        "libelle": "Jambes et fessiers"
+      },
+      "groupe_musculaire_principal": "Mollets (soléaire)",
+      "muscles_principaux": [
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "muscles_secondaires": [],
+      "materiel": [
+        "Machine à mollets assis"
+      ],
+      "explicatif": {
+        "position_depart": "Assis dans la machine, l'avant des pieds sur la marche, talons dans le vide, genoux pliés à 90° sous les boudins réglés au-dessus des genoux. Libérez la sécurité.",
+        "execution": "Descendez lentement les talons le plus bas possible en inspirant pour étirer les mollets, puis montez sur la pointe des pieds le plus haut possible en expirant. Marquez une courte pause en haut avant de redescendre.",
+        "points_cles": [
+          "Amplitude complète, de l'étirement à la contraction maximale",
+          "Pas de rebond en bas du mouvement",
+          "Pression sur la base du gros orteil, chevilles dans l'axe",
+          "Genoux fléchis : le travail porte surtout sur le soléaire"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/83-mollets-assis.svg",
+        "png": "schemas/png/83-mollets-assis.png"
+      },
+      "fiche_markdown": "fiches/83-mollets-assis.md",
+      "reference_livre": null
+    },
+    {
+      "id": "84-marche-du-fermier",
+      "ordre": 84,
+      "nom": "Marche du fermier",
+      "categorie": {
+        "id": "bras",
+        "libelle": "Bras"
+      },
+      "groupe_musculaire_principal": "Avant-bras (prise) et trapèzes",
+      "muscles_principaux": [
+        {
+          "id": "avant_bras",
+          "libelle": "Avant-bras"
+        },
+        {
+          "id": "trapezes",
+          "libelle": "Trapèzes"
+        }
+      ],
+      "muscles_secondaires": [
+        {
+          "id": "obliques",
+          "libelle": "Obliques"
+        },
+        {
+          "id": "transverse",
+          "libelle": "Transverse de l'abdomen"
+        },
+        {
+          "id": "lombaires",
+          "libelle": "Érecteurs du rachis (lombaires)"
+        },
+        {
+          "id": "fessiers",
+          "libelle": "Grand fessier"
+        },
+        {
+          "id": "mollets",
+          "libelle": "Mollets (triceps sural)"
+        }
+      ],
+      "materiel": [
+        "Haltères lourds (ou kettlebells)"
+      ],
+      "explicatif": {
+        "position_depart": "Debout entre deux haltères. Accroupissez-vous dos plat pour les saisir, puis relevez-vous en poussant dans les jambes. Bras tendus le long du corps, épaules basses, poitrine sortie, regard droit devant.",
+        "execution": "Marchez à petits pas réguliers sur la distance ou la durée prévue, en respirant normalement, sans laisser le buste pencher d'un côté. Arrêtez-vous, puis reposez les haltères en fléchissant les jambes, dos plat.",
+        "points_cles": [
+          "Gainage du tronc : le buste reste vertical",
+          "Serrer fort les poignées pendant toute la marche",
+          "Épaules basses et tirées vers l'arrière, sans hausser",
+          "Ramasser et reposer les charges comme un soulevé de terre"
+        ]
+      },
+      "schema": {
+        "svg": "schemas/svg/84-marche-du-fermier.svg",
+        "png": "schemas/png/84-marche-du-fermier.png"
+      },
+      "fiche_markdown": "fiches/84-marche-du-fermier.md",
+      "reference_livre": null
     }
   ]
 }

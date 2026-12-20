@@ -27,9 +27,10 @@ import be.noulez.body.domain.model.MuscleGroup.TRICEPS
 import java.util.Locale
 
 /**
- * Exercices correspondant aux 77 fiches (`assets/guides/exercices.json`, mêmes identifiants) et
- * association des exercices existants. Fichier généré une fois depuis le paquet de fiches ; la
- * cohérence avec le JSON est vérifiée par `ExerciseGuideTest`.
+ * Exercices correspondant aux 84 fiches (`assets/guides/exercices.json`, mêmes identifiants) et
+ * association des exercices existants. Fiches 1 à 77 : générées depuis le paquet de fiches (1.3.0) ;
+ * fiches 78 à 84 : exercices du jeu initial qui n'avaient pas de fiche (1.7.0), voir [ADDED_IN_V4].
+ * La cohérence avec le JSON est vérifiée par `ExerciseGuideTest`.
  *
  * Groupe, équipement, mesure et incrément sont une interprétation de chaque fiche (modifiables par
  * l'utilisateur) : voir PROGRESS.md, évolution 1.3.0.
@@ -123,13 +124,31 @@ object GuideSeedData {
         G("75-planche-laterale-bras-tendus-avec-halteres", "Planche latérale bras tendus avec haltères", ABS, DUMBBELL, REPS, false, 1.0),
         G("76-elevation-proprioceptive", "Élévation proprioceptive", ABS, Equipment.OTHER, REPS, false, 1.0),
         G("77-bucheron-a-la-poulie-haute", "Bûcheron à la poulie haute", ABS, CABLE, REPS, false, 2.5),
+        // 1.7.0 : même nom et mêmes réglages que l'exercice du jeu initial ([SeedData]).
+        G("78-presse-a-cuisses", "Presse à cuisses", QUADRICEPS, MACHINE, REPS, false, 2.5),
+        G("79-hip-thrust", "Hip thrust", GLUTES, BARBELL, REPS, false, 2.5),
+        G("80-developpe-militaire", "Développé militaire", SHOULDERS, BARBELL, REPS, false, 2.5),
+        G("81-face-pull", "Face pull", SHOULDERS, CABLE, REPS, false, 2.5),
+        G("82-ecarte-a-la-poulie", "Écarté à la poulie", CHEST, CABLE, REPS, false, 2.5),
+        G("83-mollets-assis", "Mollets assis", CALVES, MACHINE, REPS, false, 2.5),
+        G("84-marche-du-fermier", "Marche du fermier", FOREARMS, DUMBBELL, DURATION, false, 1.0),
+    )
+
+    /**
+     * Fiches ajoutées en 1.7.0 (base v4) pour les exercices du jeu initial qui n'en avaient pas.
+     * Elles sont seulement associées à l'exercice du même nom : elles ne créent jamais d'exercice
+     * (un exercice supprimé ou renommé par l'utilisateur n'est pas recréé).
+     */
+    val ADDED_IN_V4: Set<String> = setOf(
+        "78-presse-a-cuisses", "79-hip-thrust", "80-developpe-militaire", "81-face-pull",
+        "82-ecarte-a-la-poulie", "83-mollets-assis", "84-marche-du-fermier",
     )
 
     /**
      * Exercices du jeu initial (1.0) dont le nom diffère de la fiche mais qui désignent le même
-     * mouvement. Les autres (« Presse à cuisses », « Hip thrust », « Développé militaire »,
-     * « Face pull », « Écarté à la poulie », « Mollets assis », « Marche du fermier ») n'ont pas
-     * de fiche équivalente : ils ne sont pas associés.
+     * mouvement. Les sept autres (« Presse à cuisses », « Hip thrust », « Développé militaire »,
+     * « Face pull », « Écarté à la poulie », « Mollets assis », « Marche du fermier ») ont depuis
+     * 1.7.0 une fiche du même nom ([ADDED_IN_V4]) : l'association se fait par le nom.
      */
     val seedAliases: Map<String, String> = linkedMapOf(
         "Développé couché" to "45-developpe-couche",
@@ -162,6 +181,17 @@ object GuideSeedData {
         "Rameur" to "04-rameur",
     )
 
+    private const val LINK_SQL = "UPDATE exercises SET guideId = ? WHERE guideId IS NULL AND name = ? COLLATE NOCASE"
+
+    /**
+     * Mise à jour vers la base v4 (1.7.0) : associe les fiches [ADDED_IN_V4] aux exercices de même
+     * nom qui n'ont encore aucune fiche. Rien n'est créé, supprimé ou modifié d'autre ; une fiche
+     * choisie (ou retirée) par l'utilisateur sur un autre exercice n'est pas touchée.
+     */
+    fun linkAddedInV4(db: SupportSQLiteDatabase) {
+        guides.filter { it.id in ADDED_IN_V4 }.forEach { g -> db.execSQL(LINK_SQL, arrayOf<Any>(g.id, g.name)) }
+    }
+
     private val byId: Map<String, G> by lazy { guides.associateBy { it.id } }
 
     fun isKnown(id: String?): Boolean = id != null && id in byId
@@ -179,13 +209,12 @@ object GuideSeedData {
      * 1. un exercice dont le nom est exactement celui d'une fiche reçoit cette fiche ;
      * 2. un exercice du jeu initial reçoit la fiche du même mouvement ([seedAliases]) ;
      * 3. chaque fiche encore associée à aucun exercice devient un nouvel exercice (sauf si son nom
-     *    est déjà pris).
+     *    est déjà pris), hormis les fiches [ADDED_IN_V4], qui ne font qu'associer.
      */
     fun apply(db: SupportSQLiteDatabase, now: Long = System.currentTimeMillis()) {
-        val link = "UPDATE exercises SET guideId = ? WHERE guideId IS NULL AND name = ? COLLATE NOCASE"
-        guides.forEach { g -> db.execSQL(link, arrayOf<Any>(g.id, g.name)) }
-        seedAliases.forEach { (name, id) -> db.execSQL(link, arrayOf<Any>(id, name)) }
-        guides.forEach { g ->
+        guides.forEach { g -> db.execSQL(LINK_SQL, arrayOf<Any>(g.id, g.name)) }
+        seedAliases.forEach { (name, id) -> db.execSQL(LINK_SQL, arrayOf<Any>(id, name)) }
+        guides.filter { it.id !in ADDED_IN_V4 }.forEach { g ->
             db.execSQL(
                 """
                 INSERT OR IGNORE INTO exercises (name, muscleGroup, equipment, measureType, weightIncrementKg,

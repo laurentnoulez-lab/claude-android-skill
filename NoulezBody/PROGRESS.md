@@ -172,6 +172,59 @@ Hypothèses propres à cette évolution :
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
 
+### Évolution 1.7.0 — fiches des exercices fournis qui n'en avaient pas
+
+Demande : « Regarde les exercices sans fiches et complète ».
+
+**Constat.** 7 des 35 exercices du jeu initial n'avaient aucune fiche équivalente dans le paquet
+1.3.0. La liste figurait déjà dans `GuideSeedData` :
+- Presse à cuisses ;
+- Hip thrust ;
+- Développé militaire ;
+- Face pull ;
+- Écarté à la poulie ;
+- Mollets assis ;
+- Marche du fermier.
+
+Les 77 exercices créés depuis les fiches en ont tous une. Les exercices que l'utilisateur a créés
+lui-même ne sont pas visibles depuis le code : il peut leur associer une fiche existante via
+« Choisir une fiche ».
+
+**Contenu**
+- Fiches 78 à 84, au format du paquet (`exercices.json` passe en version 1.1).
+- Textes rédigés pour l'application, sur les consignes techniques usuelles.
+- `reference_livre` est à `null` : ces exercices ne sont pas dans l'index du livre, donc l'écran
+  n'affiche pas de page.
+- Schémas générés par `assets/bodymap_generator.py` du paquet. Le rendu Chromium à ×1,5 donne
+  630 × 705 px, puis conversion en WebP sans perte. Contrôle : la fiche 45 regénérée par ce
+  procédé est identique à l'originale, à l'anticrénelage près.
+- Muscles retenus (interprétation) :
+
+| Fiche | Principaux | Secondaires |
+|---|---|---|
+| Presse à cuisses | quadriceps, grand fessier | ischio-jambiers, adducteurs |
+| Hip thrust | grand fessier | ischio-jambiers, quadriceps, adducteurs |
+| Développé militaire | deltoïdes antérieurs | deltoïdes latéraux, triceps, trapèzes |
+| Face pull | deltoïdes postérieurs | coiffe des rotateurs, rhomboïdes, trapèzes |
+| Écarté à la poulie | pectoraux | deltoïdes antérieurs |
+| Mollets assis | mollets (soléaire) | — |
+| Marche du fermier | avant-bras, trapèzes | obliques, transverse, lombaires, grand fessier, mollets |
+
+**Vidéos**
+- Même méthode qu'en 1.4.0 : recherche YouTube par nom, puis vérification oEmbed (vidéo en ligne,
+  titre et chaîne relevés le 20/12/2026).
+- Choix fondé sur le titre, vidéos non visionnées.
+- Toutes sont en français, avec une correspondance « exacte ».
+
+**Base v4, sans perte**
+- Schéma identique ; `4.json` ne diffère de `3.json` que par le numéro de version.
+- `MIGRATION_3_4` appelle `GuideSeedData.linkAddedInV4` : la fiche n'est posée que sur un exercice
+  de même nom (casse ignorée) **et sans fiche**.
+- Les fiches 78 à 84 (`ADDED_IN_V4`) ne créent jamais d'exercice, y compris dans
+  `GuideSeedData.apply`. Le chemin 1.2 → 1.7 et une sauvegarde d'avant 1.3.0 ne recréent donc pas
+  un exercice supprimé.
+- Restauration d'une sauvegarde v3 : même association que la migration.
+
 ### Correctif 1.6.4 — répétitions proposées après une hausse de charge
 
 Signalement (capture) : « Cible 120 kg × 15 / Proposé : 122,5 kg × 8 » — « la proposition de

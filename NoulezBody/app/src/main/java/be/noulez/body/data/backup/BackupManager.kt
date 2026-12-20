@@ -21,6 +21,9 @@ enum class BackupError { NOT_JSON, WRONG_FORMAT, NEWER_FORMAT, NEWER_DATABASE, I
 /** Version de base à partir de laquelle les exercices portent leur fiche (1.3.0). */
 const val GUIDES_DATABASE_VERSION = 3
 
+/** Version de base à partir de laquelle les sept exercices initiaux restants ont leur fiche (1.7.0). */
+const val ADDED_GUIDES_DATABASE_VERSION = 4
+
 /** Export / import complet des données en JSON (aller-retour sans perte). */
 @Singleton
 class BackupManager @Inject constructor(
@@ -112,7 +115,11 @@ class BackupManager @Inject constructor(
             backupDao.insertProfiles(backup.profiles)
             backupDao.insertWeights(backup.weights)
             // Sauvegarde antérieure aux fiches (1.2.0 et avant) : même traitement que la mise à jour.
-            if (backup.databaseVersion < GUIDES_DATABASE_VERSION) GuideSeedData.apply(db.openHelper.writableDatabase)
+            if (backup.databaseVersion < GUIDES_DATABASE_VERSION) {
+                GuideSeedData.apply(db.openHelper.writableDatabase)
+            } else if (backup.databaseVersion < ADDED_GUIDES_DATABASE_VERSION) {
+                GuideSeedData.linkAddedInV4(db.openHelper.writableDatabase)
+            }
         }
         settingsRepository.update { current ->
             (backup.settings?.applyTo(current) ?: current).copy(activeProgramId = backup.activeProgramId)

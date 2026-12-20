@@ -39,5 +39,16 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * v3 → v4 (1.7.0) : fiches des sept exercices du jeu initial qui n'en avaient pas. Schéma
+     * inchangé ; seul le lien de fiche d'un exercice sans fiche et de même nom est renseigné
+     * ([GuideSeedData.linkAddedInV4]). Aucun exercice n'est créé, supprimé ou renommé.
+     */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            GuideSeedData.linkAddedInV4(db)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

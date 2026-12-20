@@ -112,8 +112,32 @@ class BackupRoundTripTest {
         // Sauvegarde antérieure aux fiches : même traitement que la mise à jour (lien + liste complétée).
         val exercises = target.backupDao().exercises()
         assertEquals("14-squat-classique", exercises.single { it.id == 1L }.guideId)
-        assertEquals(GuideSeedData.guides.size, exercises.size)
-        assertEquals(GuideSeedData.guides.map { it.id }.toSet(), exercises.mapNotNull { it.guideId }.toSet())
+        // Les fiches 1.7.0 ne créent pas d'exercice (elles ne font qu'associer un exercice du même nom).
+        val creating = GuideSeedData.guides.map { it.id }.filter { it !in GuideSeedData.ADDED_IN_V4 }
+        assertEquals(creating.size, exercises.size)
+        assertEquals(creating.toSet(), exercises.mapNotNull { it.guideId }.toSet())
+    }
+
+    /**
+     * Sauvegarde 1.3.0 à 1.6.x (base v3) : les sept exercices initiaux sans fiche reçoivent la leur
+     * s'ils n'en ont pas ; une fiche choisie par l'utilisateur est conservée, rien n'est créé.
+     */
+    @Test fun `sauvegarde v3 restauree avec les fiches ajoutees en 1_7`() = runTest {
+        val v3 = """
+            {"format":"noulezbody-backup","formatVersion":1,"databaseVersion":3,"appVersion":"1.6.4",
+             "exportedAt":"2026-12-19T10:00:00",
+             "exercises":[{"id":1,"name":"Hip thrust","muscleGroup":"GLUTES","equipment":"BARBELL"},
+                          {"id":2,"name":"Mollets assis","muscleGroup":"CALVES","equipment":"MACHINE","guideId":"20-extension-des-pieds"},
+                          {"id":3,"name":"Squat","muscleGroup":"QUADRICEPS","equipment":"BARBELL"}]}
+        """.trimIndent()
+        val manager = BackupManager(target, target.backupDao(), TestDb.settings())
+        manager.restore((manager.parse(v3) as ParseResult.Valid).backup)
+        val restored = target.backupDao().exercises().associateBy { it.id }
+        assertEquals(3, restored.size)
+        assertEquals("79-hip-thrust", restored.getValue(1).guideId)
+        assertEquals("20-extension-des-pieds", restored.getValue(2).guideId)
+        // Fiche retirée par l'utilisateur en v3 : pas réassociée (seules les fiches 1.7.0 sont liées).
+        assertNull(restored.getValue(3).guideId)
     }
 
     /** Sauvegarde 1.3.0 : les choix de l'utilisateur (fiche retirée, exercice supprimé) sont respectés. */

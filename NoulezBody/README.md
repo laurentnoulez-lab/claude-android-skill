@@ -21,7 +21,7 @@ de démonstration des fiches s'ouvrent dans YouTube ou le navigateur).
 
 - **Registre d'exercices** réutilisables (84 fournis sur une nouvelle installation) : recherche
   sans tenir compte des accents, filtres, archivage.
-- **77 fiches d'exercices** : schéma des muscles sollicités, muscles principaux et secondaires,
+- **84 fiches d'exercices** (une pour chaque exercice fourni) : schéma des muscles sollicités, muscles principaux et secondaires,
   matériel, position de départ, exécution, points clés, et **vidéo de démonstration YouTube**
   (bouton « Voir la vidéo sur YouTube »). Consultables depuis le détail d'un exercice et pendant
   la séance ; chaque exercice peut recevoir, changer ou perdre sa fiche.
@@ -63,7 +63,7 @@ dans [PROGRESS.md](PROGRESS.md).
 
 ## Installer l'application sur le téléphone
 
-Fichier à installer : `release/NoulezBody-v1.6.4-2026-12-20.apk` (Android 8.0 ou plus récent).
+Fichier à installer : `release/NoulezBody-v1.7.0-2026-12-20.apk` (Android 8.0 ou plus récent).
 
 **Mise à jour** : installer simplement le nouvel APK par-dessus l'ancien (sans désinstaller).
 Android le propose comme une mise à jour car la clé de signature est la même ; la base de données

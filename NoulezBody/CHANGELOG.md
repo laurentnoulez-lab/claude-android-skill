@@ -2,6 +2,35 @@
 
 Format inspiré de « Keep a Changelog » ; versionnement sémantique MAJEUR.MINEUR.CORRECTIF.
 
+## 1.7.0 — 20/12/2026
+
+Mise à jour à installer par-dessus la 1.6.4 : toutes les données sont conservées.
+
+### Ajouté
+- **7 nouvelles fiches d'exercices** (84 au total), pour les exercices fournis qui n'en avaient
+  pas : Presse à cuisses, Hip thrust, Développé militaire, Face pull, Écarté à la poulie, Mollets
+  assis, Marche du fermier. Chacune a un schéma des muscles, la position de départ, l'exécution,
+  les points clés et une vidéo YouTube en français (lien vérifié le 20/12/2026).
+- Ces fiches ne viennent pas du livre de référence : textes rédigés pour l'application, sans
+  référence de page. Les schémas sont produits par le générateur du paquet d'origine.
+
+### Mise à jour sans perte (base v4)
+- Le schéma de la base ne change pas. La migration 3 → 4 associe seulement chaque nouvelle fiche
+  à l'exercice **du même nom qui n'a encore aucune fiche**.
+- Ce que la migration ne fait pas :
+  - aucun exercice n'est créé, supprimé ou renommé ;
+  - un exercice renommé ou supprimé n'est pas touché ;
+  - un exercice dont tu as déjà choisi la fiche la garde ;
+  - un exercice dont tu as retiré la fiche n'est pas modifié.
+- Une sauvegarde faite avec les versions 1.3.0 à 1.6.4 reçoit le même traitement à la restauration.
+
+### Tests
+- Ajout de `MigrationTest` 3 → 4 : associations, choix de l'utilisateur respectés, historique
+  intact.
+- Ajout d'une restauration d'une sauvegarde v3.
+- Contrôle des 84 fiches : schéma, vidéo, cohérence avec la table des exercices.
+- Les 35 exercices fournis ont maintenant tous une fiche.
+
 ## 1.6.4 — 20/12/2026
 
 Mise à jour à installer par-dessus la 1.6.3 : toutes les données sont conservées.

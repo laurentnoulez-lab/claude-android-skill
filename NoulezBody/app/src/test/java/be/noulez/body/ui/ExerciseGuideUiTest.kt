@@ -35,6 +35,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
+import be.noulez.body.data.db.entity.ExerciseEntity
+import be.noulez.body.domain.model.MuscleGroup
+import be.noulez.body.domain.model.Equipment
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -139,25 +142,32 @@ class ExerciseGuideUiTest {
         assertEquals("https://www.youtube.com/watch?v=3SYtuwH_eqQ", intent.dataString)
         compose.onAllNodes(hasContentDescription(str(R.string.action_close)) and hasAnyAncestor(isDialog())).onLast().performClick()
 
-        // « Hip thrust » n'a pas de fiche équivalente : rien n'est associé, l'utilisateur peut choisir.
+        // 1.7.0 : « Hip thrust » (jeu initial) a désormais sa fiche.
         compose.onAllNodes(hasContentDescription(str(R.string.action_back))).onFirst().performClick()
         openExerciseAgain("Hip thrust")
+        waitText(str(R.string.guide_open))
+        assertEquals("79-hip-thrust", runBlocking { db.exerciseDao().findByName("Hip thrust")!!.guideId })
+
+        // Exercice personnel sans fiche : rien n'est associé, l'utilisateur peut choisir.
+        runBlocking { db.exerciseDao().insert(ExerciseEntity(name = "Pont perso", muscleGroup = MuscleGroup.GLUTES, equipment = Equipment.BODYWEIGHT)) }
+        compose.onAllNodes(hasContentDescription(str(R.string.action_back))).onFirst().performClick()
+        openExerciseAgain("Pont perso")
         waitText(str(R.string.guide_none))
-        assertNull(runBlocking { db.exerciseDao().findByName("Hip thrust")!!.guideId })
+        assertNull(runBlocking { db.exerciseDao().findByName("Pont perso")!!.guideId })
         click(str(R.string.guide_link))
         waitText(str(R.string.guide_pick_title))
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("bassin")
         waitFor(hasText("Relevé de bassin") and hasAnyAncestor(isDialog()), "choix")
         screenshot("25-choix-fiche")
         compose.onAllNodes(hasText("Relevé de bassin") and hasClickAction() and hasAnyAncestor(isDialog())).onFirst().performClick()
-        waitUntil("association") { runBlocking { db.exerciseDao().findByName("Hip thrust")!!.guideId } == "71-releve-de-bassin" }
+        waitUntil("association") { runBlocking { db.exerciseDao().findByName("Pont perso")!!.guideId } == "71-releve-de-bassin" }
         waitText(str(R.string.guide_open))
 
         // Retirer la fiche : « Aucune fiche ».
         click(str(R.string.guide_change))
         waitText(str(R.string.guide_pick_none))
         compose.onAllNodes(hasText(str(R.string.guide_pick_none)) and hasClickAction() and hasAnyAncestor(isDialog())).onFirst().performClick()
-        waitUntil("retrait") { runBlocking { db.exerciseDao().findByName("Hip thrust")!!.guideId } == null }
+        waitUntil("retrait") { runBlocking { db.exerciseDao().findByName("Pont perso")!!.guideId } == null }
     }
 
     /** Recherche remise à zéro puis ouverture d'un exercice par son nom exact. */

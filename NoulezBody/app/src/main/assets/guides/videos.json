@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "verifie_le": "2026-12-13",
+  "verifie_le": "2026-12-20",
   "methode": "Recherche YouTube par nom d'exercice, puis vérification de chaque lien via l'API oEmbed publique de YouTube (vidéo en ligne et intégrable, titre et chaîne relevés). Vidéos non visionnées : choix fondé sur le titre. « exacte » = le titre nomme le même exercice ; « proche » = variante ou exercice voisin.",
   "videos": [
     {
@@ -694,6 +694,69 @@
       "chaine": "Anthony Mayatt",
       "chaine_url": "https://www.youtube.com/@breathefitness",
       "langue": "en",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "78-presse-a-cuisses",
+      "url": "https://www.youtube.com/watch?v=sfQKHQ2RWeo",
+      "titre": "La PRESSE à CUISSES | MUSCULATION bas du corps",
+      "chaine": "Nassim Sahili",
+      "chaine_url": "https://www.youtube.com/@NassimSahili",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "79-hip-thrust",
+      "url": "https://www.youtube.com/watch?v=eYXN9SW2j4I",
+      "titre": "Le Hip Thrust : Exercice pour muscler les fessiers",
+      "chaine": "Olymp'Fit",
+      "chaine_url": "https://www.youtube.com/@OlympFit",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "80-developpe-militaire",
+      "url": "https://www.youtube.com/watch?v=8ay3Bj5y-_E",
+      "titre": "Comment faire : DEVELOPPER MILITAIRE BARRE",
+      "chaine": "MaxiPerformance",
+      "chaine_url": "https://www.youtube.com/@MaxiPerformancefr",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "81-face-pull",
+      "url": "https://www.youtube.com/watch?v=qqJZcG0wYAk",
+      "titre": "Face pull à la poulie haute",
+      "chaine": "Léo Robic",
+      "chaine_url": "https://www.youtube.com/@leorobic3678",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "82-ecarte-a-la-poulie",
+      "url": "https://www.youtube.com/watch?v=o430SUsIJ5I",
+      "titre": "Poulies vis-à-vis pour les PECTORAUX : technique parfaite + erreurs à éviter (Basic-Fit)",
+      "chaine": "Bodykev Coaching",
+      "chaine_url": "https://www.youtube.com/@bodykev",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "83-mollets-assis",
+      "url": "https://www.youtube.com/watch?v=x0yX5MGWiZs",
+      "titre": "EXTENSIONS MOLLETS ASSIS : Technique Parfaite Machine Soléaires | Musculation Mollets Complets",
+      "chaine": "Gabriel Augusto",
+      "chaine_url": "https://www.youtube.com/@gabriel.augusto21",
+      "langue": "fr",
+      "correspondance": "exacte"
+    },
+    {
+      "id": "84-marche-du-fermier",
+      "url": "https://www.youtube.com/watch?v=j6U2zZsn45A",
+      "titre": "Le conseil du coach - Farmer walk (marche du fermier)",
+      "chaine": "OPALE TRAINING",
+      "chaine_url": "https://www.youtube.com/@opaletraining",
+      "langue": "fr",
       "correspondance": "exacte"
     }
   ]

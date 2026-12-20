@@ -48,7 +48,7 @@ abstract class NoulezDatabase : RoomDatabase() {
     abstract fun backupDao(): BackupDao
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         const val NAME = "noulezbody.db"
     }
 }

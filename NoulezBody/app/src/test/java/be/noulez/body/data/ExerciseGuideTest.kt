@@ -21,15 +21,15 @@ import org.robolectric.RobolectricTestRunner
 class ExerciseGuideTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    @Test fun `les 77 fiches sont completes et coherentes avec la table des exercices`() = runTest {
+    @Test fun `les 84 fiches sont completes et coherentes avec la table des exercices`() = runTest {
         val catalog = ExerciseGuides.catalog(context)
-        assertEquals(77, catalog.guides.size)
+        assertEquals(84, catalog.guides.size)
         assertEquals(8, catalog.categories.size)
-        assertEquals(77, catalog.guides.map { it.id }.toSet().size)
-        assertEquals(77, catalog.guides.map { it.name.lowercase() }.toSet().size)
+        assertEquals(84, catalog.guides.map { it.id }.toSet().size)
+        assertEquals(84, catalog.guides.map { it.name.lowercase() }.toSet().size)
         // Même identifiant et même nom, dans le même ordre, que la table utilisée par la migration.
         assertEquals(catalog.guides.sortedBy { it.order }.map { it.id to it.name }, GuideSeedData.guides.map { it.id to it.name })
-        assertEquals(77, catalog.byCategory().sumOf { it.second.size })
+        assertEquals(84, catalog.byCategory().sumOf { it.second.size })
         catalog.guides.forEach { g ->
             assertTrue(g.id, g.explanation.startPosition.isNotBlank() && g.explanation.execution.isNotBlank())
             assertTrue(g.id, g.explanation.keyPoints.isNotEmpty() && g.primaryMuscles.isNotEmpty())
@@ -41,7 +41,7 @@ class ExerciseGuideTest {
 
     @Test fun `chaque fiche a une video YouTube valide`() = runTest {
         val catalog = ExerciseGuides.catalog(context)
-        assertEquals(77, catalog.videos.size)
+        assertEquals(84, catalog.videos.size)
         val watch = Regex("^https://www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}$")
         catalog.guides.forEach { g ->
             val v = catalog.video(g.id)
@@ -52,7 +52,7 @@ class ExerciseGuideTest {
             assertTrue(g.id, v.language in setOf("fr", "en") && v.match in setOf("exacte", "proche"))
         }
         // Une même vidéo ne sert pas à deux fiches.
-        assertEquals(77, catalog.videos.values.map { it.url }.toSet().size)
+        assertEquals(84, catalog.videos.values.map { it.url }.toSet().size)
         assertNull(catalog.video(null))
         assertNull(catalog.video("99-inconnu"))
     }
@@ -81,7 +81,12 @@ class ExerciseGuideTest {
         assertEquals("14-squat-classique", GuideSeedData.guideIdForName(" squat "))
         assertEquals("73-planche", GuideSeedData.guideIdForName("Planche"))
         assertEquals("73-planche", GuideSeedData.guideIdForName("Gainage (planche)"))
-        assertNull(GuideSeedData.guideIdForName("Hip thrust"))
+        assertEquals("79-hip-thrust", GuideSeedData.guideIdForName("hip thrust"))
+        assertNull(GuideSeedData.guideIdForName("Mon exercice"))
+        // Chaque exercice du jeu initial a désormais une fiche (alias ou nom identique).
+        SeedData.exercises.forEach { assertNotNull(it.name, GuideSeedData.guideIdForName(it.name)) }
+        assertEquals(7, GuideSeedData.ADDED_IN_V4.size)
+        assertTrue(GuideSeedData.ADDED_IN_V4.all { GuideSeedData.isKnown(it) })
         assertFalse(GuideSeedData.isKnown("99-inconnu"))
         assertNotNull(GuideSeedData.guides.firstOrNull { it.id == "04-rameur" })
     }

@@ -142,8 +142,10 @@ class MigrationTest {
         assertEquals("26-flexion-des-jambes-a-la-machine", byName.getValue("Leg curl").guideId)
         assertTrue(byName.getValue("Leg curl").archived)
         // Sans fiche équivalente (ou renommé) : pas d'association.
-        listOf("Hip thrust", "Presse à cuisses", "Développé militaire", "Face pull", "Mon exercice", "Squat barre haute")
-            .forEach { assertNull(it, byName.getValue(it).guideId) }
+        listOf("Mon exercice", "Squat barre haute").forEach { assertNull(it, byName.getValue(it).guideId) }
+        // Mise à jour directe 1.2 → 1.7 : les fiches 1.7.0 s'associent par le nom.
+        assertEquals("79-hip-thrust", byName.getValue("Hip thrust").guideId)
+        assertEquals("84-marche-du-fermier", byName.getValue("Marche du fermier").guideId)
         assertEquals(140.0, byName.getValue("Squat barre haute").maxWeightKg!!, 1e-9)
         assertEquals("perso", byName.getValue("Planche").notes)
         // Liste complétée : chaque fiche a au moins un exercice, sans doublon de nom.
@@ -160,14 +162,64 @@ class MigrationTest {
         db.close()
     }
 
-    /** Nouvelle installation : jeu initial + exercices des 77 fiches, sans doublon. */
+    /**
+     * Mise à jour 1.6.x → 1.7.0 : base v3 telle que laissée par 1.3.0–1.6.x. Les sept exercices
+     * initiaux sans fiche reçoivent la leur ; un exercice renommé, supprimé ou dont l'utilisateur a
+     * choisi ou retiré la fiche n'est pas touché ; aucun exercice n'est créé ; l'historique est intact.
+     */
+    @Test fun `migration 3 vers 4 associe les fiches ajoutees sans rien creer`() = runTest {
+        assumeTrue("Schémas embarqués uniquement dans la variante debug", BuildConfig.DEBUG)
+        val name = "migration-3-4.db"
+        val v3 = helper.createDatabase(name, 3)
+        v3.apply {
+            SeedData.insertInto(this, now = 5)
+            GuideSeedData.seedAliases.forEach { (n, id) -> execSQL("UPDATE exercises SET guideId = ? WHERE name = ?", arrayOf<Any>(id, n)) }
+            execSQL("UPDATE exercises SET guideId = NULL WHERE name = 'Leg curl'")
+            execSQL("UPDATE exercises SET name = 'Face pull corde' WHERE name = 'Face pull'")
+            execSQL("DELETE FROM exercises WHERE name = 'Presse à cuisses'")
+            execSQL("UPDATE exercises SET guideId = '20-extension-des-pieds' WHERE name = 'Mollets assis'")
+            execSQL("UPDATE exercises SET archived = 1, maxWeightKg = 60.0 WHERE name = 'Développé militaire'")
+            execSQL("INSERT INTO workout_logs (id, programId, sessionId, programNameSnapshot, sessionNameSnapshot, startedAt, endedAt, status, notes, pausedTotalMs) VALUES (1, NULL, NULL, 'Libre', 'Libre', 1000, 61000, 'COMPLETED', '', 0)")
+            execSQL("INSERT INTO exercise_logs (id, workoutLogId, exerciseId, exerciseNameSnapshot, measureTypeSnapshot, position, skipped, notes, restAfterExerciseSec, repRangeMin, repRangeMax, durationRangeMinSec, durationRangeMaxSec) SELECT 1, 1, id, name, 'REPS', 0, 0, '', 60, 8, 12, 30, 60 FROM exercises WHERE name = 'Hip thrust'")
+            execSQL("INSERT INTO set_logs (id, exerciseLogId, position, actualWeightKg, actualReps, restAfterSetSec, completed, isWarmup, isProgressed) VALUES (1, 1, 0, 100.0, 10, 90, 1, 0, 0)")
+        }
+        val before: Map<Long, String> = v3.query("SELECT id, name FROM exercises").use { c ->
+            buildMap { while (c.moveToNext()) put(c.getLong(0), c.getString(1)) }
+        }
+        v3.close()
+        helper.runMigrationsAndValidate(name, 4, true, Migrations.MIGRATION_3_4).close()
+
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), NoulezDatabase::class.java, name)
+            .addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
+        val all = db.backupDao().exercises()
+        val byName = all.associateBy { it.name }
+        assertEquals(before, all.associate { it.id to it.name })
+        assertEquals("79-hip-thrust", byName.getValue("Hip thrust").guideId)
+        assertEquals("80-developpe-militaire", byName.getValue("Développé militaire").guideId)
+        assertTrue(byName.getValue("Développé militaire").archived)
+        assertEquals(60.0, byName.getValue("Développé militaire").maxWeightKg!!, 1e-9)
+        assertEquals("82-ecarte-a-la-poulie", byName.getValue("Écarté à la poulie").guideId)
+        assertEquals("84-marche-du-fermier", byName.getValue("Marche du fermier").guideId)
+        assertEquals("20-extension-des-pieds", byName.getValue("Mollets assis").guideId)
+        assertNull(byName.getValue("Face pull corde").guideId)
+        assertNull(byName.getValue("Leg curl").guideId)
+        assertNull(all.firstOrNull { it.guideId == "78-presse-a-cuisses" })
+        val w = db.workoutDao().getWorkoutFull(1)!!
+        assertEquals("Hip thrust", w.sortedExercises.single().exerciseLog.exerciseNameSnapshot)
+        assertEquals(100.0, w.sortedExercises.single().sortedSets.single().actualWeightKg!!, 1e-9)
+        db.close()
+    }
+
+    /** Nouvelle installation : jeu initial + exercices des fiches, sans doublon. */
     @Test fun `nouvelle installation contient le jeu initial et toutes les fiches`() = runTest {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), NoulezDatabase::class.java)
             .addCallback(DataModule.SeedCallback).allowMainThreadQueries().build()
         val all = db.backupDao().exercises()
-        assertEquals(SeedData.exercises.size + GuideSeedData.guides.size - 28, all.size)
+        // Chaque exercice initial a sa fiche (28 par alias, 7 par nom identique) : 35 + 84 − 35.
+        assertEquals(GuideSeedData.guides.size, all.size)
         assertEquals(GuideSeedData.guides.map { it.id }.toSet(), all.mapNotNull { it.guideId }.toSet())
-        assertEquals(SeedData.exercises.size - 7, all.count { e -> SeedData.exercises.any { it.name == e.name } && e.guideId != null })
+        assertEquals(SeedData.exercises.size, all.count { e -> SeedData.exercises.any { it.name == e.name } && e.guideId != null })
+        assertEquals(all.size, all.map { it.name.lowercase() }.toSet().size)
         db.close()
     }
 }
