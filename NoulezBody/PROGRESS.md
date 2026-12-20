@@ -172,6 +172,19 @@ Hypothèses propres à cette évolution :
    mouvements » (P. Manocchia, Broquet) ; explicatifs et schémas originaux. La référence de page et
    une mention « à titre informatif » figurent au bas de chaque fiche.
 
+### Vérification du 20/12/2026 — progressions sur toutes les séries
+
+Question : « les améliorations de charge ne sont pas proposées que sur la première série après
+échauffement ». Test `ProgressionAcrossSetsTest` (base de données → démarrage → séries réalisées
+→ séance suivante ; 2 échauffements + 4 séries de 40 kg × 10, fourchette 8–12) :
+- +1 répétition proposée **une série à la fois**, tour à tour sur les séries 1, 2, 3 puis 4
+  (règle « une seule variable à la fois » du moteur) ;
+- quand les 4 séries sont à 12 : **+2,5 kg sur les 4 séries de travail**, répétitions à 8 ;
+- échauffements jamais modifiés.
+
+Limite constatée (non corrigée) : le moteur repart des **cibles** de la dernière séance, pas des
+valeurs réalisées ; des répétitions ou une charge au-delà de la cible ne sont pas prises en compte.
+
 ### Révision 1.6.3 — règle de comparaison confrontée aux sources professionnelles
 
 Demande : « Tu peux aussi te renseigner sur des sites professionnels pour adapter tes
